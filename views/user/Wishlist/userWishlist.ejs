@@ -1,0 +1,105 @@
+<% layout("./boilerplate/boilerplate.ejs") -%>
+
+<div class="container mx-auto p-4 sm:p-6 max-w-5xl">
+  <h1 class="text-center text-3xl sm:text-4xl font-semibold text-gray-800 mb-8 flex items-center justify-center gap-3">
+    <i class="fa-regular fa-heart text-red-500"></i> Your Wishlist
+  </h1>
+
+  <% if (!buyer.wishlist || buyer.wishlist.items.length === 0) { %>
+
+    <div class="text-center py-16 bg-white rounded-xl shadow-sm border border-gray-100">
+      <div class="inline-flex items-center justify-center w-16 h-16 rounded-full bg-red-50 text-red-400 mb-4">
+        <i class="fa-regular fa-heart text-2xl"></i>
+      </div>
+      <h2 class="text-2xl font-bold text-gray-700">Your wishlist is empty</h2>
+      <p class="text-gray-500 mt-2">Explore products and save your favorites for later.</p>
+    </div>
+
+  <% } else { %>
+
+    <div class="bg-white rounded-xl shadow-sm border border-gray-200 divide-y divide-gray-100 overflow-hidden">
+      <% for (let item of buyer.wishlist.items) { %>
+
+        <!-- Product Card Container -->
+        <div class="relative flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 p-4 sm:p-6 hover:bg-gray-50 transition-colors group">
+
+          <!-- Product Thumbnail -->
+          <div class="w-24 h-24 sm:w-28 sm:h-28 flex-shrink-0 rounded-lg overflow-hidden border border-gray-200">
+            <img 
+              src="<%= item.image && item.image[0] ? item.image[0].url : 'https://via.placeholder.com/112' %>" 
+              alt="<%= item.title %>"
+              class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+            >
+          </div>
+
+          <!-- Product Details -->
+          <div class="flex-1 min-w-0">
+            <!-- Stretched Link with pointer-events fix -->
+            <h3 class="text-lg font-semibold text-gray-800 group-hover:text-blue-600 transition-colors">
+              <a 
+                href="/api/products/<%= item._id %>" 
+                class="pointer-events-none after:pointer-events-auto after:absolute after:inset-0"
+              >
+                <span class="pointer-events-auto"><%= item.title %></span>
+              </a>
+            </h3>
+
+            <div class="mt-1">
+              <% if (item.stock > 10) { %>
+                <span class="inline-flex items-center text-xs font-medium text-green-600 bg-green-50 px-2 py-0.5 rounded">
+                  In Stock
+                </span>
+              <% } else if (item.stock > 0) { %>
+                <span class="inline-flex items-center text-xs font-medium text-amber-600 bg-amber-50 px-2 py-0.5 rounded">
+                  Only <%= item.stock %> left
+                </span>
+              <% } else { %>
+                <span class="inline-flex items-center text-xs font-medium text-red-600 bg-red-50 px-2 py-0.5 rounded">
+                  Out of Stock
+                </span>
+              <% } %>
+            </div>
+
+            <!-- Price (Mobile View) -->
+            <div class="sm:hidden mt-2 text-lg font-bold text-gray-900">
+              ₹<%= item.price.toLocaleString('en-IN') %>
+            </div>
+
+            <!-- Move to Cart Action (z-20 raises it above the stretched link) -->
+            <div class="relative z-20 mt-3 inline-block">
+              <form action="/api/cart/<%= item._id %>" method="POST">
+                <button 
+                  type="submit" 
+                  class="inline-flex items-center gap-2 px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white text-sm font-medium rounded-lg shadow-sm transition-colors cursor-pointer"
+                >
+                  <i class="fa-solid fa-cart-shopping text-xs"></i> Move to Cart
+                </button>
+              </form>
+            </div>
+          </div>
+
+          <!-- Price (Desktop View) -->
+          <div class="hidden sm:block text-xl font-bold text-gray-900">
+            ₹<%= item.price.toLocaleString('en-IN') %>
+          </div>
+
+          <!-- Delete Action (z-20 raises it above the stretched link) -->
+          <div class="relative z-20 self-start sm:self-center">
+            <form action="/api/wishlist/<%= item._id %>?_method=DELETE" method="POST">
+              <button 
+                type="submit" 
+                class="p-2 text-gray-400 hover:text-red-500 hover:bg-red-50 rounded-lg transition-colors cursor-pointer"
+                title="Remove item"
+              >
+                <i class="fa-solid fa-trash-can text-lg"></i>
+              </button>
+            </form>
+          </div>
+
+        </div>
+
+      <% } %>
+    </div>
+
+  <% } %>
+</div>

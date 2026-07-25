@@ -1,0 +1,177 @@
+<nav class="flex items-center justify-between px-4 sm:px-8 lg:px-16 xl:px-24 py-3.5 border-b border-gray-300 relative transition-all bg-gray-100 shadow-xs">
+    
+    <!-- Brand Logo -->
+    <a href="/api/products" class="flex items-center gap-1.5 group">
+        <i class="fa-solid fa-cart-shopping text-2xl sm:text-3xl text-blue-600 transition-transform group-hover:scale-105"></i>
+        <h1 class="italic text-2xl sm:text-3xl text-orange-600 font-medium">
+            <span class="font-extrabold text-4xl sm:text-5xl text-blue-600">S</span>hopkart
+        </h1>
+    </a>
+
+    <!-- Mobile Menu Hamburger Button -->
+    <button aria-label="Toggle Menu" id="menu-toggle" class="p-2 sm:hidden text-gray-700 hover:text-blue-600 focus:outline-none">
+        <svg width="22" height="16" viewBox="0 0 21 15" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <rect width="21" height="2" rx="1" fill="currentColor" />
+            <rect x="6" y="6" width="15" height="2" rx="1" fill="currentColor" />
+            <rect x="3" y="12" width="18" height="2" rx="1" fill="currentColor" />
+        </svg>
+    </button>
+
+    <!-- Mobile Drawer Menu -->
+    <div id="mobile-menu" class="hidden absolute top-[100%] left-0 z-50 w-full bg-white border-b border-gray-200 shadow-lg py-4 px-6 flex-col gap-3 text-sm sm:hidden">
+        
+        <!-- Mobile Search -->
+        <form action="/api/products/search" method="GET" class="flex items-center gap-2 border border-gray-300 px-3 py-1.5 rounded-full bg-gray-50 mb-2">
+            <input class="w-full bg-transparent outline-none placeholder-gray-500 text-sm" type="text" name="q" autocomplete="off" placeholder="Search products..." />
+            <button type="submit" class="text-gray-500 hover:text-blue-600">
+                <i class="fa-solid fa-magnifying-glass"></i>
+            </button>
+        </form>
+
+        <% if (currUser && currUser.role === "seller") { %>
+            <a href="/api/seller/products" class="font-medium text-gray-700 hover:text-blue-600 py-1">Your Products</a>
+            <a href="/api/seller/orders" class="font-medium text-gray-700 hover:text-blue-600 py-1">Orders</a>
+            <a href="/api/seller/products/add" class="font-medium text-gray-700 hover:text-blue-600 py-1">+ Add Product</a>
+        <% } else { %>
+            <a href="/api/products" class="font-medium text-gray-700 hover:text-blue-600 py-1">Products</a>
+            <a href="/api/products/categories" class="font-medium text-gray-700 hover:text-blue-600 py-1">Categories</a>
+            <% if (currUser && currUser.role === "buyer") { %>
+                <a href="/api/wishlist" class="font-medium text-gray-700 hover:text-blue-600 py-1 flex items-center gap-2">Wishlist (<%= wishlistItems %>)</a>
+                <a href="/api/cart" class="font-medium text-gray-700 hover:text-blue-600 py-1 flex items-center gap-2">Cart (<%= cartItems %>)</a>
+                <a href="/api/user/orders" class="font-medium text-gray-700 hover:text-blue-600 py-1">My Orders</a>
+                <a href="/api/addresses" class="font-medium text-gray-700 hover:text-blue-600 py-1">Saved Addresses</a>
+            <% } %>
+        <% } %>
+
+        <hr class="my-1 border-gray-200">
+
+        <!-- Mobile Account Options -->
+        <% if (typeof currUser !== "undefined" && currUser) { %>
+            <div class="py-1">
+                <p class="font-semibold text-gray-900"><%= currUser.name || currUser.username %></p>
+                <p class="text-xs text-gray-500 truncate"><%= currUser.email %></p>
+            </div>
+            <form action="/api/auth/logout" method="POST" class="pt-1">
+                <button type="submit" class="w-full text-left font-medium text-red-600 hover:text-red-700">Sign Out</button>
+            </form>
+        <% } else { %>
+            <div class="flex gap-4 pt-1">
+                <a href="/api/auth/login" class="flex-1 text-center py-2 bg-blue-600 text-white font-medium rounded-lg">Log In</a>
+                <a href="/api/auth/register" class="flex-1 text-center py-2 border border-gray-300 text-gray-700 font-medium rounded-lg">Sign Up</a>
+            </div>
+        <% } %>
+    </div>
+
+    <!-- Desktop Nav Items -->
+    <div class="hidden sm:flex items-center gap-6 lg:gap-8">
+        
+        <!-- Navigation Links -->
+        <% if (currUser && currUser.role === "seller") { %>
+            <a href="/api/seller/products" class="text-sm font-medium text-gray-700 hover:text-blue-600 transition">Your Products</a>
+            <a href="/api/seller/orders" class="text-sm font-medium text-gray-700 hover:text-blue-600 transition">Orders</a>
+        <% } else { %>
+            <a href="/api/products" class="text-sm font-medium text-gray-700 hover:text-blue-600 transition">Products</a>
+            <a href="/api/products/categories" class="text-sm font-medium text-gray-700 hover:text-blue-600 transition">Categories</a>
+        <% } %>
+
+        <!-- Desktop Search Form -->
+        <form action="/api/products/search" method="GET" class="hidden lg:flex items-center text-sm gap-2 border border-gray-300 px-3 py-1.5 rounded-full bg-white focus-within:ring-2 focus-within:ring-blue-500 transition">
+            <input class="w-36 xl:w-48 bg-transparent outline-none placeholder-gray-400 text-xs sm:text-sm" type="text" name="q" autocomplete="off" placeholder="Search products..." />
+            <button type="submit" class="text-gray-400 hover:text-blue-600 transition">
+                <i class="fa-solid fa-magnifying-glass text-xs"></i>
+            </button>
+        </form>
+
+        <!-- Buyer Quick Icons -->
+        <% if (currUser && currUser.role === "buyer") { %>
+            <!-- Wishlist -->
+            <a href="/api/wishlist" class="relative text-gray-600 hover:text-red-500 transition" title="Wishlist">
+                <i class="fa-regular fa-heart text-xl"></i>
+                <% if (typeof wishlistItems !== 'undefined' && wishlistItems > 0) { %>
+                    <span class="absolute -top-2 -right-2.5 text-[10px] font-bold text-white bg-red-500 w-4 h-4 rounded-full flex items-center justify-center">
+                        <%= wishlistItems %>
+                    </span>
+                <% } %>
+            </a>
+
+            <!-- Cart -->
+            <a href="/api/cart" class="relative text-gray-600 hover:text-indigo-600 transition" title="Cart">
+                <i class="fa-solid fa-cart-shopping text-xl"></i>
+                <% if (typeof cartItems !== 'undefined' && cartItems > 0) { %>
+                    <span class="absolute -top-2 -right-2.5 text-[10px] font-bold text-white bg-indigo-600 w-4 h-4 rounded-full flex items-center justify-center">
+                        <%= cartItems %>
+                    </span>
+                <% } %>
+            </a>
+
+            <!-- Orders -->
+            <a href="/api/user/orders" class="text-gray-600 hover:text-indigo-600 transition" title="Orders">
+                <i class="fa-solid fa-box text-lg"></i>
+            </a>
+
+            <!-- Addresses -->
+            <a href="/api/addresses" class="text-gray-600 hover:text-indigo-600 transition" title="Saved Addresses">
+                <i class="fa-regular fa-address-book text-lg"></i>
+            </a>
+        <% } %>
+
+        <!-- Seller Quick Icon: Add Product -->
+        <% if (currUser && currUser.role === "seller") { %>
+            <a href="/api/seller/products/add" class="p-2 bg-blue-50 text-blue-600 hover:bg-blue-100 rounded-full transition" title="Add Product">
+                <i class="fa-solid fa-plus text-base"></i>
+            </a>
+        <% } %>
+
+        <!-- Account Dropdown Button -->
+        <div class="relative">
+            <button id="dropdownInformationButton" data-dropdown-toggle="dropdownInformation"
+                class="text-white bg-blue-600 hover:bg-blue-700 focus:ring-4 focus:outline-none focus:ring-blue-200 font-medium rounded-xl text-xs sm:text-sm px-4 py-2 text-center inline-flex items-center gap-2 transition cursor-pointer"
+                type="button">
+                <span><%= (typeof currUser !== "undefined" && currUser) ? (currUser.username || currUser.name) : 'Account' %></span>
+                <i class="fa-solid fa-chevron-down text-xs"></i>
+            </button>
+
+            <!-- Dropdown Menu -->
+            <div id="dropdownInformation" class="z-50 hidden absolute right-0 mt-2 w-48 bg-white divide-y divide-gray-100 rounded-xl shadow-xl border border-gray-100 overflow-hidden">
+                <% if (typeof currUser !== "undefined" && currUser) { %>
+                    <!-- User Header -->
+                    <div class="px-4 py-3 text-xs text-gray-900 bg-gray-50">
+                        <div class="font-semibold"><%= currUser.name || currUser.username %></div>
+                        <div class="text-gray-500 truncate" title="<%= currUser.email %>"><%= currUser.email %></div>
+                    </div>
+
+                    <ul class="py-1 text-sm text-gray-700" aria-labelledby="dropdownInformationButton">
+                        <li>
+                            <a href="/api/user/profile" class="block px-4 py-2 hover:bg-gray-50 transition">Profile Settings</a>
+                        </li>
+                    </ul>
+
+                    <!-- Logout -->
+                    <div class="py-1">
+                        <form action="/api/auth/logout" method="POST">
+                            <button type="submit" class="block w-full text-left px-4 py-2 text-sm text-red-600 hover:bg-red-50 font-medium transition cursor-pointer">
+                                Sign out
+                            </button>
+                        </form>
+                    </div>
+                <% } else { %>
+                    <!-- Guest Actions -->
+                    <div class="py-1">
+                        <a href="/api/auth/login" class="block px-4 py-2 text-sm text-gray-700 hover:bg-gray-50 font-medium transition">Log In</a>
+                        <a href="/api/auth/register" class="block px-4 py-2 text-sm text-gray-700 hover:bg-gray-50 font-medium transition">Sign Up</a>
+                    </div>
+                <% } %>
+            </div>
+        </div>
+
+    </div>
+</nav>
+
+<script>
+    // Toggle Mobile Drawer
+    document.getElementById("menu-toggle").addEventListener("click", function () {
+        const menu = document.getElementById("mobile-menu");
+        menu.classList.toggle("hidden");
+        menu.classList.toggle("flex");
+    });
+</script>

@@ -1,0 +1,256 @@
+<% layout("./boilerplate/boilerplate.ejs") -%>
+
+<div class="container mx-auto px-4 py-8 max-w-7xl">
+    
+    <!-- Top Section: Image Gallery + Product Info -->
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-8 lg:gap-12">
+        
+        <!-- Left: Image Viewers -->
+        <div class="flex flex-col gap-4">
+            <!-- Main Hero Image -->
+            <div class="w-full h-[24rem] sm:h-[30rem] border border-gray-200 rounded-2xl overflow-hidden bg-gray-50 flex items-center justify-center p-2 shadow-sm">
+                <img id="mainProductImg" 
+                     src="<%= product.image && product.image[0] ? product.image[0].url : 'https://via.placeholder.com/500' %>" 
+                     alt="<%= product.title %>"
+                     class="w-full h-full object-contain rounded-xl transition-all duration-300">
+            </div>
+
+            <!-- Thumbnail Selector Strip -->
+            <% if (product.image && product.image.length > 1) { %>
+                <div class="flex gap-3 overflow-x-auto pb-2 scrollbar-thin">
+                    <% product.image.forEach((img, idx) => { %>
+                        <button type="button" 
+                                onclick="changeMainImage('<%= img.url %>', this)"
+                                class="thumb-btn flex-shrink-0 w-20 h-20 rounded-xl border-2 <%= idx === 0 ? 'border-indigo-600' : 'border-gray-200' %> overflow-hidden hover:border-indigo-400 focus:outline-none transition-all">
+                            <img src="<%= img.url %>" alt="<%= product.title %>" class="w-full h-full object-cover">
+                        </button>
+                    <% }) %>
+                </div>
+            <% } %>
+        </div>
+
+        <!-- Right: Product Details & Purchase Actions -->
+        <div class="flex flex-col justify-between">
+            <div class="space-y-4">
+                
+                <!-- Title & Seller Options Dropdown -->
+                <div class="flex justify-between items-start gap-4 border-b border-gray-100 pb-4">
+                    <h1 class="text-2xl sm:text-3xl font-bold text-gray-900 leading-tight">
+                        <%= product.title %>
+                    </h1>
+
+                    <!-- Dropdown for Product Owner/Seller -->
+                    <% if (currUser && String(currUser._id) === String(product.owner?._id || product.owner)) { %>
+                        <div class="relative">
+                            <button id="dropdownButton" data-dropdown-toggle="dropdown"
+                                class="p-2 text-gray-500 hover:text-gray-700 hover:bg-gray-100 rounded-full transition cursor-pointer"
+                                type="button">
+                                <span class="sr-only">Open options</span>
+                                <i class="fa-solid fa-ellipsis-vertical text-xl"></i>
+                            </button>
+
+                            <!-- Dropdown Menu -->
+                            <div id="dropdown" class="z-20 hidden absolute right-0 mt-2 w-48 bg-white rounded-xl shadow-xl border border-gray-100 overflow-hidden divide-y divide-gray-100">
+                                <ul class="py-1 text-sm text-gray-700">
+                                    <li>
+                                        <a href="/api/seller/products/<%= product._id %>/edit" class="flex items-center gap-2 px-4 py-2.5 hover:bg-gray-50 font-medium text-gray-700">
+                                            <i class="fa-solid fa-pen-to-square text-indigo-500"></i> Edit Product
+                                        </a>
+                                    </li>
+                                    <li>
+                                        <form action="/api/products/<%= product._id %>?_method=DELETE" method="POST">
+                                            <button type="submit" class="w-full flex items-center gap-2 px-4 py-2.5 hover:bg-red-50 text-red-600 font-medium transition cursor-pointer">
+                                                <i class="fa-solid fa-trash-can"></i> Delete Product
+                                            </button>
+                                        </form>
+                                    </li>
+                                </ul>
+                            </div>
+                        </div>
+                    <% } %>
+                </div>
+
+                <!-- Price Tag & Stock -->
+                <div>
+                    <div class="text-3xl sm:text-4xl font-extrabold text-gray-900">
+                        &#8377;<%= product.price ? product.price.toLocaleString('en-IN') : '0' %>
+                    </div>
+
+                    <% if (product.stock > 0 && product.stock <= 10) { %>
+                        <p class="mt-2 text-sm font-semibold text-amber-600 flex items-center gap-1.5">
+                            <i class="fa-solid fa-triangle-exclamation"></i> Only <%= product.stock %> items left in stock!
+                        </p>
+                    <% } else if (product.stock === 0) { %>
+                        <p class="mt-2 text-sm font-semibold text-red-600 flex items-center gap-1.5">
+                            <i class="fa-solid fa-circle-xmark"></i> Out of Stock
+                        </p>
+                    <% } else { %>
+                        <p class="mt-2 text-sm font-medium text-green-600 flex items-center gap-1.5">
+                            <i class="fa-solid fa-circle-check"></i> In Stock
+                        </p>
+                    <% } %>
+                </div>
+
+                <!-- Product Description -->
+                <p class="text-gray-600 text-base sm:text-lg leading-relaxed pt-2">
+                    <%= product.description %>
+                </p>
+            </div>
+
+            <!-- Buyer Action Buttons -->
+            <% if (!currUser || currUser.role === "buyer") { %>
+                <div class="space-y-3 pt-6 mt-6 border-t border-gray-100">
+                    
+                    <!-- Side by Side: Add to Cart & Add to Wishlist -->
+                    <div class="flex flex-col sm:flex-row gap-3">
+                        
+                        <!-- Add to Cart -->
+                        <form action="/api/cart/<%= product._id %>" method="POST" class="flex-1">
+                            <button type="submit"
+                                class="w-full py-3.5 px-4 bg-green-600 hover:bg-green-700 text-white font-semibold rounded-xl shadow-sm transition active:scale-[0.98] flex items-center justify-center gap-2 cursor-pointer">
+                                <i class="fa-solid fa-cart-plus"></i> Add to Cart
+                            </button>
+                        </form>
+
+                        <!-- Add to Wishlist -->
+                        <form action="/api/wishlist/<%= product._id %>" method="POST" class="flex-1">
+                            <button type="submit"
+                                class="w-full py-3.5 px-4 bg-orange-50 hover:bg-orange-100 text-orange-600 border border-orange-200 font-semibold rounded-xl transition flex items-center justify-center gap-2 cursor-pointer">
+                                <i class="fa-solid fa-heart"></i> Add to Wishlist
+                            </button>
+                        </form>
+
+                    </div>
+
+                    <!-- Full Width: Buy Now -->
+                    <a href="/api/payment/buy/<%= product._id %>" class="block w-full">
+                        <button type="button"
+                            class="w-full py-3.5 px-4 bg-indigo-600 hover:bg-indigo-700 text-white font-semibold rounded-xl shadow-sm transition active:scale-[0.98] flex items-center justify-center gap-2 cursor-pointer">
+                            <i class="fa-solid fa-bolt"></i> Buy Now
+                        </button>
+                    </a>
+
+                </div>
+            <% } %>
+
+        </div>
+    </div>
+
+    <hr class="my-12 border-gray-200">
+
+    <!-- Reviews Section -->
+    <div class="max-w-4xl mx-auto space-y-10">
+        
+        <!-- Leave a Review Form -->
+        <% if (currUser) { %>
+            <div class="bg-white rounded-2xl border border-gray-200 p-6 shadow-sm">
+                <h2 class="text-2xl font-bold text-gray-800 mb-6 flex items-center gap-2">
+                    <i class="fa-solid fa-pen"></i> Leave a Review
+                </h2>
+                
+                <form action="/api/products/<%= product._id %>/review" method="POST">
+                    <div class="flex items-start gap-4">
+                        <img class="w-10 h-10 rounded-full border border-gray-200 object-cover"
+                             src="<%= currUser.image?.url || 'https://ui-avatars.com/api/?name=' + encodeURIComponent(currUser.username) %>"
+                             alt="<%= currUser.username %>">
+                        
+                        <div class="flex-1 space-y-4">
+                            <!-- Star Rating Widget -->
+                            <div>
+                                <label class="block text-sm font-medium text-gray-700 mb-1">Rating</label>
+                                <fieldset class="starability-slot">
+                                    <input type="radio" id="second-rate1" name="review[rating]" value="1" checked />
+                                    <label for="second-rate1" title="Terrible">1 star</label>
+                                    <input type="radio" id="second-rate2" name="review[rating]" value="2" />
+                                    <label for="second-rate2" title="Not good">2 stars</label>
+                                    <input type="radio" id="second-rate3" name="review[rating]" value="3" />
+                                    <label for="second-rate3" title="Average">3 stars</label>
+                                    <input type="radio" id="second-rate4" name="review[rating]" value="4" />
+                                    <label for="second-rate4" title="Very good">4 stars</label>
+                                    <input type="radio" id="second-rate5" name="review[rating]" value="5" />
+                                    <label for="second-rate5" title="Amazing">5 stars</label>
+                                </fieldset>
+                            </div>
+
+                            <!-- Comment Area -->
+                            <div>
+                                <label for="reviewComment" class="block text-sm font-medium text-gray-700 mb-1">Your Feedback</label>
+                                <textarea id="reviewComment"
+                                    class="w-full rounded-xl p-3 border border-gray-300 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none transition text-base resize-none h-28"
+                                    placeholder="Write your thoughts about this product..." 
+                                    name="review[comment]" required></textarea>
+                            </div>
+
+                            <!-- Submit -->
+                            <div class="flex justify-end">
+                                <button type="submit"
+                                    class="bg-indigo-600 hover:bg-indigo-700 text-white font-medium px-6 py-2.5 rounded-lg shadow-sm active:scale-95 transition-all cursor-pointer">
+                                    Post Review
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </form>
+            </div>
+        <% } %>
+
+        <!-- Existing Reviews List -->
+        <% if (product.reviews && product.reviews.length > 0) { %>
+            <div>
+                <h2 class="text-2xl font-bold text-gray-800 mb-6 flex items-center gap-2">
+                    <i class="fa-solid fa-star text-yellow-400"></i> Customer Reviews (<%= product.reviews.length %>)
+                </h2>
+
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <% for (let review of product.reviews) { %>
+                        <div class="bg-white p-5 border border-gray-200 rounded-xl shadow-xs flex flex-col justify-between space-y-3">
+                            <div class="flex items-start gap-3">
+                                <img src="<%= review.user?.image?.url || 'https://ui-avatars.com/api/?name=' + encodeURIComponent(review.user?.username || 'User') %>" 
+                                     class="w-10 h-10 rounded-full border border-gray-200 object-cover"
+                                     alt="User Avatar">
+                                <div class="flex-1 min-w-0">
+                                    <h4 class="font-semibold text-gray-800 text-sm truncate">
+                                        <%= review.user?.username || 'Anonymous Buyer' %>
+                                    </h4>
+                                    <p class="starability-result scale-75 origin-left" data-rating="<%= review.rating %>"></p>
+                                </div>
+                            </div>
+
+                            <p class="text-gray-600 text-sm leading-relaxed">
+                                <%= review.comment %>
+                            </p>
+
+                            <!-- Delete Review Button (For Author / Seller) -->
+                            <% if (currUser && (String(currUser._id) === String(review.user?._id || review.user) || String(currUser._id) === String(product.owner?._id || product.owner))) { %>
+                                <div class="flex justify-end pt-2 border-t border-gray-100">
+                                    <form action="/api/products/<%= product._id %>/review/<%= review._id %>?_method=DELETE" method="POST">
+                                        <button type="submit" class="text-xs text-red-500 hover:text-red-700 font-medium flex items-center gap-1 transition cursor-pointer">
+                                            <i class="fa-solid fa-trash-can"></i> Delete
+                                        </button>
+                                    </form>
+                                </div>
+                            <% } %>
+                        </div>
+                    <% } %>
+                </div>
+            </div>
+        <% } %>
+
+    </div>
+</div>
+
+<script>
+  function changeMainImage(imgUrl, btnElement) {
+      const mainImg = document.getElementById('mainProductImg');
+      if (mainImg) {
+          mainImg.src = imgUrl;
+      }
+      
+      document.querySelectorAll('.thumb-btn').forEach(btn => {
+          btn.classList.remove('border-indigo-600');
+          btn.classList.add('border-gray-200');
+      });
+      btnElement.classList.remove('border-gray-200');
+      btnElement.classList.add('border-indigo-600');
+  }
+</script>

@@ -1,0 +1,156 @@
+<% layout("./boilerplate/boilerplate.ejs") -%>
+
+<div class="container mx-auto p-4 sm:p-6 max-w-6xl min-h-screen">
+  <h1 class="text-2xl sm:text-3xl font-bold text-gray-800 mb-6 flex items-center gap-3">
+    <i class="fa-solid fa-cart-shopping text-blue-600"></i> Shopping Cart
+  </h1>
+
+  <% let priceOfItems = 0; %>
+  <% if (buyer.cart && buyer.cart.items.length > 0) {
+      for (let item of buyer.cart.items) {
+          priceOfItems += item.price;
+      }
+  } %>
+
+  <% if (!buyer.cart || buyer.cart.items.length === 0) { %>
+
+    <!-- Empty State -->
+    <div class="text-center py-16 bg-white rounded-xl shadow-sm border border-gray-100 max-w-2xl mx-auto">
+      <div class="inline-flex items-center justify-center w-16 h-16 rounded-full bg-blue-50 text-blue-500 mb-4">
+        <i class="fa-solid fa-cart-flatbed text-2xl"></i>
+      </div>
+      <h2 class="text-2xl font-bold text-gray-700">Your cart is empty</h2>
+      <p class="text-gray-500 mt-2">Looks like you haven't added anything to your cart yet.</p>
+      <a href="/api/products" class="mt-6 inline-block bg-blue-600 hover:bg-blue-700 text-white font-medium px-6 py-2.5 rounded-lg shadow-sm transition-colors">
+        Start Shopping
+      </a>
+    </div>
+
+  <% } else { %>
+
+    <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
+      
+      <!-- Cart Items List (2 Columns on Large Screens) -->
+      <div class="lg:col-span-2 space-y-4">
+        
+        <!-- Clear Cart Action Bar -->
+        <div class="flex justify-between items-center pb-2 border-b border-gray-200">
+          <span class="text-sm text-gray-500 font-medium">
+            <%= buyer.cart.items.length %> <%= buyer.cart.items.length === 1 ? 'Item' : 'Items' %>
+          </span>
+          <form action="/api/cart/clear?_method=DELETE" method="POST">
+            <button type="submit" class="text-xs sm:text-sm text-red-500 hover:text-red-700 font-medium flex items-center gap-1.5 transition-colors cursor-pointer">
+              <i class="fa-solid fa-trash-arrow-up"></i> Clear Cart
+            </button>
+          </form>
+        </div>
+
+        <div class="bg-white rounded-xl shadow-sm border border-gray-200 divide-y divide-gray-100 overflow-hidden">
+          <% for (let item of buyer.cart.items) { %>
+
+            <!-- Product Card -->
+            <div class="relative flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 p-4 sm:p-5 hover:bg-gray-50 transition-colors group">
+
+              <!-- Thumbnail -->
+              <div class="w-24 h-24 sm:w-28 sm:h-28 flex-shrink-0 rounded-lg overflow-hidden border border-gray-200">
+                <img 
+                  src="<%= item.image && item.image[0] ? item.image[0].url : 'https://via.placeholder.com/112' %>" 
+                  alt="<%= item.title %>"
+                  class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                >
+              </div>
+
+              <!-- Product Info & Stretched Link -->
+              <div class="flex-1 min-w-0 pr-2">
+                <h3 class="text-base sm:text-lg font-semibold text-gray-800 group-hover:text-blue-600 transition-colors">
+                  <a 
+                    href="/api/products/<%= item._id %>" 
+                    class="pointer-events-none after:pointer-events-auto after:absolute after:inset-0"
+                  >
+                    <span class="pointer-events-auto"><%= item.title %></span>
+                  </a>
+                </h3>
+
+                <div class="mt-1">
+                  <% if (item.stock > 10) { %>
+                    <span class="inline-flex items-center text-xs font-medium text-green-600 bg-green-50 px-2 py-0.5 rounded">
+                      In Stock
+                    </span>
+                  <% } else if (item.stock > 0) { %>
+                    <span class="inline-flex items-center text-xs font-medium text-amber-600 bg-amber-50 px-2 py-0.5 rounded">
+                      Only <%= item.stock %> left
+                    </span>
+                  <% } else { %>
+                    <span class="inline-flex items-center text-xs font-medium text-red-600 bg-red-50 px-2 py-0.5 rounded">
+                      Out of Stock
+                    </span>
+                  <% } %>
+                </div>
+
+                <!-- Price (Mobile View) -->
+                <div class="sm:hidden mt-2 text-base font-bold text-gray-900">
+                  ₹<%= item.price.toLocaleString('en-IN') %>
+                </div>
+              </div>
+
+              <!-- Price & Remove Button Container -->
+              <div class="flex sm:flex-col items-center sm:items-end justify-between w-full sm:w-auto mt-2 sm:mt-0 pt-2 sm:pt-0 border-t sm:border-t-0 border-gray-100">
+                <!-- Price (Desktop View) -->
+                <div class="hidden sm:block text-lg font-bold text-gray-900 mb-2">
+                  ₹<%= item.price.toLocaleString('en-IN') %>
+                </div>
+
+                <!-- Improved Remove Button (Trash Icon with subtle hover box) -->
+                <div class="relative z-20">
+                  <form action="/api/cart/<%= item._id %>?_method=DELETE" method="POST">
+                    <button 
+                      type="submit" 
+                      class="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium text-gray-500 hover:text-red-600 hover:bg-red-50 rounded-lg border border-gray-200 hover:border-red-200 transition-all cursor-pointer shadow-2xs"
+                      title="Remove from cart"
+                    >
+                      <i class="fa-solid fa-trash-can text-sm"></i>
+                      <span>Remove</span>
+                    </button>
+                  </form>
+                </div>
+              </div>
+
+            </div>
+
+          <% } %>
+        </div>
+
+      </div>
+
+      <!-- Order Summary Sidebar -->
+      <div class="lg:col-span-1">
+        <div class="bg-white rounded-xl shadow-sm border border-gray-200 p-6 sticky top-6 space-y-4">
+          <h2 class="text-lg font-bold text-gray-800 border-b border-gray-100 pb-3">Order Summary</h2>
+
+          <div class="flex justify-between text-sm text-gray-600">
+            <span>Subtotal (<%= buyer.cart.items.length %> items)</span>
+            <span class="font-medium text-gray-900">₹<%= priceOfItems.toLocaleString('en-IN') %></span>
+          </div>
+
+          <div class="flex justify-between text-sm text-gray-600">
+            <span>Delivery</span>
+            <span class="text-green-600 font-medium">Free</span>
+          </div>
+
+          <div class="border-t border-gray-100 pt-3 flex justify-between items-center">
+            <span class="text-base font-bold text-gray-900">Total Amount</span>
+            <span class="text-xl font-extrabold text-green-700">₹<%= priceOfItems.toLocaleString('en-IN') %></span>
+          </div>
+
+          <a href="/api/payment" class="block w-full">
+            <button class="w-full bg-yellow-400 hover:bg-yellow-500 text-gray-900 font-bold py-3 px-4 rounded-xl shadow-sm transition-colors text-center cursor-pointer">
+              Proceed to Buy
+            </button>
+          </a>
+        </div>
+      </div>
+
+    </div>
+
+  <% } %>
+</div>
