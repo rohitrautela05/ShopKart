@@ -1,2 +1,2 @@
 # ShopKart
-A full stack project we will be building live...!
+A full stack project 💗
