@@ -20,10 +20,16 @@ const transporter = nodemailer.createTransport({
 });
 
 // GET     /api/user/profile      Get user profile
+// GET     /api/user/profile      Get user profile
 router.get("/profile", async (req, res, next) => {
     let currUser = req.session.user;
     let user = await User.findById(currUser._id).populate("products");
-    res.render("user/Account/profile.ejs", { user })
+    
+    // UPDATE THIS LINE:
+    res.render("user/Account/profile.ejs", { 
+        user: user,
+        currentUser: user 
+    });
 });
 
 //User Profile Update Form
@@ -38,16 +44,22 @@ router.get("/profile/edit", async (req, res, next) => {
 router.put("/profile", upload.single('user[image]'), async (req, res, next) => {
     let { user } = req.body;
     let currUser = req.session.user;
+    
     let currUserInDB = await User.findByIdAndUpdate(currUser._id, { ...user }, { new: true });
+    
     if (req.file) {
-        await cloudinary.uploader.destroy(currUserInDB.image.filename);
+        // This prevents the Cloudinary "Missing required parameter" crash
+        if (currUserInDB.image && currUserInDB.image.filename) {
+            await cloudinary.uploader.destroy(currUserInDB.image.filename);
+        }
+        
         currUserInDB.image = {
             filename: req.file.filename,
             url: req.file.path
         };
         await currUserInDB.save();
     }
-    res.redirect(`/api/user/profile`)
+    res.redirect(`/api/user/profile`);
 })
 
 // Render Change Password Form

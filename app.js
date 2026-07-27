@@ -128,29 +128,37 @@ app.use("/api/seller/", sellerRoutes)
 // User auth
 app.use("/api/auth/", userAuthRoutes);
 
+
 // User Account
 app.use("/api/user/", userAccountRoutes);
 app.use("/api/addresses/", addressRoutes);
 app.use("/api/wishlist/", wishlistRoutes);
 app.use("/api/cart/", cartRoutes);
 
+// --- NEW SUPPORT ROUTE (Placed BEFORE 404 handler) ---
+app.get("/api/support", (req, res) => {
+    res.render("support", { 
+        currUser: req.session.user 
+    });
+});
+// -----------------------------------------------------
 
-
+// 404 Catch-All Middleware
 app.use((req, res, next) => {
     console.log("404:", req.method, req.originalUrl);
     next(new ExpressError("Page Not Found", 404));
 });
 
-
+// Error Handling Middleware
 app.use((err, req, res, next) => {
     let { message = "Error Ocurred", statusCode = 500 } = err;
     console.log(err)
     res.status(statusCode).render("error.ejs", { message })
-})
+});
 
 app.listen(8080, () => {
-    console.log(`Server is listing on PORT ${8080}`)
-})
+    console.log(`Server is listing on PORT 8080`)
+});
 
 
 

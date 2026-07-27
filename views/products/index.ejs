@@ -1,37 +1,79 @@
 <% layout("./boilerplate/boilerplate.ejs") -%>
 
-    <div>
-        <div class="flex flex-col items-center gap-4 p-5  mx-auto w-full h-full">
+<div class="bg-gray-50 min-h-screen pb-16 font-sans">
+    
+    <!-- Hero/Header Section -->
+    <div class="bg-white shadow-sm border-b border-gray-100 py-10 mb-10">
+        <div class="container mx-auto px-4 flex flex-col items-center">
+            <h2 class="font-extrabold text-3xl md:text-5xl text-center text-gray-900 tracking-tight">
+                Shop on 
+                <span class="italic text-orange-600"><span class="font-black text-blue-600">S</span>hopkart</span>
+            </h2>
+            <div class="w-24 h-1 bg-gradient-to-r from-blue-500 to-orange-500 mt-6 rounded-full"></div>
+        </div>
+    </div>
 
-
+    <!-- Product Grid Section -->
+    <div class="container mx-auto px-4 sm:px-6 lg:px-8 max-w-7xl">
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-8">
             
+            <% for(let product of products) { %>
+                <!-- Product Card -->
+                <div class="group flex flex-col bg-white rounded-2xl shadow-sm hover:shadow-2xl transition-all duration-300 overflow-hidden border border-gray-100 hover:-translate-y-1.5">
+                    
+                    <!-- Image Section (Fixed Aspect Ratio with Zoom) -->
+                    <a href="/api/products/<%= product._id %>" class="relative h-64 w-full overflow-hidden block bg-gray-100">
+                        <img 
+                            src="<%= product.image[0].url %>" 
+                            alt="<%= product.image[0].filename %>" 
+                            class="w-full h-full object-cover group-hover:scale-110 transition-transform duration-700 ease-in-out"
+                        />
+                        
+                        <!-- Floating Stock Badge -->
+                        <% if(product.stock > 0 && product.stock < 10) { %>
+                            <span class="absolute top-3 left-3 bg-white/95 backdrop-blur-sm text-orange-600 text-xs font-bold px-3 py-1.5 rounded-full shadow-sm border border-orange-100 flex items-center gap-1">
+                                <span class="w-2 h-2 rounded-full bg-orange-500 animate-pulse"></span>
+                                Only <%= product.stock %> left
+                            </span>
+                        <% } else if(product.stock === 0) { %>
+                            <span class="absolute top-3 left-3 bg-red-50 text-red-600 text-xs font-bold px-3 py-1.5 rounded-full shadow-sm border border-red-100">
+                                Out of Stock
+                            </span>
+                        <% } %>
+                    </a>
 
-            <h2 class="font-bold text-2xl md:text-3xl text-center">Shop on <span
-                    class="italic text-3xl md:text-4xl text-orange-600"><span
-                        class="font-bold text-5xl text-blue-500">S</span>hopkart</span> </h2>
-            <div class="grid grid-cols-1 sm:grid-cols-1 md:grid-cols-2  lg:grid-cols-3 gap-6 justify-items-center">
-                <% for(let product of products) { %>
-                    <div
-                        class="productCard w-full bg-white shadow-xl/30 rounded-2xl md:mx-8 border-t-6 border-orange-600 my-4 mx-4">
-                        <a href="/api/products/<%= product._id %>">
-                            <img class="rounded-t-2xl object-cover w-full border-b-1" src="<%= product.image[0].url %>"
-                                alt="<%= product.image[0].filename %>" />
+                    <!-- Details Section -->
+                    <div class="p-6 flex flex-col flex-grow">
+                        <!-- Title -->
+                        <a href="/api/products/<%= product._id %>" class="block mb-2 flex-grow">
+                            <h3 class="text-lg font-bold text-gray-900 line-clamp-2 leading-tight group-hover:text-blue-600 transition-colors">
+                                <%= product.title %>
+                            </h3>
                         </a>
-                        <div class="p-5 bg-white rounded-b-2xl">
+                        
+                        <!-- Divider -->
+                        <hr class="my-4 border-gray-100" />
 
-                            <a href="/api/products/<%= product._id %>">
-                                <h5 class="mb-2 pb-2 text-2xl font-bold tracking-tight text-gray-950 dark:text-black">
-                                    <%= product.title %>
-                                </h5>
+                        <!-- Price and Action Button -->
+                        <div class="flex items-end justify-between">
+                            <div class="flex flex-col">
+                                <span class="text-xs text-gray-400 uppercase tracking-wider font-semibold mb-1">Price</span>
+                                <span class="text-2xl font-black text-gray-900">
+                                    &#8377;<%= product.price.toLocaleString("en-IN") %>
+                                </span>
+                            </div>
+                            
+                            <!-- Arrow Button -->
+                            <a href="/api/products/<%= product._id %>" class="bg-gray-900 hover:bg-blue-600 text-white p-3 rounded-xl transition-all duration-300 shadow-md hover:shadow-lg active:scale-95 flex items-center justify-center">
+                                <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 group-hover:translate-x-1 transition-transform duration-300" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M14 5l7 7m0 0l-7 7m7-7H3" />
+                                </svg>
                             </a>
-                            <b class="text-4xl text-orange-700">&#8377;<%= product.price.toLocaleString() %></b>
-                            <% if(product.stock < 10) {%>
-                                <p class=" mt-3 text-orange-600">Only <%= product.stock %> items left in the Stock</p>
-                                <% } %>
-                                    <p class="shippingDate text-xl py-5 text-gray-500"></p>
                         </div>
                     </div>
-                    <% } %>
-            </div>
+                </div>
+            <% } %>
+
         </div>
-    </div>  
+    </div>
+</div>
