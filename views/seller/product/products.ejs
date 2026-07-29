@@ -1,48 +1,142 @@
 <% layout("./boilerplate/boilerplate.ejs") -%>
 
-<div class="min-h-screen w-screen bg-gray-50 p-4">
+<div class="min-h-screen w-full bg-gray-50 py-8 px-4 sm:px-6 lg:px-8">
   <div class="max-w-7xl mx-auto">
-    <div class="mb-6">
-      <h1 class="text-2xl sm:text-3xl font-bold text-gray-800">Welcome, <%= user.name %>!</h1>
-      <p class="text-gray-600 mt-2">Manage all your products here.</p>
+    
+    <!-- Header Section -->
+    <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-8 gap-4">
+      <div>
+        <h1 class="text-2xl sm:text-3xl font-extrabold text-gray-900 tracking-tight">Welcome, <%= user.name %>!</h1>
+        <p class="text-gray-500 mt-1 text-sm sm:text-base">Manage your inventory and track your products.</p>
+      </div>
+      
+      <!-- Quick Actions -->
+      <div class="flex items-center w-full sm:w-auto">
+        <a href="/api/seller/products/add" class="w-full sm:w-auto text-center bg-blue-600 hover:bg-blue-700 text-white font-semibold py-2.5 px-5 rounded-lg shadow-md shadow-blue-200 transition-colors text-sm">
+          + Add New Product
+        </a>
+      </div>
     </div>
 
-    <!-- Product Table -->
-    <div class="overflow-x-auto bg-white rounded-lg shadow p-4">
-      <table class="w-full text-center table-auto border-collapse">
-        <thead class="bg-gray-200 text-gray-700 uppercase text-sm">
-          <tr>
-            <th class="px-4 py-3">Product</th>
-            <th class="px-4 py-3">Title</th>
-            <th class="px-4 py-3">Price</th>
-            <th class="px-4 py-3">Delete</th>
-            <th class="px-4 py-3">Edit</th>
-          </tr>
-        </thead>
-        <tbody class="text-gray-700">
-          <% for(let product of products) { %>
-            <tr class="border-t hover:bg-gray-50">
-              <td class="px-4 py-3">
-                <img src="<%= product.image[0].url %>" alt="<%= product.title %>" class="h-16 w-16 object-cover rounded shadow">
-              </td>
-              <td class="px-4 py-3"><a href="/api/products/<%= product._id %>" class="cursor-pointer">
-                    <%= product.title %>
-                    </a></td>
-              <td class="px-4 py-3 font-medium text-green-600">₹<%= product.price %></td>
-              <td class="px-4 py-3">
-                <form action="/api/products/<%= product._id %>?_method=DELETE" method="post">
-                  <button type="submit" class="bg-red-100 hover:bg-red-200 text-red-600 font-semibold py-1 px-4 rounded">Delete</button>
-                </form>
-              </td>
-              <td class="px-4 py-3">
-                <form action="/api/seller/products/<%= product._id %>/edit" method="get">
-                  <button type="submit" class="bg-blue-100 hover:bg-blue-200 text-blue-600 font-semibold py-1 px-4 rounded">Edit</button>
-                </form>
-              </td>
-            </tr>
-          <% } %>
-        </tbody>
-      </table>
+    <!-- Product Table Container -->
+    <div class="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden">
+      
+      <% if (products && products.length > 0) { %>
+        <div class="overflow-x-auto">
+          <table class="w-full text-left table-auto border-collapse">
+            <thead class="bg-gray-50/50 border-b border-gray-100 text-xs uppercase font-bold text-gray-400 tracking-wider">
+              <tr>
+                <th class="px-6 py-4">Product Details</th>
+                <th class="px-6 py-4">Category</th>
+                <th class="px-6 py-4 text-right">Price</th>
+                <th class="px-6 py-4 text-center">Stock</th>
+                <th class="px-6 py-4 text-center">Total Sold</th>
+                <th class="px-6 py-4 text-right">Revenue</th>
+                <th class="px-6 py-4 text-center">Actions</th>
+              </tr>
+            </thead>
+            <tbody class="text-gray-700 divide-y divide-gray-50">
+              
+              <% for(let product of products) { %>
+                <tr class="hover:bg-blue-50/30 transition-colors">
+                  
+                  <!-- Clickable Product Image & Title Area -->
+                  <td class="px-6 py-4">
+                    <a href="/api/products/<%= product._id %>" class="flex items-center gap-4 group w-full cursor-pointer">
+                      
+                      <% if (product.image && product.image.length > 0 && product.image[0].url) { %>
+                          <img src="<%= product.image[0].url %>" 
+                               alt="<%= product.title %>" 
+                               class="h-12 w-12 rounded-lg object-cover shadow-sm border border-gray-100 group-hover:shadow-md transition-shadow">
+                      <% } else { %>
+                          <img src="https://ui-avatars.com/api/?name=<%= encodeURIComponent(product.title) %>&background=random&color=fff&size=128&rounded=true" 
+                               alt="<%= product.title %>" 
+                               class="h-12 w-12 rounded-lg object-cover shadow-sm border border-gray-100 group-hover:shadow-md transition-shadow">
+                      <% } %>
+                      
+                      <div class="flex flex-col">
+                        <span class="font-bold text-gray-900 group-hover:text-blue-600 transition-colors text-base">
+                          <%= product.title %>
+                        </span>
+                        <span class="text-xs text-gray-400 mt-0.5 truncate max-w-[200px]">
+                          <%= product.description || 'View product details' %>
+                        </span>
+                      </div>
+                    </a>
+                  </td>
+
+                  <!-- Category -->
+                  <td class="px-6 py-4">
+                    <span class="inline-flex items-center px-2.5 py-1 rounded-md text-xs font-semibold bg-gray-100 text-gray-600">
+                      <%= product.category || 'General' %>
+                    </span>
+                  </td>
+
+                  <!-- Current Price -->
+                  <td class="px-6 py-4 font-bold text-gray-900 text-right">
+                    &#8377;<%= product.price ? product.price.toLocaleString('en-IN') : '0' %>
+                  </td>
+
+                  <!-- Stock Status -->
+                  <td class="px-6 py-4 text-center">
+                    <% if (product.stock > 10) { %>
+                        <span class="text-xs font-bold text-green-700 bg-green-100 px-2.5 py-1 rounded-md"><%= product.stock %> in stock</span>
+                    <% } else if (product.stock > 0) { %>
+                        <span class="text-xs font-bold text-orange-700 bg-orange-100 px-2.5 py-1 rounded-md">Low: <%= product.stock %> left</span>
+                    <% } else { %>
+                        <span class="text-xs font-bold text-red-700 bg-red-100 px-2.5 py-1 rounded-md">Out of Stock</span>
+                    <% } %>
+                  </td>
+
+                  <!-- Total Sold Counter -->
+                  <td class="px-6 py-4 text-center font-bold text-blue-600">
+                    <%= product.sold || 0 %>
+                  </td>
+
+                  <!-- Total Revenue Generated (Summed from actual historical order prices) -->
+                  <td class="px-6 py-4 font-black text-emerald-600 text-right">
+                    &#8377;<%= (product.revenue || 0).toLocaleString('en-IN') %>
+                  </td>
+
+                  <!-- Actions -->
+                  <td class="px-6 py-4">
+                    <div class="flex items-center justify-center gap-2">
+                      <!-- Edit Button -->
+                      <form action="/api/seller/products/<%= product._id %>/edit" method="get" class="m-0">
+                        <button type="submit" class="p-2 text-blue-500 hover:text-blue-700 hover:bg-blue-50 rounded-lg transition-colors cursor-pointer" title="Edit Product">
+                          <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"></path></svg>
+                        </button>
+                      </form>
+                      <!-- Delete Button -->
+                      <form action="/api/products/<%= product._id %>?_method=DELETE" method="post" class="m-0" onsubmit="return confirm('Are you sure you want to delete <%= product.title %>?');">
+                        <button type="submit" class="p-2 text-red-500 hover:text-red-700 hover:bg-red-50 rounded-lg transition-colors cursor-pointer" title="Delete Product">
+                          <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path></svg>
+                        </button>
+                      </form>
+                    </div>
+                  </td>
+
+                </tr>
+              <% } %>
+            </tbody>
+          </table>
+        </div>
+      <% } else { %>
+        
+        <!-- Empty State -->
+        <div class="flex flex-col items-center justify-center py-20 px-4 text-center bg-white">
+            <div class="bg-blue-50 rounded-full p-6 mb-5">
+                <svg class="w-10 h-10 text-blue-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 13V6a2 2 0 00-2-2H6a2 2 0 00-2 2v7m16 0v5a2 2 0 01-2 2H6a2 2 0 01-2-2v-5m16 0h-2.586a1 1 0 00-.707.293l-2.414 2.414a1 1 0 01-.707.293h-3.172a1 1 0 01-.707-.293l-2.414-2.414A1 1 0 006.586 13H4"></path>
+                </svg>
+            </div>
+            <h3 class="text-xl font-extrabold text-gray-900 mb-2">No products found</h3>
+            <p class="text-gray-500 max-w-sm mx-auto mb-8 leading-relaxed">Your inventory is currently empty. Start selling by adding your first product to the catalog.</p>
+            <a href="/api/seller/products/add" class="bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 px-8 rounded-xl transition-all shadow-lg shadow-blue-200 hover:shadow-blue-300 hover:-translate-y-0.5">
+                + Create Product
+            </a>
+        </div>
+      <% } %>
     </div>
   </div>
 </div>

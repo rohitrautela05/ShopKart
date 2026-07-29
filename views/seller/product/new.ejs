@@ -1,108 +1,218 @@
 <% layout("./boilerplate/boilerplate.ejs") -%>
-    <div class="flex flex-col justify-center items-center w-screen mx-auto py-5">
-        <h2 class="py-2 font-bold text-2xl md:text-3xl ">Add More Products On <span
-                class="italic text-3xl md:text-4xl text-orange-600">ShopKart</span> </h2>
-        <form action="/api/seller/products" method="post" enctype="multipart/form-data"
-            class="w-80 md:w-96">
 
-            <div class="relative z-0 w-full mb-5 group py-2">
-                <input type="text" name="product[title]" id="productTitle"
-                    class="block py-2.5 px-0 w-full text-sm text-gray-900 bg-transparent border-0 border-b-2 border-gray-300 appearance-none dark:text-black dark:border-gray-600 dark:focus:border-blue-500 focus:outline-none focus:ring-0 focus:border-blue-600 peer"
-                    placeholder=" " />
-                <label for="productTitle"
-                    class="peer-focus:font-medium absolute text-xl text-gray-500 dark:text-gray-400 duration-300 transform -translate-y-6 scale-75 top-3 -z-10 origin-[0] peer-focus:start-0 rtl:peer-focus:translate-x-1/4 peer-focus:text-blue-600 peer-focus:dark:text-blue-500 peer-placeholder-shown:scale-100 peer-placeholder-shown:translate-y-0 peer-focus:scale-75 peer-focus:-translate-y-6">Product
-                    Title </label>
+<div class="min-h-screen bg-gray-50 py-12 px-4 sm:px-6 lg:px-8 flex items-center justify-center font-sans">
+    
+    <!-- Form Card -->
+    <div class="bg-white rounded-3xl shadow-sm border border-gray-100 w-full max-w-3xl p-6 sm:p-10">
+        
+        <!-- Header -->
+        <div class="text-center mb-10">
+            <h2 class="text-3xl sm:text-4xl font-extrabold text-gray-900 tracking-tight mb-2">
+                Add More Products On <span class="italic text-orange-600">ShopKart</span>
+            </h2>
+            <p class="text-gray-500 text-sm sm:text-base">Fill in the details below to list a new item in your store.</p>
+        </div>
+
+        <!-- Form -->
+        <form action="/api/seller/products" method="post" enctype="multipart/form-data" class="space-y-6" id="productForm">
+            
+            <!-- Product Title -->
+            <div>
+                <label for="productTitle" class="block text-sm font-semibold text-gray-700 mb-1.5">Product Title</label>
+                <input type="text" name="product[title]" id="productTitle" required
+                    class="w-full rounded-xl px-4 py-3 border border-gray-300 focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none transition-all text-gray-900 bg-gray-50 focus:bg-white"
+                    placeholder="e.g., Wireless Noise-Cancelling Headphones" />
             </div>
-            <div class="relative z-0 w-full mb-5 group py-2">
-                <input type="text" name="product[description]" id="productDescription"
-                    class="block py-2.5 px-0 w-full text-xl text-gray-900 bg-transparent border-0 border-b-2 border-gray-300 appearance-none dark:text-black dark:border-gray-600 dark:focus:border-blue-500 focus:outline-none focus:ring-0 focus:border-blue-600 peer"
-                    placeholder=" " />
-                <label for="productDescription"
-                    class="peer-focus:font-medium absolute text-xl text-gray-500 dark:text-gray-400 duration-300 transform -translate-y-6 scale-75 top-3 -z-10 origin-[0] peer-focus:start-0 rtl:peer-focus:translate-x-1/4 rtl:peer-focus:left-auto peer-focus:text-blue-600 peer-focus:dark:text-blue-500 peer-placeholder-shown:scale-100 peer-placeholder-shown:translate-y-0 peer-focus:scale-75 peer-focus:-translate-y-6">Product
-                    Description </label>
+
+            <!-- Product Description -->
+            <div>
+                <label for="productDescription" class="block text-sm font-semibold text-gray-700 mb-1.5">Product Description</label>
+                <textarea name="product[description]" id="productDescription" rows="4" required
+                    class="w-full rounded-xl px-4 py-3 border border-gray-300 focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none transition-all text-gray-900 bg-gray-50 focus:bg-white resize-none"
+                    placeholder="Describe the features, material, etc..."></textarea>
             </div>
-            <div class="grid md:grid-cols-2 md:gap-6">
-                <div class="relative z-0 w-full mb-5 group">
-                    <input type="number" name="product[price]" id="productPrice"
-                        class="block py-2.5 px-0 w-full text-xl text-black bg-transparent border-0 border-b-2 border-gray-300 appearance-none dark:text-black dark:border-gray-600 dark:focus:border-blue-500 focus:outline-none focus:ring-0 focus:border-blue-600 peer"
-                        placeholder=" " />
-                    <label for="productPrice"
-                        class="peer-focus:font-medium absolute text-xl text-gray-500 dark:text-gray-400 duration-300 transform -translate-y-6 scale-75 top-3 -z-10 origin-[0] peer-focus:start-0 rtl:peer-focus:translate-x-1/4 peer-focus:text-blue-600 peer-focus:dark:text-blue-500 peer-placeholder-shown:scale-100 peer-placeholder-shown:translate-y-0 peer-focus:scale-75 peer-focus:-translate-y-6">Product
-                        Price</label>
+
+            <!-- Price and Stock Row -->
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <!-- Price -->
+                <div>
+                    <label for="productPrice" class="block text-sm font-semibold text-gray-700 mb-1.5">Price (&#8377;)</label>
+                    <div class="relative">
+                        <div class="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none">
+                            <span class="text-gray-500 font-medium">&#8377;</span>
+                        </div>
+                        <input type="number" name="product[price]" id="productPrice" min="0" required
+                            class="w-full rounded-xl pl-8 pr-4 py-3 border border-gray-300 focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none transition-all text-gray-900 bg-gray-50 focus:bg-white"
+                            placeholder="0.00" />
+                    </div>
                 </div>
-                <div class="relative z-0 w-full mb-5 group">
-                    <input type="number" name="product[stock]" id="productStock"
-                        class="block py-2.5 px-0 w-full text-xl text-black bg-transparent border-0 border-b-2 border-gray-300 appearance-none dark:text-black dark:border-gray-600 dark:focus:border-blue-500 focus:outline-none focus:ring-0 focus:border-blue-600 peer"
-                        placeholder=" " />
-                    <label for="productStock"
-                        class="peer-focus:font-medium absolute text-xl text-gray-500 dark:text-gray-400 duration-300 transform -translate-y-6 scale-75 top-3 -z-10 origin-[0] peer-focus:start-0 rtl:peer-focus:translate-x-1/4 peer-focus:text-blue-600 peer-focus:dark:text-blue-500 peer-placeholder-shown:scale-100 peer-placeholder-shown:translate-y-0 peer-focus:scale-75 peer-focus:-translate-y-6">Product
-                        Stock</label>
+
+                <!-- Stock -->
+                <div>
+                    <label for="productStock" class="block text-sm font-semibold text-gray-700 mb-1.5">Available Stock</label>
+                    <input type="number" name="product[stock]" id="productStock" min="0" required
+                        class="w-full rounded-xl px-4 py-3 border border-gray-300 focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none transition-all text-gray-900 bg-gray-50 focus:bg-white"
+                        placeholder="e.g., 50" />
                 </div>
             </div>
-            <div class="relative z-0 w-full mb-5 group py-2">
-                <input type="text" name="product[category]" id="productDescription"
-                    class="block py-2.5 px-0 w-full text-xl text-gray-900 bg-transparent border-0 border-b-2 border-gray-300 appearance-none dark:text-black dark:border-gray-600 dark:focus:border-blue-500 focus:outline-none focus:ring-0 focus:border-blue-600 peer"
-                    placeholder=" " />
-                <label for="productDescription"
-                    class="peer-focus:font-medium absolute text-xl text-gray-500 dark:text-gray-400 duration-300 transform -translate-y-6 scale-75 top-3 -z-10 origin-[0] peer-focus:start-0 rtl:peer-focus:translate-x-1/4 rtl:peer-focus:left-auto peer-focus:text-blue-600 peer-focus:dark:text-blue-500 peer-placeholder-shown:scale-100 peer-placeholder-shown:translate-y-0 peer-focus:scale-75 peer-focus:-translate-y-6">Product
-                    Category </label>
+
+            <!-- Category -->
+            <div>
+                <label for="productCategory" class="block text-sm font-semibold text-gray-700 mb-1.5">Category</label>
+                <input type="text" name="product[category]" id="productCategory" required
+                    class="w-full rounded-xl px-4 py-3 border border-gray-300 focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none transition-all text-gray-900 bg-gray-50 focus:bg-white"
+                    placeholder="e.g., Electronics, Clothing, Home" />
             </div>
 
-            <div class="relative z-0 w-full mb-5 group py-2">
-                <label for="productImages"
-                    class="flex items-center justify-center px-4 py-2 bg-black text-white text-sm font-medium rounded-lg cursor-pointer hover:bg-blue-700 transition duration-300">
-                    Upload Images (Max 5)
-                </label>
-                <input type="file" name="product[images]" id="productImages" class="hidden" multiple accept="image/*"
-                    />
-                <p id="file-chosen" class="mt-2 text-sm text-gray-900 font-bold dark:text-gray-400">No files chosen</p>
+            <!-- Image Upload & Reorder Section -->
+            <div class="pt-2">
+                <div class="flex justify-between items-center mb-2">
+                    <label class="block text-sm font-semibold text-gray-700">Product Images</label>
+                    <span class="text-xs text-gray-400 font-medium">First image will be the main thumbnail</span>
+                </div>
+                
+                <div class="mt-1 flex justify-center px-6 pt-5 pb-6 border-2 border-gray-300 border-dashed rounded-2xl hover:bg-gray-50 transition-colors bg-white">
+                    <div class="space-y-2 text-center w-full">
+                        <svg class="mx-auto h-12 w-12 text-gray-400" stroke="currentColor" fill="none" viewBox="0 0 48 48" aria-hidden="true">
+                            <path d="M28 8H12a4 4 0 00-4 4v20m32-12v8m0 0v8a4 4 0 01-4 4H12a4 4 0 01-4-4v-4m32-4l-3.172-3.172a4 4 0 00-5.656 0L28 28M8 32l9.172-9.172a4 4 0 015.656 0L28 28m0 0l4 4m4-24h8m-4-4v8m-12 4h.02" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+                        </svg>
+                        <div class="flex text-sm text-gray-600 justify-center">
+                            <label for="productImages" class="relative cursor-pointer bg-transparent rounded-md font-bold text-blue-600 hover:text-blue-500 focus-within:outline-none">
+                                <span>Upload files</span>
+                                <input type="file" name="product[images]" id="productImages" class="sr-only" multiple accept="image/*" />
+                            </label>
+                            <p class="pl-1">or drag and drop</p>
+                        </div>
+                        <p class="text-xs text-gray-500">PNG, JPG, GIF up to 5MB (Max 5)</p>
+                        <p id="file-chosen" class="text-sm font-semibold text-gray-800 mt-2 bg-gray-100 inline-block px-3 py-1 rounded-full">No files chosen</p>
+                    </div>
+                </div>
 
-                <!-- Image Preview -->
-                <div id="preview" class="flex flex-wrap mt-4 gap-2"></div>
+                <!-- Reorderable Image Preview Grid -->
+                <div id="preview" class="grid grid-cols-2 sm:grid-cols-5 gap-3 mt-4"></div>
             </div>
 
+            <!-- Action Buttons -->
+            <div class="flex flex-col sm:flex-row justify-end gap-3 pt-6 border-t border-gray-100">
+                <button type="button" onclick="window.history.back()"
+                    class="px-6 py-3 rounded-xl font-bold text-gray-700 bg-gray-100 hover:bg-gray-200 transition-colors w-full sm:w-auto text-center cursor-pointer">
+                    Cancel
+                </button>
+                <button type="submit"
+                    class="px-6 py-3 rounded-xl font-bold text-white bg-blue-600 hover:bg-blue-700 shadow-sm hover:shadow active:scale-95 transition-all w-full sm:w-auto text-center cursor-pointer flex items-center justify-center gap-2">
+                    <i class="fa-solid fa-plus"></i> Publish Product
+                </button>
+            </div>
 
-            <button type="submit"
-                class="text-white bg-blue-700 hover:bg-blue-800 focus:ring-4 focus:outline-none focus:ring-blue-300 font-medium rounded-lg text-sm w-full sm:w-auto px-5 py-2.5 text-center dark:bg-blue-600 dark:hover:bg-blue-700 dark:focus:ring-blue-800">Submit</button>
         </form>
-
     </div>
+</div>
 
-    <script>
-       const input = document.getElementById('productImages');
+<script>
+    const input = document.getElementById('productImages');
     const fileChosen = document.getElementById('file-chosen');
     const preview = document.getElementById('preview');
     const maxFiles = 5;
+    
+    // Maintain a local array of selected File objects so we can reorder them
+    let selectedFiles = [];
 
     input.addEventListener('change', function () {
-        preview.innerHTML = ''; // Clear old previews
-
         if (this.files.length > maxFiles) {
             alert(`You can upload maximum ${maxFiles} images.`);
-            this.value = ''; // clear selected files
-            fileChosen.textContent = "No files chosen";
+            this.value = ''; 
+            selectedFiles = [];
+            renderPreviews();
             return;
         }
 
-        if (this.files.length === 0) {
+        selectedFiles = Array.from(this.files).filter(file => file.type.startsWith('image/'));
+        updateInputFiles();
+        renderPreviews();
+    });
+
+    function updateInputFiles() {
+        const dataTransfer = new DataTransfer();
+        selectedFiles.forEach(file => dataTransfer.items.add(file));
+        input.files = dataTransfer.files;
+
+        if (selectedFiles.length === 0) {
             fileChosen.textContent = "No files chosen";
-            return;
+            fileChosen.className = "text-sm font-semibold text-gray-800 mt-2 bg-gray-100 inline-block px-3 py-1 rounded-full";
+        } else {
+            fileChosen.textContent = `${selectedFiles.length} file(s) selected`;
+            fileChosen.className = "text-sm font-semibold text-green-800 mt-2 bg-green-100 inline-block px-3 py-1 rounded-full";
         }
+    }
 
-        fileChosen.textContent = `${this.files.length} file(s) selected`;
+    function renderPreviews() {
+        preview.innerHTML = '';
 
-        // Show image previews
-        Array.from(this.files).forEach(file => {
-            if (!file.type.startsWith('image/')) return;
-
+        selectedFiles.forEach((file, index) => {
             const reader = new FileReader();
             reader.onload = e => {
+                const wrapper = document.createElement('div');
+                wrapper.className = "relative group/card bg-gray-50 border-2 border-gray-200 rounded-xl p-2 flex flex-col items-center gap-2 shadow-sm";
+                
+                // Badge indicating Main Thumbnail vs Secondary
+                const badge = document.createElement('span');
+                badge.className = `absolute top-3 left-3 text-[10px] font-bold px-2 py-0.5 rounded-full shadow-xs ${index === 0 ? 'bg-blue-600 text-white' : 'bg-gray-800/80 text-white'}`;
+                badge.textContent = index === 0 ? 'Main' : `#${index + 1}`;
+                wrapper.appendChild(badge);
+
+                // Image Element
                 const img = document.createElement('img');
                 img.src = e.target.result;
-                img.className = "w-20 h-20 object-cover rounded border";
-                preview.appendChild(img);
+                img.className = "w-full h-24 object-cover rounded-lg";
+                wrapper.appendChild(img);
+
+                // Reorder controls container
+                const controls = document.createElement('div');
+                controls.className = "flex items-center justify-between w-full gap-1 mt-1";
+
+                // Move Left Button
+                const leftBtn = document.createElement('button');
+                leftBtn.type = 'button';
+                leftBtn.className = `p-1.5 rounded-lg text-xs bg-white border border-gray-200 hover:bg-gray-100 transition-colors ${index === 0 ? 'opacity-30 cursor-not-allowed' : 'cursor-pointer'}`;
+                leftBtn.innerHTML = '<i class="fa-solid fa-chevron-left"></i>';
+                leftBtn.disabled = index === 0;
+                leftBtn.onclick = () => moveImage(index, index - 1);
+                controls.appendChild(leftBtn);
+
+                // Delete Button
+                const deleteBtn = document.createElement('button');
+                deleteBtn.type = 'button';
+                deleteBtn.className = "p-1.5 rounded-lg text-xs bg-red-50 text-red-600 border border-red-100 hover:bg-red-100 transition-colors cursor-pointer";
+                deleteBtn.innerHTML = '<i class="fa-solid fa-trash-can"></i>';
+                deleteBtn.onclick = () => removeImage(index);
+                controls.appendChild(deleteBtn);
+
+                // Move Right Button
+                const rightBtn = document.createElement('button');
+                rightBtn.type = 'button';
+                rightBtn.className = `p-1.5 rounded-lg text-xs bg-white border border-gray-200 hover:bg-gray-100 transition-colors ${index === selectedFiles.length - 1 ? 'opacity-30 cursor-not-allowed' : 'cursor-pointer'}`;
+                rightBtn.innerHTML = '<i class="fa-solid fa-chevron-right"></i>';
+                rightBtn.disabled = index === selectedFiles.length - 1;
+                rightBtn.onclick = () => moveImage(index, index + 1);
+                controls.appendChild(rightBtn);
+
+                wrapper.appendChild(controls);
+                preview.appendChild(wrapper);
             };
             reader.readAsDataURL(file);
         });
-    });
-    </script>
+    }
+
+    function moveImage(fromIndex, toIndex) {
+        const movedItem = selectedFiles.splice(fromIndex, 1)[0];
+        selectedFiles.splice(toIndex, 0, movedItem);
+        updateInputFiles();
+        renderPreviews();
+    }
+
+    function removeImage(index) {
+        selectedFiles.splice(index, 1);
+        updateInputFiles();
+        renderPreviews();
+    }
+</script>

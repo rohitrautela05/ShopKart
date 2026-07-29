@@ -87,7 +87,7 @@ router.post("/profile", async (req, res, next) => {
         req.flash("error", "Password is incorrect");
         return res.redirect("/api/user/profile/change-password")
     };
-})
+}) 
 
 //Render the Form TO Check the OTP 
 router.get("/profile/forgot-password", async (req, res) => {

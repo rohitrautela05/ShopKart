@@ -11,13 +11,25 @@ const productSchema = new Schema({
     price: {
         type: Number,
     },
+    discountPercentage: {
+        type: Number,
+        default: 0
+    },
+    discountPrice: {
+        type: Number,
+        default: null
+    },
     stock: {
         type: Number,
     },
+    sold: {
+        type: Number,
+        default: 0 // Tracks total units sold
+    },
     image: [
         {
-            filename: { type: String, required: true }, // Needed for deletion & control
-            url: { type: String, required: true },     // Used to display image
+            filename: { type: String, required: true },
+            url: { type: String, required: true }, 
             _id: false,
         }
     ],

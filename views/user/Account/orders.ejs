@@ -1,158 +1,183 @@
 <% layout("./boilerplate/boilerplate.ejs") -%>
 
-<div class="w-full p-4 min-h-full">
+<div class="w-full max-w-6xl mx-auto p-4 sm:p-6 min-h-screen font-sans">
 
-    <div class="flex justify-between items-center mb-6">
-        <h1 class="text-3xl font-bold text-gray-800">
-            My Orders
+    <!-- Header & Interactive Toolbar -->
+    <div class="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 mb-8">
+        <h1 class="text-3xl font-extrabold text-gray-900 tracking-tight flex items-center gap-3">
+            <i class="fa-solid fa-box-open text-blue-600"></i> My Orders
         </h1>
+
+        <!-- Filter & Sort Bar -->
+        <div class="flex flex-wrap items-center gap-3 w-full md:w-auto">
+            <!-- Search Input -->
+            <div class="relative flex-1 md:w-64">
+                <span class="absolute inset-y-0 left-0 flex items-center pl-3 pointer-events-none text-gray-400">
+                    <i class="fa-solid fa-search"></i>
+                </span>
+                <input type="text" id="orderSearch" placeholder="Search product or order ID..." 
+                    class="w-full pl-10 pr-4 py-2 bg-white border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 shadow-sm transition">
+            </div>
+
+            <!-- Sort Dropdown -->
+            <select id="orderSort" onchange="sortOrders()" 
+                class="bg-white border border-gray-200 text-gray-700 text-sm rounded-xl px-4 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500 shadow-sm transition cursor-pointer">
+                <option value="newest">Newest First</option>
+                <option value="oldest">Oldest First</option>
+            </select>
+        </div>
     </div>
 
-    <% if (orders.length === 0) { %>
+    <% if (!orders || orders.length === 0) { %>
+        <!-- Empty State -->
+        <div class="flex flex-col justify-center items-center h-[50vh] bg-white rounded-2xl border border-gray-100 shadow-sm p-8 text-center">
+            <div class="w-20 h-20 bg-blue-50 text-blue-600 rounded-full flex items-center justify-center text-3xl mb-4">
+                <i class="fa-solid fa-bag-shopping"></i>
+            </div>
+            <h2 class="text-2xl font-bold text-gray-800">No Orders Yet</h2>
+            <p class="text-gray-500 mt-1 mb-6">You haven't placed any orders yet. Start exploring our collection!</p>
+            <a href="/api/products" class="bg-blue-600 hover:bg-blue-700 text-white font-bold px-6 py-2.5 rounded-xl shadow-sm transition">
+                Start Shopping
+            </a>
+        </div>
+    <% } else { %>
 
-        <div class="flex justify-center items-center h-[60vh]">
-            <h2 class="text-5xl font-bold text-amber-800 lowercase">
-                No Orders Yet
-            </h2>
+        <!-- Orders Container -->
+        <div id="ordersList" class="space-y-6">
+            <% orders.forEach(order => { %>
+                <order-card data-date="<%= new Date(order.createdAt).getTime() %>" class="block border border-gray-200 rounded-2xl shadow-sm bg-white overflow-hidden hover:shadow-md transition-shadow">
+
+                    <!-- Order Header -->
+                    <div class="flex flex-wrap justify-between items-center bg-gray-50 px-6 py-4 border-b border-gray-200 gap-4">
+                        <div class="space-y-0.5">
+                            <span class="text-xs font-bold uppercase tracking-wider text-gray-400 block">Order ID</span>
+                            <span class="font-mono text-xs text-gray-700 font-semibold"><%= order._id %></span>
+                        </div>
+
+                        <div class="space-y-0.5 text-left sm:text-right">
+                            <span class="text-xs font-bold uppercase tracking-wider text-gray-400 block">Ordered On</span>
+                            <span class="text-sm font-medium text-gray-800"><%= new Date(order.createdAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }) %></span>
+                        </div>
+
+                        <div class="space-y-0.5 text-left md:text-right">
+                            <span class="text-xs font-bold uppercase tracking-wider text-gray-400 block">Total Amount</span>
+                            <span class="text-sm font-black text-gray-900">&#8377;<%= order.totalAmount ? order.totalAmount.toLocaleString('en-IN') : '0' %></span>
+                        </div>
+                    </div>
+
+                    <!-- Order Items Loop -->
+                    <div class="divide-y divide-gray-100">
+                        <% order.items.forEach(item => { %>
+                            <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center p-6 gap-6 search-item" data-title="<%= item.product?.title || '' %>" data-id="<%= order._id %>">
+
+                                <!-- Product Image -->
+                                <div class="w-28 h-28 flex-shrink-0 overflow-hidden rounded-xl border border-gray-200 bg-gray-50 flex items-center justify-center p-1">
+                                    <img 
+                                        src="<%= (item.product?.image && item.product.image.length > 0 && item.product.image[0].url) ? item.product.image[0].url : 'https://ui-avatars.com/api/?name=Product&background=random&color=fff' %>" 
+                                        alt="<%= item.product?.title || 'Product' %>"
+                                        class="w-full h-full object-contain"
+                                    >
+                                </div>
+
+                                <!-- Product Details -->
+                                <div class="flex-1 space-y-2 min-w-0">
+                                    <h2 class="text-base sm:text-lg font-bold text-gray-900 truncate">
+                                        <a href="/api/products/<%= item.product?._id %>" class="hover:text-blue-600 transition-colors">
+                                            <%= item.product?.title || 'Product Unavailable' %>
+                                        </a>
+                                    </h2>
+
+                                    <p class="text-xs font-bold tracking-widest text-blue-600 uppercase">
+                                        <%= item.product?.category || 'General' %>
+                                    </p>
+
+                                    <div class="flex flex-wrap gap-4 text-xs font-medium text-gray-600 pt-1">
+                                        <span class="bg-gray-100 px-2.5 py-1 rounded-lg">Qty: <strong><%= item.quantity %></strong></span>
+                                        <span class="bg-gray-100 px-2.5 py-1 rounded-lg">Payment: <strong class="text-gray-800"><%= order.paymentMethod %></strong></span>
+                                    </div>
+                                </div>
+
+                                <!-- Status & Price Right Side -->
+                                <div class="flex sm:flex-col justify-between sm:justify-center items-end w-full sm:w-auto border-t sm:border-t-0 pt-4 sm:pt-0 border-gray-100 gap-3">
+                                    <!-- Price -->
+                                    <div class="text-left sm:text-right">
+                                        <span class="text-xl font-black text-emerald-600">
+                                            &#8377;<%= item.price ? item.price.toLocaleString('en-IN') : '0' %>
+                                        </span>
+                                    </div>
+
+                                    <!-- Status Pill -->
+                                    <div class="flex items-center gap-2">
+                                        <% let statusColor = "bg-blue-50 text-blue-700 border-blue-200"; %>
+                                        <% if(order.orderStatus === "Packed") { statusColor = "bg-yellow-50 text-yellow-700 border-yellow-200"; } %>
+                                        <% if(order.orderStatus === "Shipped") { statusColor = "bg-indigo-50 text-indigo-700 border-indigo-200"; } %>
+                                        <% if(order.orderStatus === "Delivered") { statusColor = "bg-green-50 text-green-700 border-green-200"; } %>
+                                        <% if(order.orderStatus === "Cancelled") { statusColor = "bg-red-50 text-red-700 border-red-200"; } %>
+
+                                        <span class="text-xs font-bold px-3 py-1 rounded-lg border <%= statusColor %>">
+                                            <%= order.orderStatus || 'Placed' %>
+                                        </span>
+
+                                        <% if (order.paymentStatus === "Paid") { %>
+                                            <span class="text-xs font-bold px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-700 border border-emerald-200">Paid</span>
+                                        <% } else { %>
+                                            <span class="text-xs font-bold px-2.5 py-1 rounded-lg bg-amber-50 text-amber-700 border border-amber-200">COD Pending</span>
+                                        <% } %>
+                                    </div>
+                                </div>
+
+                            </div>
+                        <% }) %>
+                    </div>
+
+                </order-card>
+            <% }) %>
         </div>
 
     <% } %>
-
-    <% orders.forEach(order => { %>
-
-        <div class="border rounded-lg shadow-sm bg-white mb-8">
-
-            <!-- Order Header -->
-
-            <div class="flex justify-between items-center bg-gray-100 px-6 py-3 rounded-t-lg">
-
-                <div>
-                    <p class="font-semibold">
-                        Order ID
-                    </p>
-
-                    <p class="text-sm text-gray-600">
-                        <%= order._id %>
-                    </p>
-                </div>
-
-                <div class="text-right">
-
-                    <p class="text-sm text-gray-600">
-                        Ordered on
-                    </p>
-
-                    <p class="font-medium">
-                        <%= order.createdAt.toDateString() %>
-                    </p>
-
-                </div>
-
-            </div>
-
-            <% order.items.forEach(item => { %>
-
-                <div
-                    class="flex flex-col sm:flex-row justify-between items-start sm:items-center border-t border-gray-300 py-5 px-6">
-
-                    <!-- Product Image -->
-
-                    <div class="w-36 h-36 overflow-hidden rounded border">
-
-                        <img
-                            src="<%= item.product.image[0].url %>"
-                            class="w-full h-full object-cover">
-
-                    </div>
-
-                    <!-- Product Details -->
-
-                    <div class="flex-1 px-5 space-y-2">
-
-                        <h2 class="text-xl font-semibold">
-                            <%= item.product.title %>
-                        </h2>
-
-                        <p class="text-gray-500">
-                            Category :
-                            <%= item.product.category %>
-                        </p>
-
-                        <p class="text-gray-500">
-                            Quantity :
-                            <%= item.quantity %>
-                        </p>
-
-                        <p>
-
-                            Status :
-
-                            <% if(order.orderStatus==="Placed"){ %>
-
-                                <span class="text-blue-600 font-semibold">
-                                    Placed
-                                </span>
-
-                            <% } else if(order.orderStatus==="Packed"){ %>
-
-                                <span class="text-yellow-600 font-semibold">
-                                    Packed
-                                </span>
-
-                            <% } else if(order.orderStatus==="Shipped"){ %>
-
-                                <span class="text-indigo-600 font-semibold">
-                                    Shipped
-                                </span>
-
-                            <% } else if(order.orderStatus==="Delivered"){ %>
-
-                                <span class="text-green-600 font-semibold">
-                                    Delivered
-                                </span>
-
-                            <% } else { %>
-
-                                <span class="text-red-600 font-semibold">
-                                    Cancelled
-                                </span>
-
-                            <% } %>
-
-                        </p>
-
-                    </div>
-
-                    <!-- Right Side -->
-
-                    <div class="text-right space-y-3">
-
-                        <p class="text-2xl font-bold text-green-700">
-                            ₹<%= item.product.price %>
-                        </p>
-
-                        <p class="text-sm text-gray-700">
-                            Payment Method:
-                            <span class="font-semibold"><%= order.paymentMethod %></span>
-                        </p>
-
-                        <p class="text-sm">
-                            Payment Status:
-                            <% if (order.paymentStatus === "Paid") { %>
-                                <span class="text-green-600 font-semibold">Paid</span>
-                            <% } else { %>
-                                <span class="text-orange-600 font-semibold">Pending</span>
-                            <% } %>
-                        </p>
-
-                    </div>
-
-                </div>
-
-            <% }) %>
-
-        </div>
-
-    <% }) %>
-
 </div>
+
+<!-- Sorting and Live Filtering Script -->
+<script>
+    function sortOrders() {
+        const container = document.getElementById('ordersList');
+        if (!container) return;
+        const cards = Array.from(container.querySelectorAll('order-card'));
+        const sortValue = document.getElementById('orderSort').value;
+
+        cards.sort((a, b) => {
+            const dateA = parseInt(a.getAttribute('data-date'));
+            const dateB = parseInt(b.getAttribute('data-date'));
+            return sortValue === 'newest' ? dateB - dateA : dateA - dateB;
+        });
+
+        cards.forEach(card => container.appendChild(card));
+    }
+
+    // Live Search Filter
+    const searchInput = document.getElementById('orderSearch');
+    if (searchInput) {
+        searchInput.addEventListener('input', function(e) {
+            const term = e.target.value.toLowerCase();
+            const orderCards = document.querySelectorAll('order-card');
+
+            orderCards.forEach(card => {
+                const items = card.querySelectorAll('.search-item');
+                let cardHasMatch = false;
+
+                items.forEach(item => {
+                    const title = item.getAttribute('data-title').toLowerCase();
+                    const id = item.getAttribute('data-id').toLowerCase();
+                    if (title.includes(term) || id.includes(term)) {
+                        item.style.display = 'flex';
+                        cardHasMatch = true;
+                    } else {
+                        item.style.display = 'none';
+                    }
+                });
+
+                card.style.display = cardHasMatch ? 'block' : 'none';
+            });
+        });
+    }
+</script>   

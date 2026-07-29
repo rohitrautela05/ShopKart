@@ -1,16 +1,16 @@
 <% if(error && error.length || success && success.length) { %>
     <!-- 
-      Floating Container: 
-      Fixed at the top center, sits above all other content (z-50) 
+    Floating Container: 
+    Fixed at the top center, sits above all other content (z-50) 
     -->
-    <div class="fixed top-5 left-1/2 transform -translate-x-1/2 z-50 w-full max-w-lg px-4 flex flex-col gap-3 pointer-events-none">
+    <div class="fixed top-5 left-1/2 transform -translate-x-1/2 z-50 w-full max-w-lg px-4 flex flex-col gap-3 pointer-events-none transition-all duration-300">
         
         <!-- Error Alert -->
         <% if(error && error.length) { %>
             <div id="alert-error"
-                class="pointer-events-auto flex items-center p-4 text-red-800 rounded-lg bg-red-50 border border-red-200 shadow-lg dark:bg-gray-800 dark:text-red-400 dark:border-red-800"
+                class="pointer-events-auto flex items-center p-4 text-red-800 rounded-2xl bg-red-50/95 backdrop-blur-md border border-red-200 shadow-xl dark:bg-gray-800 dark:text-red-400 dark:border-red-800 transition-all duration-300 transform translate-y-0 opacity-100"
                 role="alert">
-                <svg class="shrink-0 w-5 h-5" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" fill="currentColor"
+                <svg class="shrink-0 w-5 h-5 text-red-500" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" fill="currentColor"
                     viewBox="0 0 20 20">
                     <path d="M10 .5a9.5 9.5 0 1 0 9.5 9.5A9.51 9.51 0 0 0 10 .5ZM9.5 4a1.5 1.5 0 1 1 0 3 1.5 1.5 0 0 1 0-3ZM12 15H8a1 1 0 0 1 0-2h1v-3H8a1 1 0 0 1 0-2h2a1 1 0 0 1 1 1v4h1a1 1 0 0 1 0 2Z" />
                 </svg>
@@ -18,9 +18,9 @@
                 <div class="ms-3 text-sm font-medium">
                     <strong class="font-bold">Error:</strong> <%= error %>
                 </div>
-                <button type="button"
-                    class="ms-auto -mx-1.5 -my-1.5 bg-red-50 text-red-500 rounded-lg p-1.5 hover:bg-red-200 inline-flex items-center justify-center h-8 w-8 transition-colors dark:bg-gray-800 dark:text-red-400 dark:hover:bg-gray-700"
-                    data-dismiss-target="#alert-error" aria-label="Close">
+                <button type="button" onclick="dismissAlert('alert-error')"
+                    class="ms-auto -mx-1.5 -my-1.5 bg-red-50 text-red-500 rounded-xl p-1.5 hover:bg-red-200 inline-flex items-center justify-center h-8 w-8 transition-colors dark:bg-gray-800 dark:text-red-400 dark:hover:bg-gray-700 cursor-pointer"
+                    aria-label="Close">
                     <span class="sr-only">Close</span>
                     <svg class="w-3 h-3" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 14 14">
                         <path stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="m1 1 6 6m0 0 6 6M7 7l6-6M7 7l-6 6" />
@@ -32,9 +32,9 @@
         <!-- Success Alert -->
         <% if(success && success.length) { %>
             <div id="alert-success"
-                class="pointer-events-auto flex items-center p-4 text-green-800 rounded-lg bg-green-50 border border-green-200 shadow-lg dark:bg-gray-800 dark:text-green-400 dark:border-green-800"
+                class="pointer-events-auto flex items-center p-4 text-green-800 rounded-2xl bg-green-50/95 backdrop-blur-md border border-green-200 shadow-xl dark:bg-gray-800 dark:text-green-400 dark:border-green-800 transition-all duration-300 transform translate-y-0 opacity-100"
                 role="alert">
-                <svg class="shrink-0 w-5 h-5" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" fill="currentColor"
+                <svg class="shrink-0 w-5 h-5 text-green-500" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" fill="currentColor"
                     viewBox="0 0 20 20">
                     <path d="M10 .5a9.5 9.5 0 1 0 9.5 9.5A9.51 9.51 0 0 0 10 .5ZM9.5 4a1.5 1.5 0 1 1 0 3 1.5 1.5 0 0 1 0-3ZM12 15H8a1 1 0 0 1 0-2h1v-3H8a1 1 0 0 1 0-2h2a1 1 0 0 1 1 1v4h1a1 1 0 0 1 0 2Z" />
                 </svg>
@@ -42,9 +42,9 @@
                 <div class="ms-3 text-sm font-medium">
                     <strong class="font-bold">Success:</strong> <%= success %>
                 </div>
-                <button type="button"
-                    class="ms-auto -mx-1.5 -my-1.5 bg-green-50 text-green-500 rounded-lg p-1.5 hover:bg-green-200 inline-flex items-center justify-center h-8 w-8 transition-colors dark:bg-gray-800 dark:text-green-400 dark:hover:bg-gray-700"
-                    data-dismiss-target="#alert-success" aria-label="Close">
+                <button type="button" onclick="dismissAlert('alert-success')"
+                    class="ms-auto -mx-1.5 -my-1.5 bg-green-50 text-green-500 rounded-xl p-1.5 hover:bg-green-200 inline-flex items-center justify-center h-8 w-8 transition-colors dark:bg-gray-800 dark:text-green-400 dark:hover:bg-gray-700 cursor-pointer"
+                    aria-label="Close">
                     <span class="sr-only">Close</span>
                     <svg class="w-3 h-3" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 14 14">
                         <path stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="m1 1 6 6m0 0 6 6M7 7l6-6M7 7l-6 6" />
@@ -53,4 +53,24 @@
             </div>
         <% } %>
     </div>
+
+    <script>
+        function dismissAlert(alertId) {
+            const alertElement = document.getElementById(alertId);
+            if (alertElement) {
+                alertElement.classList.add('opacity-0', '-translate-y-2');
+                setTimeout(() => {
+                    alertElement.remove();
+                }, 300); // Matches transition duration
+            }
+        }
+
+        // Auto dismiss after 4 seconds
+        document.addEventListener("DOMContentLoaded", function () {
+            setTimeout(() => {
+                dismissAlert('alert-error');
+                dismissAlert('alert-success');
+            }, 4000);
+        });
+    </script>
 <% } %>

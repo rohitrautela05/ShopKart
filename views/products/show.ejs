@@ -8,9 +8,9 @@
         <!-- Left: Image Viewers -->
         <div class="flex flex-col gap-4">
             <!-- Main Hero Image -->
-            <div class="w-full h-[24rem] sm:h-[30rem] border border-gray-200 rounded-2xl overflow-hidden bg-gray-50 flex items-center justify-center p-2 shadow-sm">
+            <div class="w-full h-[24rem] sm:h-[30rem] border border-gray-200 rounded-2xl overflow-hidden bg-white flex items-center justify-center p-2 shadow-sm">
                 <img id="mainProductImg" 
-                     src="<%= product.image && product.image[0] ? product.image[0].url : 'https://via.placeholder.com/500' %>" 
+                     src="<%= (product.image && product.image.length > 0 && product.image[0].url) ? product.image[0].url : 'https://ui-avatars.com/api/?name=' + encodeURIComponent(product.title) + '&background=random&color=fff&size=512' %>" 
                      alt="<%= product.title %>"
                      class="w-full h-full object-contain rounded-xl transition-all duration-300">
             </div>
@@ -21,8 +21,8 @@
                     <% product.image.forEach((img, idx) => { %>
                         <button type="button" 
                                 onclick="changeMainImage('<%= img.url %>', this)"
-                                class="thumb-btn flex-shrink-0 w-20 h-20 rounded-xl border-2 <%= idx === 0 ? 'border-indigo-600' : 'border-gray-200' %> overflow-hidden hover:border-indigo-400 focus:outline-none transition-all">
-                            <img src="<%= img.url %>" alt="<%= product.title %>" class="w-full h-full object-cover">
+                                class="thumb-btn flex-shrink-0 w-20 h-20 rounded-xl border-2 <%= idx === 0 ? 'border-indigo-600' : 'border-gray-200' %> overflow-hidden hover:border-indigo-400 focus:outline-none transition-all cursor-pointer">
+                            <img src="<%= img.url %>" alt="<%= product.title %> thumbnail" class="w-full h-full object-cover">
                         </button>
                     <% }) %>
                 </div>
@@ -43,10 +43,10 @@
                     <% if (currUser && String(currUser._id) === String(product.owner?._id || product.owner)) { %>
                         <div class="relative">
                             <button id="dropdownButton" data-dropdown-toggle="dropdown"
-                                class="p-2 text-gray-500 hover:text-gray-700 hover:bg-gray-100 rounded-full transition cursor-pointer"
+                                class="p-2 text-gray-500 hover:text-gray-900 hover:bg-gray-100 rounded-full transition cursor-pointer"
                                 type="button">
                                 <span class="sr-only">Open options</span>
-                                <i class="fa-solid fa-ellipsis-vertical text-xl"></i>
+                                <i class="fa-solid fa-ellipsis-vertical text-xl px-1"></i>
                             </button>
 
                             <!-- Dropdown Menu -->
@@ -58,7 +58,7 @@
                                         </a>
                                     </li>
                                     <li>
-                                        <form action="/api/products/<%= product._id %>?_method=DELETE" method="POST">
+                                        <form action="/api/products/<%= product._id %>?_method=DELETE" method="POST" onsubmit="return confirm('Delete this product?');">
                                             <button type="submit" class="w-full flex items-center gap-2 px-4 py-2.5 hover:bg-red-50 text-red-600 font-medium transition cursor-pointer">
                                                 <i class="fa-solid fa-trash-can"></i> Delete Product
                                             </button>
@@ -72,22 +72,39 @@
 
                 <!-- Price Tag & Stock -->
                 <div>
-                    <div class="text-3xl sm:text-4xl font-extrabold text-gray-900">
-                        &#8377;<%= product.price ? product.price.toLocaleString('en-IN') : '0' %>
+                    <div class="flex items-center gap-3">
+                        <% if (product.discountPercentage > 0 && product.discountPrice) { %>
+                            <span class="text-3xl sm:text-4xl font-extrabold text-emerald-600">
+                                &#8377;<%= product.discountPrice.toLocaleString('en-IN') %>
+                            </span>
+                            <span class="text-lg text-gray-400 line-through">
+                                &#8377;<%= product.price ? product.price.toLocaleString('en-IN') : '0' %>
+                            </span>
+                            <span class="bg-red-100 text-red-600 font-bold text-xs px-2.5 py-1 rounded-lg">
+                                <%= product.discountPercentage %>% OFF
+                            </span>
+                        <% } else { %>
+                            <span class="text-3xl sm:text-4xl font-extrabold text-gray-900">
+                                &#8377;<%= product.price ? product.price.toLocaleString('en-IN') : '0' %>
+                            </span>
+                        <% } %>
                     </div>
 
-                    <% if (product.stock > 0 && product.stock <= 10) { %>
-                        <p class="mt-2 text-sm font-semibold text-amber-600 flex items-center gap-1.5">
-                            <i class="fa-solid fa-triangle-exclamation"></i> Only <%= product.stock %> items left in stock!
-                        </p>
-                    <% } else if (product.stock === 0) { %>
-                        <p class="mt-2 text-sm font-semibold text-red-600 flex items-center gap-1.5">
-                            <i class="fa-solid fa-circle-xmark"></i> Out of Stock
-                        </p>
-                    <% } else { %>
-                        <p class="mt-2 text-sm font-medium text-green-600 flex items-center gap-1.5">
-                            <i class="fa-solid fa-circle-check"></i> In Stock
-                        </p>
+                    <!-- Stock alert text is hidden for sellers here since it's displayed below -->
+                    <% if (!currUser || currUser.role !== 'seller') { %>
+                        <% if (product.stock > 0 && product.stock <= 10) { %>
+                            <p class="mt-2 text-sm font-semibold text-amber-600 flex items-center gap-1.5">
+                                <i class="fa-solid fa-triangle-exclamation"></i> Only <%= product.stock %> items left in stock!
+                            </p>
+                        <% } else if (product.stock === 0) { %>
+                            <p class="mt-2 text-sm font-semibold text-red-600 flex items-center gap-1.5">
+                                <i class="fa-solid fa-circle-xmark"></i> Out of Stock
+                            </p>
+                        <% } else { %>
+                            <p class="mt-2 text-sm font-medium text-green-600 flex items-center gap-1.5">
+                                <i class="fa-solid fa-circle-check"></i> In Stock
+                            </p>
+                        <% } %>
                     <% } %>
                 </div>
 
@@ -97,39 +114,111 @@
                 </p>
             </div>
 
-            <!-- Buyer Action Buttons -->
-            <% if (!currUser || currUser.role === "buyer") { %>
+            <!-- GUEST ACTION BUTTONS (Redirects to Login) -->
+            <% if (!currUser) { %>
                 <div class="space-y-3 pt-6 mt-6 border-t border-gray-100">
-                    
-                    <!-- Side by Side: Add to Cart & Add to Wishlist -->
                     <div class="flex flex-col sm:flex-row gap-3">
-                        
-                        <!-- Add to Cart -->
-                        <form action="/api/cart/<%= product._id %>" method="POST" class="flex-1">
-                            <button type="submit"
-                                class="w-full py-3.5 px-4 bg-green-600 hover:bg-green-700 text-white font-semibold rounded-xl shadow-sm transition active:scale-[0.98] flex items-center justify-center gap-2 cursor-pointer">
+                        <a href="/api/auth/login" class="flex-1 py-3.5 px-4 bg-orange-50 hover:bg-orange-100 text-orange-600 border border-orange-200 font-bold rounded-xl transition flex items-center justify-center gap-2 cursor-pointer">
+                            <i class="fa-solid fa-heart"></i> Add to Wishlist
+                        </a>
+
+                        <% if (product.stock > 0) { %>
+                            <a href="/api/auth/login" class="flex-1 py-3.5 px-4 bg-green-600 hover:bg-green-700 text-white font-bold rounded-xl shadow-sm transition active:scale-[0.98] flex items-center justify-center gap-2 cursor-pointer">
                                 <i class="fa-solid fa-cart-plus"></i> Add to Cart
+                            </a>
+                        <% } else { %>
+                            <button disabled class="flex-1 py-3.5 px-4 bg-gray-200 text-gray-400 font-bold rounded-xl cursor-not-allowed flex items-center justify-center gap-2">
+                                <i class="fa-solid fa-ban"></i> Out of Stock
+                            </button>
+                        <% } %>
+                    </div>
+
+                    <% if (product.stock > 0) { %>
+                        <a href="/api/auth/login" class="block w-full">
+                            <button type="button" class="w-full py-3.5 px-4 bg-indigo-600 hover:bg-indigo-700 text-white font-bold rounded-xl shadow-sm transition active:scale-[0.98] flex items-center justify-center gap-2 cursor-pointer">
+                                <i class="fa-solid fa-bolt"></i> Buy Now
+                            </button>
+                        </a>
+                    <% } %>
+                </div>
+
+            <!-- SELLER DASHBOARD STATS & MANAGEMENT ACTIONS -->
+            <% } else if (currUser.role === "seller" && String(currUser._id) === String(product.owner?._id || product.owner)) { %>
+                <div class="space-y-4 pt-6 mt-6 border-t border-gray-100">
+                    <!-- Stock & Sold Cards -->
+                    <div class="grid grid-cols-2 gap-4">
+                        <div class="bg-blue-50 border border-blue-100 p-4 rounded-2xl flex flex-col items-center text-center">
+                            <span class="text-xs font-bold text-blue-600 uppercase tracking-wider mb-1">Available Stock</span>
+                            <span class="text-2xl font-black text-blue-900"><%= product.stock || 0 %></span>
+                        </div>
+                        <div class="bg-emerald-50 border border-emerald-100 p-4 rounded-2xl flex flex-col items-center text-center">
+                            <span class="text-xs font-bold text-emerald-600 uppercase tracking-wider mb-1">Total Sold</span>
+                            <span class="text-2xl font-black text-emerald-900"><%= typeof totalSold !== 'undefined' ? totalSold : 0 %></span>
+                        </div>
+                    </div>
+
+                    <!-- Edit, Delete & Discount Action Buttons -->
+                    <div class="flex flex-col sm:flex-row gap-3 pt-2">
+                        <a href="/api/seller/products/<%= product._id %>/edit" class="flex-1 py-3 px-4 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-bold rounded-xl border border-indigo-200 transition flex items-center justify-center gap-2 text-sm cursor-pointer">
+                            <i class="fa-solid fa-pen-to-square"></i> Edit Product
+                        </a>
+
+                        <form action="/api/products/<%= product._id %>?_method=DELETE" method="POST" class="flex-1 m-0" onsubmit="return confirm('Delete this product?');">
+                            <button type="submit" class="w-full py-3 px-4 bg-red-50 hover:bg-red-100 text-red-600 font-bold rounded-xl border border-red-200 transition flex items-center justify-center gap-2 text-sm cursor-pointer">
+                                <i class="fa-solid fa-trash-can"></i> Delete Product
                             </button>
                         </form>
+                    </div>
 
+                    <!-- Manage Discounts Link Button -->
+                    <div>
+                        <a href="/api/seller/discount" class="w-full py-3 px-4 bg-yellow-50 hover:bg-yellow-100 text-yellow-800 font-bold rounded-xl border border-yellow-200 transition flex items-center justify-center gap-2 text-sm">
+                            <i class="fa-solid fa-tags"></i> Manage product discount offers &rarr;
+                        </a>
+                    </div>
+                </div>
+
+            <!-- LOGGED IN BUYER ACTION BUTTONS -->
+            <% } else if (currUser.role === "buyer") { %>
+                <div class="space-y-3 pt-6 mt-6 border-t border-gray-100">
+                    <div class="flex flex-col sm:flex-row gap-3">
+                        
                         <!-- Add to Wishlist -->
                         <form action="/api/wishlist/<%= product._id %>" method="POST" class="flex-1">
                             <button type="submit"
-                                class="w-full py-3.5 px-4 bg-orange-50 hover:bg-orange-100 text-orange-600 border border-orange-200 font-semibold rounded-xl transition flex items-center justify-center gap-2 cursor-pointer">
+                                class="w-full py-3.5 px-4 bg-orange-50 hover:bg-orange-100 text-orange-600 border border-orange-200 font-bold rounded-xl transition flex items-center justify-center gap-2 cursor-pointer">
                                 <i class="fa-solid fa-heart"></i> Add to Wishlist
                             </button>
                         </form>
 
+                        <!-- Add to Cart -->
+                        <% if (product.stock > 0) { %>
+                            <form action="/api/cart/<%= product._id %>" method="POST" class="flex-1">
+                                <button type="submit"
+                                    class="w-full py-3.5 px-4 bg-green-600 hover:bg-green-700 text-white font-bold rounded-xl shadow-sm transition active:scale-[0.98] flex items-center justify-center gap-2 cursor-pointer">
+                                    <i class="fa-solid fa-cart-plus"></i> Add to Cart
+                                </button>
+                            </form>
+                        <% } else { %>
+                            <div class="flex-1">
+                                <button type="button" disabled
+                                    class="w-full py-3.5 px-4 bg-gray-200 text-gray-400 font-bold rounded-xl cursor-not-allowed flex items-center justify-center gap-2">
+                                    <i class="fa-solid fa-ban"></i> Out of Stock
+                                </button>
+                            </div>
+                        <% } %>
+
                     </div>
 
-                    <!-- Full Width: Buy Now -->
-                    <a href="/api/payment/buy/<%= product._id %>" class="block w-full">
-                        <button type="button"
-                            class="w-full py-3.5 px-4 bg-indigo-600 hover:bg-indigo-700 text-white font-semibold rounded-xl shadow-sm transition active:scale-[0.98] flex items-center justify-center gap-2 cursor-pointer">
-                            <i class="fa-solid fa-bolt"></i> Buy Now
-                        </button>
-                    </a>
-
+                    <!-- Buy Now -->
+                    <% if (product.stock > 0) { %>
+                        <a href="/api/payment/buy/<%= product._id %>" class="block w-full">
+                            <button type="button"
+                                class="w-full py-3.5 px-4 bg-indigo-600 hover:bg-indigo-700 text-white font-bold rounded-xl shadow-sm transition active:scale-[0.98] flex items-center justify-center gap-2 cursor-pointer">
+                                <i class="fa-solid fa-bolt"></i> Buy Now
+                            </button>
+                        </a>
+                    <% } %>
                 </div>
             <% } %>
 
@@ -141,23 +230,22 @@
     <!-- Reviews Section -->
     <div class="max-w-4xl mx-auto space-y-10">
         
-        <!-- Leave a Review Form -->
-        <% if (currUser) { %>
+        <!-- Leave a Review Form (Restricted to Buyers only) -->
+        <% if (currUser && currUser.role === 'buyer') { %>
             <div class="bg-white rounded-2xl border border-gray-200 p-6 shadow-sm">
                 <h2 class="text-2xl font-bold text-gray-800 mb-6 flex items-center gap-2">
-                    <i class="fa-solid fa-pen"></i> Leave a Review
+                    <i class="fa-solid fa-pen text-indigo-500"></i> Leave a Review
                 </h2>
                 
                 <form action="/api/products/<%= product._id %>/review" method="POST">
                     <div class="flex items-start gap-4">
-                        <img class="w-10 h-10 rounded-full border border-gray-200 object-cover"
-                             src="<%= currUser.image?.url || 'https://ui-avatars.com/api/?name=' + encodeURIComponent(currUser.username) %>"
+                        <img class="w-10 h-10 rounded-full border border-gray-200 object-cover shadow-sm"
+                             src="https://ui-avatars.com/api/?name=<%= encodeURIComponent(currUser.username) %>&background=random&color=fff"
                              alt="<%= currUser.username %>">
                         
                         <div class="flex-1 space-y-4">
-                            <!-- Star Rating Widget -->
                             <div>
-                                <label class="block text-sm font-medium text-gray-700 mb-1">Rating</label>
+                                <label class="block text-sm font-semibold text-gray-700 mb-1">Rating</label>
                                 <fieldset class="starability-slot">
                                     <input type="radio" id="second-rate1" name="review[rating]" value="1" checked />
                                     <label for="second-rate1" title="Terrible">1 star</label>
@@ -172,25 +260,33 @@
                                 </fieldset>
                             </div>
 
-                            <!-- Comment Area -->
                             <div>
-                                <label for="reviewComment" class="block text-sm font-medium text-gray-700 mb-1">Your Feedback</label>
+                                <label for="reviewComment" class="block text-sm font-semibold text-gray-700 mb-1">Your Feedback</label>
                                 <textarea id="reviewComment"
-                                    class="w-full rounded-xl p-3 border border-gray-300 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none transition text-base resize-none h-28"
+                                    class="w-full rounded-xl p-4 border border-gray-300 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none transition text-base resize-none h-28"
                                     placeholder="Write your thoughts about this product..." 
                                     name="review[comment]" required></textarea>
                             </div>
 
-                            <!-- Submit -->
                             <div class="flex justify-end">
                                 <button type="submit"
-                                    class="bg-indigo-600 hover:bg-indigo-700 text-white font-medium px-6 py-2.5 rounded-lg shadow-sm active:scale-95 transition-all cursor-pointer">
+                                    class="bg-indigo-600 hover:bg-indigo-700 text-white font-bold px-6 py-2.5 rounded-lg shadow-sm active:scale-95 transition-all cursor-pointer">
                                     Post Review
                                 </button>
                             </div>
                         </div>
                     </div>
                 </form>
+            </div>
+        <% } else if (!currUser && product.reviews && product.reviews.length > 0) { %>
+            <div class="bg-gray-50 rounded-2xl border border-gray-200 p-6 shadow-sm flex flex-col sm:flex-row items-center justify-between gap-4">
+                <div>
+                    <h3 class="text-lg font-bold text-gray-800">Want to share your experience?</h3>
+                    <p class="text-gray-600 text-sm">Please log in to leave a review for this product.</p>
+                </div>
+                <a href="/api/auth/login" class="shrink-0 bg-indigo-600 hover:bg-indigo-700 text-white font-bold px-6 py-2.5 rounded-lg shadow-sm transition-all text-center">
+                    Log In to Review
+                </a>
             </div>
         <% } %>
 
@@ -203,28 +299,27 @@
 
                 <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <% for (let review of product.reviews) { %>
-                        <div class="bg-white p-5 border border-gray-200 rounded-xl shadow-xs flex flex-col justify-between space-y-3">
+                        <div class="bg-white p-5 border border-gray-200 rounded-xl shadow-sm flex flex-col justify-between space-y-3 hover:shadow-md transition-shadow">
                             <div class="flex items-start gap-3">
-                                <img src="<%= review.user?.image?.url || 'https://ui-avatars.com/api/?name=' + encodeURIComponent(review.user?.username || 'User') %>" 
+                                <img src="https://ui-avatars.com/api/?name=<%= encodeURIComponent(review.user?.username || 'User') %>&background=random&color=fff" 
                                      class="w-10 h-10 rounded-full border border-gray-200 object-cover"
                                      alt="User Avatar">
                                 <div class="flex-1 min-w-0">
-                                    <h4 class="font-semibold text-gray-800 text-sm truncate">
+                                    <h4 class="font-bold text-gray-900 text-sm truncate">
                                         <%= review.user?.username || 'Anonymous Buyer' %>
                                     </h4>
-                                    <p class="starability-result scale-75 origin-left" data-rating="<%= review.rating %>"></p>
+                                    <p class="starability-result scale-75 origin-left mt-0.5" data-rating="<%= review.rating %>"></p>
                                 </div>
                             </div>
 
                             <p class="text-gray-600 text-sm leading-relaxed">
-                                <%= review.comment %>
+                                "<%= review.comment %>"
                             </p>
 
-                            <!-- Delete Review Button (For Author / Seller) -->
                             <% if (currUser && (String(currUser._id) === String(review.user?._id || review.user) || String(currUser._id) === String(product.owner?._id || product.owner))) { %>
-                                <div class="flex justify-end pt-2 border-t border-gray-100">
-                                    <form action="/api/products/<%= product._id %>/review/<%= review._id %>?_method=DELETE" method="POST">
-                                        <button type="submit" class="text-xs text-red-500 hover:text-red-700 font-medium flex items-center gap-1 transition cursor-pointer">
+                                <div class="flex justify-end pt-3 border-t border-gray-50 mt-2">
+                                    <form action="/api/products/<%= product._id %>/review/<%= review._id %>?_method=DELETE" method="POST" onsubmit="return confirm('Remove this review?');">
+                                        <button type="submit" class="text-xs text-red-500 hover:text-white hover:bg-red-500 px-3 py-1.5 rounded-md font-semibold flex items-center gap-1.5 transition-colors cursor-pointer">
                                             <i class="fa-solid fa-trash-can"></i> Delete
                                         </button>
                                     </form>
@@ -233,6 +328,20 @@
                         </div>
                     <% } %>
                 </div>
+            </div>
+        <% } else { %>
+            <div class="text-center py-10 bg-gray-50 rounded-2xl border border-dashed border-gray-300">
+                <i class="fa-regular fa-comment-dots text-4xl text-gray-300 mb-3"></i>
+                <% if (currUser && currUser.role === 'seller') { %>
+                    <p class="text-gray-500 font-medium">No reviews yet for this product.</p>
+                <% } else { %>
+                    <p class="text-gray-500 font-medium mb-4">No reviews yet. Be the first to share your thoughts!</p>
+                    <% if (!currUser) { %>
+                        <a href="/api/auth/login" class="inline-flex items-center gap-2 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-bold px-5 py-2.5 rounded-xl border border-indigo-200 transition-colors">
+                            <i class="fa-solid fa-arrow-right-to-bracket"></i> Log in to leave a review
+                        </a>
+                    <% } %>
+                <% } %>
             </div>
         <% } %>
 

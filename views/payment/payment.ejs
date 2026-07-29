@@ -17,48 +17,54 @@
             Secure Payment
         </h1>
 
+        <!-- Total Amount Display Box -->
+        <div class="mb-6 p-4 bg-gray-50 border border-gray-200 rounded-xl flex items-center justify-between">
+            <span class="text-sm font-semibold text-gray-600">Total Payable Amount:</span>
+            <span class="text-xl font-extrabold text-green-700">&#8377;<%= typeof totalAmount !== 'undefined' ? totalAmount.toLocaleString('en-IN') : '0' %></span>
+        </div>
+
         <form action="/api/payment/process" method="POST">
 
-    <div class="mb-5">
-        <label class="font-semibold">Choose Payment Method</label>
+            <div class="mb-5">
+                <label class="font-semibold">Choose Payment Method</label>
 
-        <div class="mt-3 space-y-3">
+                <div class="mt-3 space-y-3">
 
-            <label class="flex items-center gap-3">
-                <input type="radio" name="paymentMethod" value="UPI" checked>
-                UPI
-            </label>
+                    <label class="flex items-center gap-3">
+                        <input type="radio" name="paymentMethod" value="UPI" checked>
+                        UPI
+                    </label>
 
-            <label class="flex items-center gap-3">
-                <input type="radio" name="paymentMethod" value="Credit Card">
-                Credit Card
-            </label>
+                    <label class="flex items-center gap-3">
+                        <input type="radio" name="paymentMethod" value="Credit Card">
+                        Credit Card
+                    </label>
 
-            <label class="flex items-center gap-3">
-                <input type="radio" name="paymentMethod" value="Debit Card">
-                Debit Card
-            </label>
+                    <label class="flex items-center gap-3">
+                        <input type="radio" name="paymentMethod" value="Debit Card">
+                        Debit Card
+                    </label>
 
-            <label class="flex items-center gap-3">
-                <input type="radio" name="paymentMethod" value="Net Banking">
-                Net Banking
-            </label>
+                    <label class="flex items-center gap-3">
+                        <input type="radio" name="paymentMethod" value="Net Banking">
+                        Net Banking
+                    </label>
 
-            <label class="flex items-center gap-3">
-                <input type="radio" name="paymentMethod" value="Cash on Delivery">
-                Cash on Delivery
-            </label>
+                    <label class="flex items-center gap-3">
+                        <input type="radio" name="paymentMethod" value="Cash on Delivery">
+                        Cash on Delivery
+                    </label>
 
-        </div>
-    </div>
+                </div>
+            </div>
 
-    <button
-        type="submit"
-        class="w-full bg-green-600 hover:bg-green-700 text-white py-3 rounded-lg">
-        Pay Now
-    </button>
+            <button
+                type="submit"
+                class="w-full bg-green-600 hover:bg-green-700 text-white py-3 rounded-lg font-bold transition-all cursor-pointer">
+                Pay Now
+            </button>
 
-</form>
+        </form>
 
     </div>
 

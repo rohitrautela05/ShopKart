@@ -24,11 +24,11 @@
         <div class="relative flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 p-4 sm:p-6 hover:bg-gray-50 transition-colors group">
 
           <!-- Product Thumbnail -->
-          <div class="w-24 h-24 sm:w-28 sm:h-28 flex-shrink-0 rounded-lg overflow-hidden border border-gray-200">
+          <div class="w-24 h-24 sm:w-28 sm:h-28 flex-shrink-0 rounded-lg overflow-hidden border border-gray-200 bg-white flex items-center justify-center">
             <img 
-              src="<%= item.image && item.image[0] ? item.image[0].url : 'https://via.placeholder.com/112' %>" 
+              src="<%= (item.image && item.image.length > 0 && item.image[0].url) ? item.image[0].url : 'https://ui-avatars.com/api/?name=' + encodeURIComponent(item.title) + '&background=random&color=fff&size=512' %>" 
               alt="<%= item.title %>"
-              class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+              class="w-full h-full object-contain p-1 group-hover:scale-105 transition-transform duration-300"
             >
           </div>
 
@@ -62,25 +62,35 @@
 
             <!-- Price (Mobile View) -->
             <div class="sm:hidden mt-2 text-lg font-bold text-gray-900">
-              ₹<%= item.price.toLocaleString('en-IN') %>
+              ₹<%= item.price ? item.price.toLocaleString('en-IN') : '0' %>
             </div>
 
             <!-- Move to Cart Action (z-20 raises it above the stretched link) -->
             <div class="relative z-20 mt-3 inline-block">
-              <form action="/api/cart/<%= item._id %>" method="POST">
+              <% if (item.stock > 0) { %>
+                <form action="/api/cart/<%= item._id %>" method="POST">
+                  <button 
+                    type="submit" 
+                    class="inline-flex items-center gap-2 px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white text-sm font-medium rounded-lg shadow-sm transition-colors cursor-pointer"
+                  >
+                    <i class="fa-solid fa-cart-shopping text-xs"></i> Move to Cart
+                  </button>
+                </form>
+              <% } else { %>
                 <button 
-                  type="submit" 
-                  class="inline-flex items-center gap-2 px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white text-sm font-medium rounded-lg shadow-sm transition-colors cursor-pointer"
+                  type="button" 
+                  disabled
+                  class="inline-flex items-center gap-2 px-4 py-2 bg-gray-200 text-gray-400 text-sm font-medium rounded-lg cursor-not-allowed"
                 >
-                  <i class="fa-solid fa-cart-shopping text-xs"></i> Move to Cart
+                  <i class="fa-solid fa-ban text-xs"></i> Out of Stock
                 </button>
-              </form>
+              <% } %>
             </div>
           </div>
 
           <!-- Price (Desktop View) -->
           <div class="hidden sm:block text-xl font-bold text-gray-900">
-            ₹<%= item.price.toLocaleString('en-IN') %>
+            ₹<%= item.price ? item.price.toLocaleString('en-IN') : '0' %>
           </div>
 
           <!-- Delete Action (z-20 raises it above the stretched link) -->

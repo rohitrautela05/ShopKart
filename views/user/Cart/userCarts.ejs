@@ -1,14 +1,29 @@
 <% layout("./boilerplate/boilerplate.ejs") -%>
 
-<div class="container mx-auto p-4 sm:p-6 max-w-6xl min-h-screen">
+<div class="container mx-auto px-4 sm:p-6 max-w-6xl min-h-screen">
   <h1 class="text-2xl sm:text-3xl font-bold text-gray-800 mb-6 flex items-center gap-3">
     <i class="fa-solid fa-cart-shopping text-blue-600"></i> Shopping Cart
   </h1>
 
-  <% let priceOfItems = 0; %>
+  <% let originalTotal = 0; %>
+  <% let finalTotal = 0; %>
+  <% let totalDiscount = 0; %>
+  <% let hasOutOfStock = false; %>
+  
   <% if (buyer.cart && buyer.cart.items.length > 0) {
       for (let item of buyer.cart.items) {
-          priceOfItems += item.price;
+          let basePrice = item.price || 0;
+          let effectivePrice = (item.discountPercentage > 0 && item.discountPrice) ? item.discountPrice : basePrice;
+          
+          originalTotal += basePrice;
+          finalTotal += effectivePrice;
+          if (basePrice > effectivePrice) {
+              totalDiscount += (basePrice - effectivePrice);
+          }
+
+          if (item.stock === 0) {
+              hasOutOfStock = true;
+          }
       }
   } %>
 
@@ -51,12 +66,12 @@
             <!-- Product Card -->
             <div class="relative flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 p-4 sm:p-5 hover:bg-gray-50 transition-colors group">
 
-              <!-- Thumbnail -->
-              <div class="w-24 h-24 sm:w-28 sm:h-28 flex-shrink-0 rounded-lg overflow-hidden border border-gray-200">
+              <!-- Thumbnail with Safe Image Fallback -->
+              <div class="w-24 h-24 sm:w-28 sm:h-28 flex-shrink-0 rounded-lg overflow-hidden border border-gray-200 bg-white flex items-center justify-center">
                 <img 
-                  src="<%= item.image && item.image[0] ? item.image[0].url : 'https://via.placeholder.com/112' %>" 
+                  src="<%= (item.image && item.image.length > 0 && item.image[0].url) ? item.image[0].url : 'https://ui-avatars.com/api/?name=' + encodeURIComponent(item.title) + '&background=random&color=fff&size=512' %>" 
                   alt="<%= item.title %>"
-                  class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                  class="w-full h-full object-contain p-1 group-hover:scale-105 transition-transform duration-300"
                 >
               </div>
 
@@ -88,19 +103,35 @@
                 </div>
 
                 <!-- Price (Mobile View) -->
-                <div class="sm:hidden mt-2 text-base font-bold text-gray-900">
-                  ₹<%= item.price.toLocaleString('en-IN') %>
+                <div class="sm:hidden mt-2">
+                  <% if (item.discountPercentage > 0 && item.discountPrice) { %>
+                    <div class="flex items-center gap-2">
+                      <span class="text-base font-bold text-emerald-600">₹<%= item.discountPrice.toLocaleString('en-IN') %></span>
+                      <span class="bg-red-100 text-red-600 font-bold text-[10px] px-1.5 py-0.5 rounded"><%= item.discountPercentage %>% OFF</span>
+                    </div>
+                    <span class="text-xs text-gray-400 line-through">₹<%= item.price ? item.price.toLocaleString('en-IN') : '0' %></span>
+                  <% } else { %>
+                    <span class="text-base font-bold text-gray-900">₹<%= item.price ? item.price.toLocaleString('en-IN') : '0' %></span>
+                  <% } %>
                 </div>
               </div>
 
               <!-- Price & Remove Button Container -->
               <div class="flex sm:flex-col items-center sm:items-end justify-between w-full sm:w-auto mt-2 sm:mt-0 pt-2 sm:pt-0 border-t sm:border-t-0 border-gray-100">
                 <!-- Price (Desktop View) -->
-                <div class="hidden sm:block text-lg font-bold text-gray-900 mb-2">
-                  ₹<%= item.price.toLocaleString('en-IN') %>
+                <div class="hidden sm:block text-right mb-2">
+                  <% if (item.discountPercentage > 0 && item.discountPrice) { %>
+                    <div class="flex items-center justify-end gap-2">
+                      <span class="text-lg font-bold text-emerald-600">₹<%= item.discountPrice.toLocaleString('en-IN') %></span>
+                      <span class="bg-red-100 text-red-600 font-bold text-[10px] px-1.5 py-0.5 rounded"><%= item.discountPercentage %>% OFF</span>
+                    </div>
+                    <span class="text-xs text-gray-400 line-through block">₹<%= item.price ? item.price.toLocaleString('en-IN') : '0' %></span>
+                  <% } else { %>
+                    <span class="text-lg font-bold text-gray-900 block">₹<%= item.price ? item.price.toLocaleString('en-IN') : '0' %></span>
+                  <% } %>
                 </div>
 
-                <!-- Improved Remove Button (Trash Icon with subtle hover box) -->
+                <!-- Improved Remove Button -->
                 <div class="relative z-20">
                   <form action="/api/cart/<%= item._id %>?_method=DELETE" method="POST">
                     <button 
@@ -127,26 +158,52 @@
         <div class="bg-white rounded-xl shadow-sm border border-gray-200 p-6 sticky top-6 space-y-4">
           <h2 class="text-lg font-bold text-gray-800 border-b border-gray-100 pb-3">Order Summary</h2>
 
+          <!-- Subtotal / MRP -->
           <div class="flex justify-between text-sm text-gray-600">
             <span>Subtotal (<%= buyer.cart.items.length %> items)</span>
-            <span class="font-medium text-gray-900">₹<%= priceOfItems.toLocaleString('en-IN') %></span>
+            <span class="font-medium text-gray-900">₹<%= originalTotal.toLocaleString('en-IN') %></span>
           </div>
 
+          <!-- Total Discount (Shown ONLY when totalDiscount > 0) -->
+          <% if (totalDiscount > 0) { %>
+            <div class="flex justify-between text-sm text-emerald-600">
+              <span>Discount</span>
+              <span class="font-medium">- ₹<%= totalDiscount.toLocaleString('en-IN') %></span>
+            </div>
+          <% } %>
+
+          <!-- Delivery -->
           <div class="flex justify-between text-sm text-gray-600">
             <span>Delivery</span>
             <span class="text-green-600 font-medium">Free</span>
           </div>
 
+          <!-- Final Total Amount -->
           <div class="border-t border-gray-100 pt-3 flex justify-between items-center">
-            <span class="text-base font-bold text-gray-900">Total Amount</span>
-            <span class="text-xl font-extrabold text-green-700">₹<%= priceOfItems.toLocaleString('en-IN') %></span>
+            <div>
+              <span class="text-base font-bold text-gray-900 block">Total Amount</span>
+              <% if (totalDiscount > 0) { %>
+                <span class="text-[11px] text-emerald-600 font-semibold">You saved ₹<%= totalDiscount.toLocaleString('en-IN') %>!</span>
+              <% } %>
+            </div>
+            <span class="text-xl font-extrabold text-green-700">₹<%= finalTotal.toLocaleString('en-IN') %></span>
           </div>
 
-          <a href="/api/payment" class="block w-full">
-            <button class="w-full bg-yellow-400 hover:bg-yellow-500 text-gray-900 font-bold py-3 px-4 rounded-xl shadow-sm transition-colors text-center cursor-pointer">
+          <% if (hasOutOfStock) { %>
+            <div class="p-3 bg-red-50 border border-red-200 rounded-xl text-xs text-red-600 font-medium flex items-center gap-2">
+              <i class="fa-solid fa-triangle-exclamation text-base shrink-0"></i>
+              <span>Please remove out-of-stock items before proceeding.</span>
+            </div>
+            <button disabled class="w-full bg-gray-200 text-gray-400 font-bold py-3 px-4 rounded-xl cursor-not-allowed text-center">
               Proceed to Buy
             </button>
-          </a>
+          <% } else { %>
+            <a href="/api/payment" class="block w-full">
+              <button class="w-full bg-yellow-400 hover:bg-yellow-500 text-gray-900 font-bold py-3 px-4 rounded-xl shadow-sm transition-colors text-center cursor-pointer">
+                Proceed to Buy
+              </button>
+            </a>
+          <% } %>
         </div>
       </div>
 

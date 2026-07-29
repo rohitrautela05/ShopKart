@@ -5,7 +5,7 @@ const orderSchema = new Schema({
 
     buyer: {
         type: Schema.Types.ObjectId,
-        ref: "buyer",
+        ref: "User",
         required: true
     },
 
@@ -19,6 +19,10 @@ const orderSchema = new Schema({
             quantity: {
                 type: Number,
                 required: true
+            },
+            price: {
+                type: Number,
+                required: true 
             }
         }
     ],

@@ -1,175 +1,187 @@
-<nav class="flex items-center justify-between px-4 sm:px-8 lg:px-16 xl:px-24 py-3.5 border-b border-gray-300 relative transition-all bg-gray-100 shadow-xs">
-    
-    <!-- Brand Logo -->
-    <a href="/api/products" class="flex items-center gap-1.5 group">
-        <i class="fa-solid fa-cart-shopping text-2xl sm:text-3xl text-blue-600 transition-transform group-hover:scale-105"></i>
-        <h1 class="italic text-2xl sm:text-3xl text-orange-600 font-medium">
-            <span class="font-extrabold text-4xl sm:text-5xl text-blue-600">S</span>hopkart
-        </h1>
-    </a>
-
-    <!-- Mobile Menu Hamburger Button -->
-    <button aria-label="Toggle Menu" id="menu-toggle" class="p-2 sm:hidden text-gray-700 hover:text-blue-600 focus:outline-none transition-colors">
-        <svg width="22" height="16" viewBox="0 0 21 15" fill="none" xmlns="http://www.w3.org/2000/svg">
-            <rect width="21" height="2" rx="1" fill="currentColor" />
-            <rect x="6" y="6" width="15" height="2" rx="1" fill="currentColor" />
-            <rect x="3" y="12" width="18" height="2" rx="1" fill="currentColor" />
-        </svg>
-    </button>
-
-    <!-- Mobile Drawer Menu -->
-    <div id="mobile-menu" class="hidden absolute top-[100%] left-0 z-50 w-full bg-white border-b border-gray-200 shadow-lg py-4 px-6 flex-col gap-3 text-sm sm:hidden transition-all duration-300">
+<nav class="sticky top-0 z-50 backdrop-blur-md bg-white/90 border-b border-gray-200/80 shadow-xs transition-all">
+    <div class="max-w-7xl mx-auto flex items-center justify-between px-4 sm:px-8 lg:px-12 py-3.5 relative">
         
-        <!-- Mobile Search -->
-        <form action="/api/products/search" method="GET" class="flex items-center gap-2 border border-gray-300 px-3 py-1.5 rounded-full bg-gray-50 mb-2 focus-within:ring-2 focus-within:ring-blue-500 transition-shadow">
-            <input class="w-full bg-transparent outline-none placeholder-gray-500 text-sm" type="text" name="q" autocomplete="off" placeholder="Search products..." />
-            <button type="submit" class="text-gray-500 hover:text-blue-600 transition-colors">
-                <i class="fa-solid fa-magnifying-glass"></i>
-            </button>
-        </form>
-
-        <% if (currUser && currUser.role === "seller") { %>
-            <a href="/api/seller/products" class="font-medium text-gray-700 hover:text-blue-600 py-1 transition-colors">Your Products</a>
-            <a href="/api/seller/orders" class="font-medium text-gray-700 hover:text-blue-600 py-1 transition-colors">Orders</a>
-            <a href="/api/seller/products/add" class="font-medium text-gray-700 hover:text-blue-600 py-1 transition-colors">+ Add Product</a>
-        <% } else { %>
-            <a href="/api/products" class="font-medium text-gray-700 hover:text-blue-600 py-1 transition-colors">Products</a>
-            <a href="/api/products/categories" class="font-medium text-gray-700 hover:text-blue-600 py-1 transition-colors">Categories</a>
-            <% if (currUser && currUser.role === "buyer") { %>
-                <a href="/api/wishlist" class="font-medium text-gray-700 hover:text-blue-600 py-1 flex items-center gap-2 transition-colors">Wishlist (<%= wishlistItems %>)</a>
-                <a href="/api/cart" class="font-medium text-gray-700 hover:text-blue-600 py-1 flex items-center gap-2 transition-colors">Cart (<%= cartItems %>)</a>
-                <a href="/api/user/orders" class="font-medium text-gray-700 hover:text-blue-600 py-1 transition-colors">My Orders</a>
-                <a href="/api/addresses" class="font-medium text-gray-700 hover:text-blue-600 py-1 transition-colors">Saved Addresses</a>
-                <!-- Added Support to Mobile Menu -->
-                <a href="/api/support" class="font-medium text-gray-700 hover:text-blue-600 py-1 transition-colors">Support</a>
-            <% } %>
-        <% } %>
-
-        <hr class="my-1 border-gray-200">
-
-        <!-- Mobile Account Options -->
-        <% if (typeof currUser !== "undefined" && currUser) { %>
-            <div class="py-1">
-                <p class="font-semibold text-gray-900"><%= currUser.name || currUser.username %></p>
-                <p class="text-xs text-gray-500 truncate"><%= currUser.email %></p>
-            </div>
-            <form action="/api/auth/logout" method="POST" class="pt-1">
-                <button type="submit" class="w-full text-left font-medium text-red-600 hover:text-red-700 transition-colors">Sign Out</button>
-            </form>
-        <% } else { %>
-            <div class="flex gap-4 pt-1">
-                <a href="/api/auth/login" class="flex-1 text-center py-2 bg-blue-600 hover:bg-blue-700 text-white font-medium rounded-lg transition-colors">Log In</a>
-                <a href="/api/auth/register" class="flex-1 text-center py-2 border border-gray-300 hover:border-gray-400 hover:bg-gray-50 text-gray-700 font-medium rounded-lg transition-colors">Sign Up</a>
-            </div>
-        <% } %>
-    </div>
-
-    <!-- Desktop Nav Items -->
-    <div class="hidden sm:flex items-center gap-6 lg:gap-8">
-        
-        <!-- Navigation Links -->
-        <% if (currUser && currUser.role === "seller") { %>
-            <a href="/api/seller/products" class="text-sm font-medium text-gray-700 hover:text-blue-600 transition">Your Products</a>
-            <a href="/api/seller/orders" class="text-sm font-medium text-gray-700 hover:text-blue-600 transition">Orders</a>
-        <% } else { %>
-            <a href="/api/products" class="text-sm font-medium text-gray-700 hover:text-blue-600 transition">Products</a>
-            <a href="/api/products/categories" class="text-sm font-medium text-gray-700 hover:text-blue-600 transition">Categories</a>
-        <% } %>
-
-        <!-- Desktop Search Form -->
-        <form action="/api/products/search" method="GET" class="hidden lg:flex items-center text-sm gap-2 border border-gray-300 px-3 py-1.5 rounded-full bg-white focus-within:ring-2 focus-within:ring-blue-500 transition-shadow">
-            <input class="w-36 xl:w-48 bg-transparent outline-none placeholder-gray-400 text-xs sm:text-sm" type="text" name="q" autocomplete="off" placeholder="Search products..." />
-            <button type="submit" class="text-gray-400 hover:text-blue-600 transition">
-                <i class="fa-solid fa-magnifying-glass text-xs"></i>
-            </button>
-        </form>
-
-        <!-- Buyer Quick Icons -->
-        <% if (currUser && currUser.role === "buyer") { %>
-            <!-- Wishlist -->
-            <a href="/api/wishlist" class="relative text-gray-600 hover:text-red-500 transition-colors" title="Wishlist">
-                <i class="fa-regular fa-heart text-xl"></i>
-                <% if (typeof wishlistItems !== 'undefined' && wishlistItems > 0) { %>
-                    <span class="absolute -top-2 -right-2.5 text-[10px] font-bold text-white bg-red-500 w-4 h-4 rounded-full flex items-center justify-center">
-                        <%= wishlistItems %>
-                    </span>
-                <% } %>
-            </a>
-
-            <!-- Cart -->
-            <a href="/api/cart" class="relative text-gray-600 hover:text-indigo-600 transition-colors" title="Cart">
+        <!-- Brand Logo -->
+        <a href="/api/products" class="flex items-center gap-2 group">
+            <div class="w-10 h-10 rounded-xl bg-blue-50 flex items-center justify-center text-blue-600 transition-transform group-hover:scale-105 shadow-xs">
                 <i class="fa-solid fa-cart-shopping text-xl"></i>
-                <% if (typeof cartItems !== 'undefined' && cartItems > 0) { %>
-                    <span class="absolute -top-2 -right-2.5 text-[10px] font-bold text-white bg-indigo-600 w-4 h-4 rounded-full flex items-center justify-center">
-                        <%= cartItems %>
-                    </span>
-                <% } %>
-            </a>
-
-            <!-- Orders -->
-            <a href="/api/user/orders" class="text-gray-600 hover:text-indigo-600 transition-colors" title="Orders">
-                <i class="fa-solid fa-box text-lg"></i>
-            </a>
-
-            <!-- Addresses -->
-            <a href="/api/addresses" class="text-gray-600 hover:text-indigo-600 transition-colors" title="Saved Addresses">
-                <i class="fa-regular fa-address-book text-lg"></i>
-            </a>
-        <% } %>
-
-        <!-- Seller Quick Icon: Add Product -->
-        <% if (currUser && currUser.role === "seller") { %>
-            <a href="/api/seller/products/add" class="p-2 bg-blue-50 text-blue-600 hover:bg-blue-100 rounded-full transition-colors" title="Add Product">
-                <i class="fa-solid fa-plus text-base"></i>
-            </a>
-        <% } %>
-
-        <!-- Account Dropdown Button -->
-        <div class="relative">
-            <button id="dropdownInformationButton" 
-                class="text-white bg-blue-600 hover:bg-blue-700 focus:ring-4 focus:outline-none focus:ring-blue-200 font-medium rounded-xl text-xs sm:text-sm px-4 py-2 text-center inline-flex items-center gap-2 transition-all cursor-pointer"
-                type="button">
-                <span><%= (typeof currUser !== "undefined" && currUser) ? (currUser.username || currUser.name) : 'Account' %></span>
-                <i class="fa-solid fa-chevron-down text-xs transition-transform duration-200" id="dropdown-icon"></i>
-            </button>
-
-            <!-- Dropdown Menu -->
-            <div id="dropdownInformation" class="z-50 hidden absolute right-0 mt-2 w-48 bg-white divide-y divide-gray-100 rounded-xl shadow-xl border border-gray-100 overflow-hidden transition-all">
-                <% if (typeof currUser !== "undefined" && currUser) { %>
-                    <!-- User Header -->
-                    <div class="px-4 py-3 text-xs text-gray-900 bg-gray-50 border-b border-gray-100">
-                        <div class="font-semibold"><%= currUser.name || currUser.username %></div>
-                        <div class="text-gray-500 truncate" title="<%= currUser.email %>"><%= currUser.email %></div>
-                    </div>
-
-                    <ul class="py-1 text-sm text-gray-700" aria-labelledby="dropdownInformationButton">
-                        <li>
-                            <a href="/api/user/profile" class="block px-4 py-2 hover:bg-gray-50 hover:text-blue-600 transition-colors">Profile Settings</a>
-                        </li>
-                        <!-- Added Support Link here -->
-                        <li>
-                            <a href="/api/support" class="block px-4 py-2 hover:bg-gray-50 hover:text-blue-600 transition-colors">Customer Support</a>
-                        </li>
-                    </ul>
-
-                    <!-- Logout -->
-                    <div class="py-1 border-t border-gray-100">
-                        <form action="/api/auth/logout" method="POST">
-                            <button type="submit" class="block w-full text-left px-4 py-2 text-sm text-red-600 hover:bg-red-50 font-medium transition-colors cursor-pointer">
-                                Sign out
-                            </button>
-                        </form>
-                    </div>
-                <% } else { %>
-                    <!-- Guest Actions -->
-                    <div class="py-1">
-                        <a href="/api/auth/login" class="block px-4 py-2 text-sm text-gray-700 hover:bg-gray-50 hover:text-blue-600 font-medium transition-colors">Log In</a>
-                        <a href="/api/auth/register" class="block px-4 py-2 text-sm text-gray-700 hover:bg-gray-50 hover:text-blue-600 font-medium transition-colors">Sign Up</a>
-                    </div>
-                <% } %>
             </div>
+            <h1 class="italic text-2xl sm:text-3xl text-orange-600 font-medium tracking-tight">
+                <span class="font-black text-blue-600">S</span>hopkart
+            </h1>
+        </a>
+
+        <!-- Mobile Menu Hamburger Button -->
+        <button aria-label="Toggle Menu" id="menu-toggle" class="p-2.5 sm:hidden text-gray-700 hover:text-blue-600 hover:bg-gray-100 rounded-xl transition-colors focus:outline-none">
+            <svg width="22" height="16" viewBox="0 0 21 15" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <rect width="21" height="2" rx="1" fill="currentColor" />
+                <rect x="6" y="6" width="15" height="2" rx="1" fill="currentColor" />
+                <rect x="3" y="12" width="18" height="2" rx="1" fill="currentColor" />
+            </svg>
+        </button>
+
+        <!-- Mobile Drawer Menu -->
+        <div id="mobile-menu" class="hidden absolute top-[100%] left-0 z-50 w-full bg-white/95 backdrop-blur-md border-b border-gray-200 shadow-2xl py-6 px-6 flex-col gap-4 text-sm sm:hidden transition-all duration-300">
+            
+            <!-- Mobile Search -->
+            <div class="flex items-center gap-2 border border-gray-200 px-4 py-2 rounded-2xl bg-gray-50 focus-within:ring-2 focus-within:ring-blue-500 transition-all shadow-inner">
+                <input class="w-full bg-transparent outline-none placeholder-gray-400 text-sm live-search-input" type="text" autocomplete="off" placeholder="Search products" />
+                <span class="text-gray-400">
+                    <i class="fa-solid fa-magnifying-glass text-xs"></i>
+                </span>
+            </div>
+
+            <% if (currUser && currUser.role === "seller") { %>
+                <a href="/api/seller/products" class="font-semibold text-gray-700 hover:text-blue-600 py-1 transition-colors">Your Products</a>
+                <a href="/api/seller/customers" class="font-semibold text-gray-700 hover:text-blue-600 py-1 transition-colors">Orders</a>
+                <a href="/api/seller/products/add" class="font-semibold text-blue-600 hover:text-blue-700 py-1 transition-colors flex items-center gap-2"><i class="fa-solid fa-plus-circle"></i> Add Product</a>
+            <% } else { %>
+                <a href="/api/products" class="font-semibold text-gray-700 hover:text-blue-600 py-1 transition-colors">Products</a>
+                <a href="/api/products/categories" class="font-semibold text-gray-700 hover:text-blue-600 py-1 transition-colors">Categories</a>
+                <% if (currUser && currUser.role === "buyer") { %>
+                    <a href="/api/wishlist" class="font-semibold text-gray-700 hover:text-blue-600 py-1 flex items-center justify-between transition-colors">
+                        <span>Wishlist</span>
+                        <span class="bg-red-100 text-red-600 text-xs px-2 py-0.5 rounded-full font-bold"><%= typeof wishlistItems !== 'undefined' ? wishlistItems : 0 %></span>
+                    </a>
+                    <a href="/api/cart" class="font-semibold text-gray-700 hover:text-blue-600 py-1 flex items-center justify-between transition-colors">
+                        <span>Cart</span>
+                        <span class="bg-indigo-100 text-indigo-600 text-xs px-2 py-0.5 rounded-full font-bold"><%= typeof cartItems !== 'undefined' ? cartItems : 0 %></span>
+                    </a>
+                    <a href="/api/user/orders" class="font-semibold text-gray-700 hover:text-blue-600 py-1 transition-colors">My Orders</a>
+                    <a href="/api/addresses" class="font-semibold text-gray-700 hover:text-blue-600 py-1 transition-colors">Saved Addresses</a>
+                    <a href="/api/support" class="font-semibold text-gray-700 hover:text-blue-600 py-1 transition-colors">Support</a>
+                <% } %>
+            <% } %>
+
+            <hr class="my-2 border-gray-100">
+
+            <!-- Mobile Account Options -->
+            <% if (typeof currUser !== "undefined" && currUser) { %>
+                <div class="py-1 bg-gray-50 p-3 rounded-xl border border-gray-100">
+                    <p class="font-bold text-gray-900"><%= currUser.name || currUser.username %></p>
+                    <p class="text-xs text-gray-500 truncate"><%= currUser.email %></p>
+                </div>
+                <form action="/api/auth/logout" method="POST" class="pt-1">
+                    <button type="submit" class="w-full text-center py-2.5 bg-red-50 hover:bg-red-100 text-red-600 font-bold rounded-xl transition-colors cursor-pointer">Sign Out</button>
+                </form>
+            <% } else { %>
+                <div class="flex gap-3 pt-1">
+                    <a href="/api/auth/login" class="flex-1 text-center py-3 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-xl shadow-sm transition-colors">Log In</a>
+                    <a href="/api/auth/register" class="flex-1 text-center py-3 border border-gray-200 hover:bg-gray-50 text-gray-700 font-bold rounded-xl transition-colors">Sign Up</a>
+                </div>
+            <% } %>
         </div>
 
+        <!-- Desktop Nav Items -->
+        <div class="hidden sm:flex items-center gap-6 lg:gap-8">
+            
+            <!-- Navigation Links -->
+            <% if (currUser && currUser.role === "seller") { %>
+                <a href="/api/seller/products" class="text-sm font-semibold text-gray-600 hover:text-blue-600 transition-colors">Your Products</a>
+                <a href="/api/seller/customers" class="text-sm font-semibold text-gray-600 hover:text-blue-600 transition-colors">Orders</a>
+            <% } else { %>
+                <a href="/api/products" class="text-sm font-semibold text-gray-600 hover:text-blue-600 transition-colors">Products</a>
+                <a href="/api/products/categories" class="text-sm font-semibold text-gray-600 hover:text-blue-600 transition-colors">Categories</a>
+            <% } %>
+
+            <!-- Desktop Dynamic Search Bar -->
+            <div class="hidden lg:flex items-center text-sm gap-2 border border-gray-200 px-4 py-2 rounded-full bg-gray-50/50 focus-within:bg-white focus-within:ring-2 focus-within:ring-blue-500 focus-within:border-transparent transition-all shadow-inner w-44 xl:w-60">
+                <input class="w-full bg-transparent outline-none placeholder-gray-400 text-xs sm:text-sm live-search-input" type="text" autocomplete="off" placeholder="Search products" />
+                <span class="text-gray-400">
+                    <i class="fa-solid fa-magnifying-glass text-xs"></i>
+                </span>
+            </div>
+
+            <!-- Buyer Quick Icons -->
+            <% if (currUser && currUser.role === "buyer") { %>
+                <!-- Wishlist -->
+                <a href="/api/wishlist" class="relative p-2.5 rounded-full hover:bg-gray-100 text-gray-600 hover:text-red-500 transition-all" title="Wishlist">
+                    <i class="fa-regular fa-heart text-xl"></i>
+                    <% if (typeof wishlistItems !== 'undefined' && wishlistItems > 0) { %>
+                        <span class="absolute top-1 right-1 text-[10px] font-extrabold text-white bg-red-500 w-4 h-4 rounded-full flex items-center justify-center shadow-xs">
+                            <%= wishlistItems %>
+                        </span>
+                    <% } %>
+                </a>
+
+                <!-- Cart -->
+                <a href="/api/cart" class="relative p-2.5 rounded-full hover:bg-gray-100 text-gray-600 hover:text-indigo-600 transition-all" title="Cart">
+                    <i class="fa-solid fa-cart-shopping text-xl"></i>
+                    <% if (typeof cartItems !== 'undefined' && cartItems > 0) { %>
+                        <span class="absolute top-1 right-1 text-[10px] font-extrabold text-white bg-indigo-600 w-4 h-4 rounded-full flex items-center justify-center shadow-xs">
+                            <%= cartItems %>
+                        </span>
+                    <% } %>
+                </a>
+
+                <!-- Orders -->
+                <a href="/api/user/orders" class="p-2.5 rounded-full hover:bg-gray-100 text-gray-600 hover:text-indigo-600 transition-all" title="Orders">
+                    <i class="fa-solid fa-box text-lg"></i>
+                </a>
+
+                <!-- Addresses -->
+                <a href="/api/addresses" class="p-2.5 rounded-full hover:bg-gray-100 text-gray-600 hover:text-indigo-600 transition-all" title="Saved Addresses">
+                    <i class="fa-regular fa-address-book text-lg"></i>
+                </a>
+            <% } %>
+
+            <!-- Seller Quick Icon: Add Product -->
+            <% if (currUser && currUser.role === "seller") { %>
+                <a href="/api/seller/products/add" class="p-2.5 bg-blue-50 text-blue-600 hover:bg-blue-100 rounded-full transition-colors flex items-center justify-center shadow-xs" title="Add Product">
+                    <i class="fa-solid fa-plus text-sm"></i>
+                </a>
+            <% } %>
+
+            <!-- Account Dropdown Button -->
+            <div class="relative">
+                <button id="dropdownInformationButton" 
+                    class="text-white bg-blue-600 hover:bg-blue-700 focus:ring-4 focus:outline-none focus:ring-blue-200 font-bold rounded-2xl text-xs sm:text-sm px-4 py-2.5 text-center inline-flex items-center gap-2.5 transition-all shadow-sm cursor-pointer"
+                    type="button">
+                    <span class="max-w-[100px] truncate"><%= (typeof currUser !== "undefined" && currUser) ? (currUser.username || currUser.name) : 'Account' %></span>
+                    <i class="fa-solid fa-chevron-down text-xs transition-transform duration-200" id="dropdown-icon"></i>
+                </button>
+
+                <!-- Dropdown Menu -->
+                <div id="dropdownInformation" class="z-50 hidden absolute right-0 mt-2 w-52 bg-white divide-y divide-gray-100 rounded-2xl shadow-xl border border-gray-100 overflow-hidden transition-all">
+                    <% if (typeof currUser !== "undefined" && currUser) { %>
+                        <!-- User Header -->
+                        <div class="px-4 py-3 text-xs text-gray-900 bg-gray-50">
+                            <div class="font-bold text-sm text-gray-800"><%= currUser.name || currUser.username %></div>
+                            <div class="text-gray-500 truncate" title="<%= currUser.email %>"><%= currUser.email %></div>
+                        </div>
+
+                        <ul class="py-1.5 text-sm text-gray-700 font-medium" aria-labelledby="dropdownInformationButton">
+                            <li>
+                                <a href="/api/user/profile" class="flex items-center gap-2 px-4 py-2.5 hover:bg-blue-50 hover:text-blue-600 transition-colors">
+                                    <i class="fa-regular fa-user text-gray-400"></i> Profile Settings
+                                </a>
+                            </li>
+                            <li>
+                                <a href="/api/support" class="flex items-center gap-2 px-4 py-2.5 hover:bg-blue-50 hover:text-blue-600 transition-colors">
+                                    <i class="fa-regular fa-circle-question text-gray-400"></i> Customer Support
+                                </a>
+                            </li>
+                        </ul>
+
+                        <!-- Logout -->
+                        <div class="py-1 bg-gray-50/50 border-t border-gray-100">
+                            <form action="/api/auth/logout" method="POST">
+                                <button type="submit" class="flex items-center gap-2 w-full text-left px-4 py-2.5 text-sm text-red-600 hover:bg-red-50 font-bold transition-colors cursor-pointer">
+                                    <i class="fa-solid fa-arrow-right-from-bracket"></i> Sign out
+                                </button>
+                            </form>
+                        </div>
+                    <% } else { %>
+                        <!-- Guest Actions -->
+                        <div class="py-2 px-2 space-y-1">
+                            <a href="/api/auth/login" class="flex items-center justify-center gap-2 w-full py-2 bg-blue-600 text-white rounded-xl text-sm font-bold hover:bg-blue-700 transition-colors">Log In</a>
+                            <a href="/api/auth/register" class="flex items-center justify-center gap-2 w-full py-2 bg-gray-100 text-gray-700 rounded-xl text-sm font-bold hover:bg-gray-200 transition-colors">Sign Up</a>
+                        </div>
+                    <% } %>
+                </div>
+            </div>
+
+        </div>
     </div>
 </nav>
 
@@ -197,7 +209,6 @@
                 event.stopPropagation();
                 dropdownMenu.classList.toggle("hidden");
                 
-                // Optional: Rotate the chevron icon when open
                 if(dropdownIcon) {
                     dropdownIcon.classList.toggle("rotate-180");
                 }
@@ -205,18 +216,39 @@
 
             // Close dropdowns when clicking anywhere else on the page
             document.addEventListener("click", function (event) {
-                // Close Desktop dropdown
                 if (!dropdownMenu.contains(event.target) && !dropdownBtn.contains(event.target)) {
                     dropdownMenu.classList.add("hidden");
                     if(dropdownIcon) dropdownIcon.classList.remove("rotate-180");
                 }
                 
-                // Close Mobile menu (optional safety feature)
                 if (mobileMenu && !mobileMenu.contains(event.target) && !menuToggle.contains(event.target)) {
                     mobileMenu.classList.add("hidden");
                     mobileMenu.classList.remove("flex");
                 }
             });
         }
+
+        // --- Real-time Dynamic Live Search Script ---
+        const searchInputs = document.querySelectorAll('.live-search-input');
+        searchInputs.forEach(input => {
+            input.addEventListener('input', function(e) {
+                const term = e.target.value.toLowerCase().trim();
+                const productCards = document.querySelectorAll('.group.flex.flex-col.bg-white');
+                
+                if(productCards.length === 0) return;
+
+                productCards.forEach(card => {
+                    const titleElement = card.querySelector('h3');
+                    if (titleElement) {
+                        const titleText = titleElement.textContent.toLowerCase();
+                        if (titleText.includes(term)) {
+                            card.style.display = '';
+                        } else {
+                            card.style.display = 'none';
+                        }
+                    }
+                });
+            });
+        });
     });
 </script>

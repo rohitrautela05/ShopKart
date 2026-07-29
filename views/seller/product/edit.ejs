@@ -1,83 +1,121 @@
 <% layout("./boilerplate/boilerplate.ejs") -%>
-<div class="flex flex-col justify-center items-center w-screen mx-auto py-5">
-    <h2 class="py-2 font-bold text-2xl md:text-3xl ">Update Product On <span
-            class="italic text-3xl md:text-4xl text-orange-600">ShopKart</span> </h2>
-    <form action="/api/seller/products/<%= product._id %>?_method=PUT" method="POST" enctype="multipart/form-data"
-        class="w-80 md:w-96"  novalidate>
 
-        <div class="relative z-0 w-full mb-5 group py-2">
-            <input type="text" name="product[title]" id="productTitle"
-                value="<%= product.title %>"
-                class="block py-2.5 px-0 w-full text-sm text-gray-900 bg-transparent border-0 border-b-2 border-gray-300 appearance-none dark:text-black dark:border-gray-600 dark:focus:border-blue-500 focus:outline-none focus:ring-0 focus:border-blue-600 peer invalid:[&:not(:placeholder-shown):not(:focus)]:border-red-500"
-                placeholder=" "  required/>
-            <label for="productTitle"
-                class="peer-focus:font-medium absolute text-xl text-gray-500 dark:text-gray-400 duration-300 transform -translate-y-6 scale-75 top-3 -z-10 origin-[0] peer-focus:start-0 rtl:peer-focus:translate-x-1/4 peer-focus:text-blue-600 peer-focus:dark:text-blue-500 peer-placeholder-shown:scale-100 peer-placeholder-shown:translate-y-0 peer-focus:scale-75 peer-focus:-translate-y-6">Product
-                Title </label>
+<div class="min-h-screen bg-gray-50 py-12 px-4 sm:px-6 lg:px-8 flex items-center justify-center font-sans">
+    
+    <!-- Form Card -->
+    <div class="bg-white rounded-3xl shadow-sm border border-gray-100 w-full max-w-3xl p-6 sm:p-10">
+        
+        <!-- Header -->
+        <div class="text-center mb-8">
+            <h2 class="text-3xl sm:text-4xl font-extrabold text-gray-900 tracking-tight mb-2">
+                Update Product On <span class="italic text-orange-600">ShopKart</span>
+            </h2>
+            <p class="text-gray-500 text-sm sm:text-base">Modify your product details and inventory count.</p>
         </div>
-        <div class="relative z-0 w-full mb-5 group py-2">
-            <input type="text" name="product[description]" id="productDescription"
-                value="<%= product.description %>"
-                class="block py-2.5 px-0 w-full text-xl text-gray-900 bg-transparent border-0 border-b-2 border-gray-300 appearance-none dark:text-black dark:border-gray-600 dark:focus:border-blue-500 focus:outline-none focus:ring-0 focus:border-blue-600 peer invalid:[&:not(:placeholder-shown):not(:focus)]:border-red-500"
-                placeholder=" "  required/>
-            <label for="productDescription"
-                class="peer-focus:font-medium absolute text-xl text-gray-500 dark:text-gray-400 duration-300 transform -translate-y-6 scale-75 top-3 -z-10 origin-[0] peer-focus:start-0 rtl:peer-focus:translate-x-1/4 peer-focus:text-blue-600 peer-focus:dark:text-blue-500 peer-placeholder-shown:scale-100 peer-placeholder-shown:translate-y-0 peer-focus:scale-75 peer-focus:-translate-y-6">Product
-                Description </label>
-        </div>
-        <div class="grid md:grid-cols-2 md:gap-6">
-            <div class="relative z-0 w-full mb-5 group">
-                <input type="number" name="product[price]" id="productPrice"
-                    value="<%= product.price %>"
-                    class="block py-2.5 px-0 w-full text-xl text-black bg-transparent border-0 border-b-2 border-gray-300 appearance-none dark:text-black dark:border-gray-600 dark:focus:border-blue-500 focus:outline-none focus:ring-0 focus:border-blue-600 peer invalid:[&:not(:placeholder-shown):not(:focus)]:border-red-500"
-                    placeholder=" "  required/>
-                <label for="productPrice"
-                    class="peer-focus:font-medium absolute text-xl text-gray-500 dark:text-gray-400 duration-300 transform -translate-y-6 scale-75 top-3 -z-10 origin-[0] peer-focus:start-0 rtl:peer-focus:translate-x-1/4 peer-focus:text-blue-600 peer-focus:dark:text-blue-500 peer-placeholder-shown:scale-100 peer-placeholder-shown:translate-y-0 peer-focus:scale-75 peer-focus:-translate-y-6">Product
-                    Price</label>
+
+        <!-- Update Form -->
+        <form action="/api/seller/products/<%= product._id %>?_method=PUT" method="POST" enctype="multipart/form-data" class="space-y-6" novalidate>
+
+            <!-- Current Product Image Preview -->
+            <div class="flex flex-col items-center justify-center mb-6">
+                <span class="text-xs font-bold text-gray-400 uppercase tracking-wider mb-2">Current Product Image</span>
+                <div class="w-28 h-28 rounded-2xl border-2 border-gray-200 overflow-hidden bg-gray-50 flex items-center justify-center p-1 shadow-sm">
+                    <img src="<%= (product.image && product.image.length > 0 && product.image[0].url) ? product.image[0].url : 'https://ui-avatars.com/api/?name=' + encodeURIComponent(product.title) + '&background=random&color=fff&size=128' %>" 
+                         alt="<%= product.title %>"
+                         class="w-full h-full object-contain rounded-xl">
+                </div>
             </div>
-            <div class="relative z-0 w-full mb-5 group">
-                <input type="number" name="product[stock]" id="productStock"
-                    value="<%= product.stock %>"
-                    class="block py-2.5 px-0 w-full text-xl text-black bg-transparent border-0 border-b-2 border-gray-300 appearance-none dark:text-black dark:border-gray-600 dark:focus:border-blue-500 focus:outline-none focus:ring-0 focus:border-blue-600 peer invalid:[&:not(:placeholder-shown):not(:focus)]:border-red-500"
-                    placeholder=" "  required/>
-                <label for="productStock"
-                    class="peer-focus:font-medium absolute text-xl text-gray-500 dark:text-gray-400 duration-300 transform -translate-y-6 scale-75 top-3 -z-10 origin-[0] peer-focus:start-0 rtl:peer-focus:translate-x-1/4 peer-focus:text-blue-600 peer-focus:dark:text-blue-500 peer-placeholder-shown:scale-100 peer-placeholder-shown:translate-y-0 peer-focus:scale-75 peer-focus:-translate-y-6">Product
-                    Stock</label>
+
+            <!-- Product Title -->
+            <div>
+                <label for="productTitle" class="block text-sm font-semibold text-gray-700 mb-1.5">Product Title</label>
+                <input type="text" name="product[title]" id="productTitle"
+                    value="<%= product.title %>"
+                    class="w-full rounded-xl px-4 py-3 border border-gray-300 focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none transition-all text-gray-900 bg-gray-50 focus:bg-white"
+                    required />
             </div>
-        </div>
-        <div class="relative z-0 w-full mb-5 group py-2">
-            <input type="text" name="product[category]" id="productCategory"
-                value="<%= product.category %>"
-                class="block py-2.5 px-0 w-full text-xl text-gray-900 bg-transparent border-0 border-b-2 border-gray-300 appearance-none dark:text-black dark:border-gray-600 dark:focus:border-blue-500 focus:outline-none focus:ring-0 focus:border-blue-600 peer invalid:[&:not(:placeholder-shown):not(:focus)]:border-red-500"
-                placeholder=" "  required/>
-            <label for="productCategory"
-                class="peer-focus:font-medium absolute text-xl text-gray-500 dark:text-gray-400 duration-300 transform -translate-y-6 scale-75 top-3 -z-10 origin-[0] peer-focus:start-0 rtl:peer-focus:translate-x-1/4 rtl:peer-focus:left-auto peer-focus:text-blue-600 peer-focus:dark:text-blue-500 peer-placeholder-shown:scale-100 peer-placeholder-shown:translate-y-0 peer-focus:scale-75 peer-focus:-translate-y-6">Product
-                Category </label>
-        </div>
 
-        <!-- Existing Images -->
-        <div class="mb-4">
-            <p class="font-semibold mb-2">Current Images:</p>
-            <div class="flex flex-wrap gap-2">
-                <% product.image.forEach(image => { %>
-                    <img src="<%= image.url %>" alt="product image" class="w-20 h-20 object-cover rounded border" />
-                <% }) %>
+            <!-- Product Description -->
+            <div>
+                <label for="productDescription" class="block text-sm font-semibold text-gray-700 mb-1.5">Product Description</label>
+                <textarea name="product[description]" id="productDescription" rows="4"
+                    class="w-full rounded-xl px-4 py-3 border border-gray-300 focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none transition-all text-gray-900 bg-gray-50 focus:bg-white resize-none"
+                    required><%= product.description %></textarea>
             </div>
-        </div>
 
-        <!-- New Image Upload -->
-        <div class="relative z-0 w-full mb-5 group py-2">
-            <label for="productImages"
-                class="flex items-center justify-center px-4 py-2 bg-black text-white text-sm font-medium rounded-lg cursor-pointer hover:bg-blue-700 transition duration-300 invalid:[&:not(:placeholder-shown):not(:focus)]:border-red-500">
-                Upload New Images (Max 5)
-            </label>
-            <input type="file" name="product[images]" id="productImages" class="hidden" multiple accept="image/*" required/>
-            <p id="file-chosen" class="mt-2 text-sm text-gray-900 font-bold dark:text-gray-400">No files chosen</p>
-            <div id="preview" class="flex flex-wrap mt-4 gap-2"></div>
-        </div>
+            <!-- Price and Stock Row -->
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <!-- Price -->
+                <div>
+                    <label for="productPrice" class="block text-sm font-semibold text-gray-700 mb-1.5">Price (&#8377;)</label>
+                    <div class="relative">
+                        <div class="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none">
+                            <span class="text-gray-500 font-medium">&#8377;</span>
+                        </div>
+                        <input type="number" step="0.01" name="product[price]" id="productPrice"
+                            value="<%= product.price %>" min="0"
+                            class="w-full rounded-xl pl-8 pr-4 py-3 border border-gray-300 focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none transition-all text-gray-900 bg-gray-50 focus:bg-white"
+                            required />
+                    </div>
+                </div>
 
-        <button type="submit"
-            class="text-white bg-blue-700 hover:bg-blue-800 focus:ring-4 focus:outline-none focus:ring-blue-300 font-medium rounded-lg text-sm w-full sm:w-auto px-5 py-2.5 text-center dark:bg-blue-600 dark:hover:bg-blue-700 dark:focus:ring-blue-800 group-invalid:pointer-events-none group-invalid:opacity-30">Update Product</button>
-    </form>
+                <!-- Stock (Fixed min="0" to allow setting quantity to zero) -->
+                <div>
+                    <label for="productStock" class="block text-sm font-semibold text-gray-700 mb-1.5">Available Stock</label>
+                    <input type="number" name="product[stock]" id="productStock"
+                        value="<%= product.stock %>" min="0"
+                        class="w-full rounded-xl px-4 py-3 border border-gray-300 focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none transition-all text-gray-900 bg-gray-50 focus:bg-white"
+                        required />
+                </div>
+            </div>
 
+            <!-- Category -->
+            <div>
+                <label for="productCategory" class="block text-sm font-semibold text-gray-700 mb-1.5">Category</label>
+                <input type="text" name="product[category]" id="productCategory"
+                    value="<%= product.category %>"
+                    class="w-full rounded-xl px-4 py-3 border border-gray-300 focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none transition-all text-gray-900 bg-gray-50 focus:bg-white"
+                    required />
+            </div>
+
+            <!-- Optional Image Update Dropzone -->
+            <div class="pt-2">
+                <label class="block text-sm font-semibold text-gray-700 mb-2">Replace Images (Optional)</label>
+                <div class="mt-1 flex justify-center px-6 pt-5 pb-6 border-2 border-gray-300 border-dashed rounded-2xl hover:bg-gray-50 transition-colors bg-white">
+                    <div class="space-y-2 text-center w-full">
+                        <svg class="mx-auto h-12 w-12 text-gray-400" stroke="currentColor" fill="none" viewBox="0 0 48 48" aria-hidden="true">
+                            <path d="M28 8H12a4 4 0 00-4 4v20m32-12v8m0 0v8a4 4 0 01-4 4H12a4 4 0 01-4-4v-4m32-4l-3.172-3.172a4 4 0 00-5.656 0L28 28M8 32l9.172-9.172a4 4 0 015.656 0L28 28m0 0l4 4m4-24h8m-4-4v8m-12 4h.02" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+                        </svg>
+                        <div class="flex text-sm text-gray-600 justify-center">
+                            <label for="productImages" class="relative cursor-pointer bg-transparent rounded-md font-bold text-blue-600 hover:text-blue-500 focus-within:outline-none">
+                               <span>Upload new files</span>
+                               <input type="file" name="product[images]" id="productImages" class="sr-only" multiple accept="image/*" />
+                            </label>
+                            <p class="pl-1">or drag and drop</p>
+                        </div>
+                        <p class="text-xs text-gray-500">Leaving this blank will keep your existing images</p>
+                        <p id="file-chosen" class="text-sm font-semibold text-gray-800 mt-2 bg-gray-100 inline-block px-3 py-1 rounded-full">No new files chosen</p>
+                    </div>
+                </div>
+
+                <!-- New Image Preview Grid -->
+                <div id="preview" class="flex flex-wrap mt-4 gap-3"></div>
+            </div>
+
+            <!-- Action Buttons -->
+            <div class="flex flex-col sm:flex-row justify-end gap-3 pt-6 border-t border-gray-100">
+                <a href="/api/seller/products"
+                    class="px-6 py-3 rounded-xl font-bold text-gray-700 bg-gray-100 hover:bg-gray-200 transition-colors w-full sm:w-auto text-center cursor-pointer">
+                    Cancel
+                </a>
+                <button type="submit"
+                    class="px-6 py-3 rounded-xl font-bold text-white bg-blue-600 hover:bg-blue-700 shadow-sm hover:shadow active:scale-95 transition-all w-full sm:w-auto text-center cursor-pointer">
+                    Update Product
+                </button>
+            </div>
+
+        </form>
+    </div>
 </div>
 
 <script>
@@ -87,21 +125,22 @@
     const maxFiles = 5;
 
     input.addEventListener('change', function () {
-        preview.innerHTML = '';
+        preview.innerHTML = ''; 
 
         if (this.files.length > maxFiles) {
             alert(`You can upload maximum ${maxFiles} images.`);
-            this.value = '';
-            fileChosen.textContent = "No files chosen";
+            this.value = ''; 
+            fileChosen.textContent = "No new files chosen";
             return;
         }
 
         if (this.files.length === 0) {
-            fileChosen.textContent = "No files chosen";
+            fileChosen.textContent = "No new files chosen";
             return;
         }
 
-        fileChosen.textContent = `${this.files.length} file(s) selected`;
+        fileChosen.textContent = `${this.files.length} new file(s) selected`;
+        fileChosen.className = "text-sm font-semibold text-green-800 mt-2 bg-green-100 inline-block px-3 py-1 rounded-full";
 
         Array.from(this.files).forEach(file => {
             if (!file.type.startsWith('image/')) return;
@@ -110,7 +149,7 @@
             reader.onload = e => {
                 const img = document.createElement('img');
                 img.src = e.target.result;
-                img.className = "w-20 h-20 object-cover rounded border";
+                img.className = "w-24 h-24 object-cover rounded-xl border-2 border-gray-200 shadow-sm";
                 preview.appendChild(img);
             };
             reader.readAsDataURL(file);
