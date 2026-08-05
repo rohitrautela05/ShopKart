@@ -45,10 +45,19 @@
                             <th class="px-6 py-4">Date & Time</th>
                             <th class="px-6 py-4">Customer</th>
                             <th class="px-6 py-4">Purchased Product(s)</th>
+                            <th class="px-6 py-4">Status</th>
                             <th class="px-6 py-4 text-right">Order Value</th>
                         </tr>
                     </thead>
                     <tbody class="text-gray-700 divide-y divide-gray-100 text-sm">
+                        <% 
+                            // Frontend EJS Sorting: Push Cancelled to the bottom, sort the rest by newest
+                            orders.sort((a, b) => {
+                                if (a.orderStatus === 'Cancelled' && b.orderStatus !== 'Cancelled') return 1;
+                                if (a.orderStatus !== 'Cancelled' && b.orderStatus === 'Cancelled') return -1;
+                                return new Date(b.createdAt) - new Date(a.createdAt); 
+                            });
+                        %>
                         <% for (let order of orders) { %>
                             <tr class="hover:bg-blue-50/30 transition-colors group">
                                 <!-- Date & Time -->
@@ -94,6 +103,38 @@
                                             <span class="text-gray-400 italic text-xs">No items linked</span>
                                         <% } %>
                                     </div>
+                                </td>
+
+                                <!-- Order Status Dropdown -->
+                                <td class="px-6 py-4">
+                                    <% 
+                                        // Frontend logic to prevent backward movement
+                                        const flow = ["Placed", "Packed", "Shipped", "Delivered"];
+                                        const currentIndex = flow.indexOf(order.orderStatus);
+                                        const isLocked = order.orderStatus === 'Cancelled' || order.orderStatus === 'Delivered';
+                                    %>
+                                    <form action="/api/seller/orders/<%= order._id %>/status?_method=PUT" method="POST" class="relative inline-block w-32">
+                                        <select name="orderStatus" onchange="this.form.submit()" 
+                                                class="bg-gray-50 border border-gray-200 text-gray-700 text-xs font-bold rounded-lg focus:ring-blue-500 focus:border-blue-500 block w-full py-2 pl-3 pr-8 shadow-2xs transition-colors appearance-none <%= isLocked ? 'opacity-60 cursor-not-allowed bg-gray-100' : 'cursor-pointer hover:bg-gray-100' %>"
+                                                <%= isLocked ? 'disabled' : '' %>>
+                                            
+                                            <option value="Placed" <%= order.orderStatus === 'Placed' ? 'selected' : '' %> <%= currentIndex > 0 ? 'disabled' : '' %>>Placed</option>
+                                            <option value="Packed" <%= order.orderStatus === 'Packed' ? 'selected' : '' %> <%= currentIndex > 1 ? 'disabled' : '' %>>Packed</option>
+                                            <option value="Shipped" <%= order.orderStatus === 'Shipped' ? 'selected' : '' %> <%= currentIndex > 2 ? 'disabled' : '' %>>Shipped</option>
+                                            <option value="Delivered" <%= order.orderStatus === 'Delivered' ? 'selected' : '' %>>Delivered</option>
+                                            
+                                            <!-- Separator for Cancelled -->
+                                            <option disabled>──────</option>
+                                            <option value="Cancelled" class="text-red-500 font-bold" <%= order.orderStatus === 'Cancelled' ? 'selected' : '' %>>Cancelled</option>
+                                        </select>
+                                        
+                                        <!-- Custom dropdown arrow (hides if locked) -->
+                                        <% if (!isLocked) { %>
+                                            <div class="pointer-events-none absolute inset-y-0 right-0 flex items-center px-2 text-gray-500">
+                                                <i class="fa-solid fa-chevron-down text-[10px]"></i>
+                                            </div>
+                                        <% } %>
+                                    </form>
                                 </td>
 
                                 <!-- Order Value -->

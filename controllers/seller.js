@@ -5,7 +5,6 @@ const { asyncWrapper } = require("../utility/wrapAsync.js");
 const cloudinary = require("cloudinary").v2;
 
 // Show Seller's Products with Total Sold & Historical Revenue Calculation
-// Show Seller's Products with Total Sold & Historical Revenue Calculation
 module.exports.sellerProducts = asyncWrapper(async (req, res) => {
     const user = await User.findOne({
         username: req.session.user.username
@@ -21,26 +20,26 @@ module.exports.sellerProducts = asyncWrapper(async (req, res) => {
     // 2. Find all orders containing any of these products
     const orders = await Order.find({ "items.product": { $in: productIds } }).lean();
 
-    // 3. Calculate revenue strictly by adding the money from the orders (No multiplication)
+    // 3. Calculate revenue STRICTLY using the historical price saved in the Order database
     products = products.map(product => {
         let totalSold = 0;
         let totalRevenue = 0;
 
         orders.forEach(order => {
             order.items.forEach(item => {
-                // Safely extract the ID in case Mongoose returned it as an object instead of a flat string
-                let itemProductId = item.product._id ? item.product._id.toString() : item.product.toString();
-                
-                // If this item in the order matches the current product loop
-                if (itemProductId === product._id.toString()) {
+                // Ensure the product ID from the order perfectly matches the product we are calculating
+                if (item.product && item.product.toString() === product._id.toString()) {
                     
-                    // Track units sold
-                    totalSold += (item.quantity || 1);
+                    let qty = item.quantity || 1;
+                    let lockedInPrice = item.price || 0; 
+                    
+                    // Add to total units sold
+                    totalSold += qty;
 
-                    // STRICTLY add the money from the order. 
-                    // This assumes the money for this item is saved under `item.price` in the Order model.
-                    // It will just add the value exactly as it exists in the database.
-                    totalRevenue += (item.price || 0); 
+                    // Add the actual money paid for this specific item in this specific order.
+                    // Note: We only multiply by quantity here because 'price' is per-unit. 
+                    // This has nothing to do with current product prices!
+                    totalRevenue += (lockedInPrice * qty); 
                 }
             });
         });
@@ -58,14 +57,12 @@ module.exports.sellerProducts = asyncWrapper(async (req, res) => {
     });
 });
 
-    
-// });
-
 // Render New Product Form
 module.exports.renderNewProductForm = asyncWrapper(async (req, res) => {
     res.render("seller/product/new.ejs");
 });
 
+// Create New Product 
 // Create New Product 
 module.exports.createNewProduct = asyncWrapper(async (req, res) => {
     let { product } = req.body;
@@ -76,20 +73,27 @@ module.exports.createNewProduct = asyncWrapper(async (req, res) => {
         return res.redirect(`/api/seller/products/add`);
     }
 
-    let newProduct = new Product({
-        ...product,
-        image: req.files.map((file) => ({
-            filename: file.filename,
-            url: file.path
-        })),
-        owner: id
-    });
+    // 1. Instantiate the product strictly with the text data first
+    let newProduct = new Product(product);
+
+    // 2. Explicitly assign the owner
+    newProduct.owner = id;
+
+    // 3. Map the images with safe fallbacks to guarantee Mongoose gets the data
+    newProduct.image = req.files.map((file) => ({
+        // Fallback to file.url or file.secure_url if file.path is undefined
+        url: file.path || file.url || file.secure_url,
+        // Fallback to originalname if filename is undefined
+        filename: file.filename || file.public_id || file.originalname
+    }));
 
     let productRes = await newProduct.save();
+    
     if (!productRes) {
         req.flash("error", "Product could not be saved in Database");
         return res.redirect(`/api/seller/products/add`);
     }
+
     let objectId = productRes._id;
     let seller = await Seller.findById(id);
     seller.products.push(objectId);
@@ -207,9 +211,14 @@ module.exports.renderCustomersPage = asyncWrapper(async (req, res) => {
         }
 
         if (filteredItems.length > 0) {
-            totalValue = order.totalAmount || 0;
+            totalValue = filteredItems.reduce((sum, item) => {
+                let itemPrice = item.price || item.product.price || 0; 
+                return sum + (itemPrice * item.quantity);
+            }, 0);
 
             orders.push({
+                _id: order._id,
+                orderStatus: order.orderStatus,
                 createdAt: order.createdAt,
                 buyer: order.buyer,
                 items: filteredItems,
@@ -219,6 +228,27 @@ module.exports.renderCustomersPage = asyncWrapper(async (req, res) => {
     }
 
     res.render("seller/orders.ejs", { orders });
+});
+
+// Update Order Status
+module.exports.updateOrderStatus = asyncWrapper(async (req, res) => {
+    const { id } = req.params;
+    const { orderStatus } = req.body;
+    
+    // Find the order by ID and update the status
+    const updatedOrder = await Order.findByIdAndUpdate(
+        id, 
+        { orderStatus: orderStatus }, 
+        { new: true, runValidators: true } 
+    );
+
+    if (!updatedOrder) {
+        req.flash("error", "Order not found or could not be updated.");
+        return res.redirect("back");
+    }
+    
+    req.flash("success", `Order status updated to ${orderStatus}`);
+    res.redirect("/api/seller/customers");
 });
 
 // Render Seller Discount Management Page

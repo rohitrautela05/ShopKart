@@ -56,12 +56,23 @@
                 </div>
             </div>
 
-            <!-- Category -->
-            <div>
+            <!-- Searchable Category Dropdown -->
+            <div class="relative">
                 <label for="productCategory" class="block text-sm font-semibold text-gray-700 mb-1.5">Category</label>
-                <input type="text" name="product[category]" id="productCategory" required
-                    class="w-full rounded-xl px-4 py-3 border border-gray-300 focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none transition-all text-gray-900 bg-gray-50 focus:bg-white"
-                    placeholder="e.g., Electronics, Clothing, Home" />
+                <div class="relative">
+                    <input type="text" name="product[category]" id="productCategory" required autocomplete="off"
+                        class="w-full rounded-xl pl-4 pr-10 py-3 border border-gray-300 focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none transition-all text-gray-900 bg-gray-50 focus:bg-white cursor-text"
+                        placeholder="Search or select a category..." />
+                    <div class="absolute inset-y-0 right-0 flex items-center pr-4 pointer-events-none">
+                        <svg class="w-5 h-5 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path>
+                        </svg>
+                    </div>
+                </div>
+                <!-- Custom Dropdown Menu -->
+                <ul id="categoryDropdown" class="absolute z-10 w-full mt-1 bg-white border border-gray-200 rounded-xl shadow-lg max-h-48 overflow-y-auto hidden">
+                    <!-- JavaScript will populate the options here -->
+                </ul>
             </div>
 
             <!-- Image Upload & Reorder Section -->
@@ -109,6 +120,67 @@
 </div>
 
 <script>
+    // --- CATEGORY DROPDOWN LOGIC ---
+    const categoryInput = document.getElementById('productCategory');
+    const categoryDropdown = document.getElementById('categoryDropdown');
+
+    // Predefined list of essential categories
+    const categories = [
+        "Kitchen", "Furniture", "Grocery", "Electronics", 
+        "Accessories", "Fashion", "Footwear", "Toys", 
+        "Outdoor", "Health & Beauty", "Sports", "Books", "Home Appliances"
+    ];
+
+    function renderCategories(filterText = "") {
+        categoryDropdown.innerHTML = '';
+        const lowerFilter = filterText.toLowerCase();
+
+        // Filter the array based on user input
+        let filtered = categories.filter(c => c.toLowerCase().includes(lowerFilter));
+
+        // If no match is found, show only "Others"
+        if (filtered.length === 0) {
+            filtered = ["Others"];
+        } else {
+            // Always append "Others" at the end of the filtered list
+            if (!filtered.includes("Others")) {
+                filtered.push("Others");
+            }
+        }
+
+        // Build the dropdown UI
+        filtered.forEach(cat => {
+            const li = document.createElement('li');
+            li.className = "px-4 py-2.5 hover:bg-blue-50 cursor-pointer text-sm text-gray-700 transition-colors border-b border-gray-50 last:border-0";
+            li.textContent = cat;
+            
+            // Use onmousedown to prevent the input from losing focus before the click registers
+            li.onmousedown = (e) => {
+                e.preventDefault();
+                categoryInput.value = cat;
+                categoryDropdown.classList.add('hidden');
+            };
+            categoryDropdown.appendChild(li);
+        });
+    }
+
+    // Event Listeners for Category Dropdown
+    categoryInput.addEventListener('focus', () => {
+        renderCategories(categoryInput.value);
+        categoryDropdown.classList.remove('hidden');
+    });
+
+    categoryInput.addEventListener('input', (e) => {
+        renderCategories(e.target.value);
+        categoryDropdown.classList.remove('hidden');
+    });
+
+    categoryInput.addEventListener('blur', () => {
+        categoryDropdown.classList.add('hidden');
+    });
+
+
+    // --- IMAGE UPLOAD & REORDER LOGIC ---
     const input = document.getElementById('productImages');
     const fileChosen = document.getElementById('file-chosen');
     const preview = document.getElementById('preview');
