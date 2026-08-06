@@ -143,6 +143,11 @@ app.get("/api/support", (req, res) => {
 });
 // -----------------------------------------------------
 
+app.get("/health", (req, res) => {
+    res.status(200).send("OK");
+});
+
+
 // 404 Catch-All Middleware
 app.use((req, res, next) => {
     console.log("404:", req.method, req.originalUrl);
@@ -155,6 +160,9 @@ app.use((err, req, res, next) => {
     console.log(err)
     res.status(statusCode).render("error.ejs", { message })
 });
+
+
+
 
 
 const PORT = process.env.PORT || 8080;
