@@ -1,5 +1,6 @@
 const cloudinary = require('cloudinary').v2;
 const Product = require("../models/Product");
+const Order = require("../models/Order"); // 1. Import the Order model here
 const { asyncWrapper } = require("../utility/wrapAsync.js")
 
 module.exports.allProducts = asyncWrapper(async (req, res) => {
@@ -7,18 +8,38 @@ module.exports.allProducts = asyncWrapper(async (req, res) => {
     res.render("products/index.ejs", { products })
 });
 
-module.exports.showProduct = async (req, res, next) => {
+// 2. Put the updated showProduct function here
+module.exports.showProduct = asyncWrapper(async (req, res) => {
     let { id } = req.params;
-    let product = await Product.findById(id).populate("owner").populate({path: "reviews" , populate: {
-        path: "user"
-    }});
+    let product = await Product.findById(id).populate("owner").populate({
+        path: "reviews", 
+        populate: {
+            path: "user"
+        }
+    });
 
     if (!product) {
         req.flash("error", "Product Not Found");
-        return res.redirect("/product");
+        return res.redirect("/api/products");
     }
-    res.render("products/show.ejs", { product });
-}
+
+    // Check if the logged-in user actually bought this product
+    let hasPurchased = false;
+    
+    if (req.session.user && req.session.user.role === 'buyer') {
+        const order = await Order.findOne({
+            buyer: req.session.user._id,
+            'items.product': product._id,
+        });
+
+        if (order) {
+            hasPurchased = true;
+        }
+    }
+
+    // Pass both product and hasPurchased to the EJS template
+    res.render("products/show.ejs", { product, hasPurchased });
+});
 
 module.exports.searchProducts = async (req, res) => {
     const { q } = req.query;
@@ -36,7 +57,7 @@ module.exports.destroyProduct = asyncWrapper(
         let productToBeDeleted = await Product.findByIdAndDelete(id);
         if (!productToBeDeleted) {
             req.flash("error", "Product not found");
-            return res.redirect("/product");
+            return res.redirect("/api/products");
         }
 
         for (let image of productToBeDeleted.image) {
@@ -45,4 +66,4 @@ module.exports.destroyProduct = asyncWrapper(
         req.flash("success", "Product Deleted successfully")
         res.redirect("/api/seller/products")
     }
-)
+);

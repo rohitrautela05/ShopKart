@@ -202,54 +202,68 @@
     <!-- Reviews Section -->
     <div class="max-w-4xl mx-auto space-y-10">
         
-        <!-- Leave a Review Form (Restricted to Buyers only) -->
+        <!-- Leave a Review Form -->
         <% if (currUser && currUser.role === 'buyer') { %>
-            <div class="bg-white rounded-2xl border border-gray-200 p-6 shadow-sm">
-                <h2 class="text-2xl font-bold text-gray-800 mb-6 flex items-center gap-2">
-                    <i class="fa-solid fa-pen text-indigo-500"></i> Leave a Review
-                </h2>
-                
-                <form action="/api/products/<%= product._id %>/review" method="POST">
-                    <div class="flex items-start gap-4">
-                        <img class="w-10 h-10 rounded-full border border-gray-200 object-cover shadow-sm"
-                             src="https://ui-avatars.com/api/?name=<%= encodeURIComponent(currUser.username) %>&background=random&color=fff"
-                             alt="<%= currUser.username %>">
-                        
-                        <div class="flex-1 space-y-4">
-                            <div>
-                                <label class="block text-sm font-semibold text-gray-700 mb-1">Rating</label>
-                                <fieldset class="starability-slot">
-                                    <input type="radio" id="second-rate1" name="review[rating]" value="1" checked />
-                                    <label for="second-rate1" title="Terrible">1 star</label>
-                                    <input type="radio" id="second-rate2" name="review[rating]" value="2" />
-                                    <label for="second-rate2" title="Not good">2 stars</label>
-                                    <input type="radio" id="second-rate3" name="review[rating]" value="3" />
-                                    <label for="second-rate3" title="Average">3 stars</label>
-                                    <input type="radio" id="second-rate4" name="review[rating]" value="4" />
-                                    <label for="second-rate4" title="Very good">4 stars</label>
-                                    <input type="radio" id="second-rate5" name="review[rating]" value="5" />
-                                    <label for="second-rate5" title="Amazing">5 stars</label>
-                                </fieldset>
-                            </div>
+            <% if (typeof hasPurchased !== 'undefined' && hasPurchased) { %>
+                <!-- Form is only visible to verified buyers of this product -->
+                <div class="bg-white rounded-2xl border border-gray-200 p-6 shadow-sm">
+                    <h2 class="text-2xl font-bold text-gray-800 mb-6 flex items-center gap-2">
+                        <i class="fa-solid fa-pen text-indigo-500"></i> Leave a Review
+                    </h2>
+                    
+                    <form action="/api/products/<%= product._id %>/review" method="POST">
+                        <div class="flex items-start gap-4">
+                            <img class="w-10 h-10 rounded-full border border-gray-200 object-cover shadow-sm"
+                                 src="https://ui-avatars.com/api/?name=<%= encodeURIComponent(currUser.username) %>&background=random&color=fff"
+                                 alt="<%= currUser.username %>">
+                            
+                            <div class="flex-1 space-y-4">
+                                <div>
+                                    <label class="block text-sm font-semibold text-gray-700 mb-1">Rating</label>
+                                    <fieldset class="starability-slot">
+                                        <input type="radio" id="second-rate1" name="review[rating]" value="1" checked />
+                                        <label for="second-rate1" title="Terrible">1 star</label>
+                                        <input type="radio" id="second-rate2" name="review[rating]" value="2" />
+                                        <label for="second-rate2" title="Not good">2 stars</label>
+                                        <input type="radio" id="second-rate3" name="review[rating]" value="3" />
+                                        <label for="second-rate3" title="Average">3 stars</label>
+                                        <input type="radio" id="second-rate4" name="review[rating]" value="4" />
+                                        <label for="second-rate4" title="Very good">4 stars</label>
+                                        <input type="radio" id="second-rate5" name="review[rating]" value="5" />
+                                        <label for="second-rate5" title="Amazing">5 stars</label>
+                                    </fieldset>
+                                </div>
 
-                            <div>
-                                <label for="reviewComment" class="block text-sm font-semibold text-gray-700 mb-1">Your Feedback</label>
-                                <textarea id="reviewComment"
-                                    class="w-full rounded-xl p-4 border border-gray-300 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none transition text-base resize-none h-28"
-                                    placeholder="Write your thoughts about this product..." 
-                                    name="review[comment]" required></textarea>
-                            </div>
+                                <div>
+                                    <label for="reviewComment" class="block text-sm font-semibold text-gray-700 mb-1">Your Feedback</label>
+                                    <textarea id="reviewComment"
+                                        class="w-full rounded-xl p-4 border border-gray-300 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none transition text-base resize-none h-28"
+                                        placeholder="Write your thoughts about this product..." 
+                                        name="review[comment]" required></textarea>
+                                </div>
 
-                            <div class="flex justify-end">
-                                <button type="submit"
-                                    class="bg-indigo-600 hover:bg-indigo-700 text-white font-bold px-6 py-2.5 rounded-lg shadow-sm active:scale-95 transition-all cursor-pointer">
-                                    Post Review
-                                </button>
+                                <div class="flex justify-end">
+                                    <button type="submit"
+                                        class="bg-indigo-600 hover:bg-indigo-700 text-white font-bold px-6 py-2.5 rounded-lg shadow-sm active:scale-95 transition-all cursor-pointer">
+                                        Post Review
+                                    </button>
+                                </div>
                             </div>
                         </div>
+                    </form>
+                </div>
+            <% } else { %>
+                <!-- Message shown to buyers who haven't bought this item yet -->
+                <div class="bg-gray-50 rounded-2xl border border-gray-200 p-6 shadow-sm flex items-center justify-between gap-4">
+                    <div>
+                        <h3 class="text-lg font-bold text-gray-800">Want to share your experience?</h3>
+                        <p class="text-gray-600 text-sm">You can only review products you have purchased and received.</p>
                     </div>
-                </form>
-            </div>
+                    <div class="shrink-0 bg-gray-200 text-gray-500 font-bold px-6 py-2.5 rounded-lg shadow-sm cursor-not-allowed">
+                        <i class="fa-solid fa-lock mr-2"></i> Review Locked
+                    </div>
+                </div>
+            <% } %>
         <% } else if (!currUser && product.reviews && product.reviews.length > 0) { %>
             <div class="bg-gray-50 rounded-2xl border border-gray-200 p-6 shadow-sm flex flex-col sm:flex-row items-center justify-between gap-4">
                 <div>
@@ -261,6 +275,8 @@
                 </a>
             </div>
         <% } %>
+
+        <!-- Existing Reviews List (Keep your current review loop code below this) -->
 
         <!-- Existing Reviews List -->
         <% if (product.reviews && product.reviews.length > 0) { %>

@@ -14,7 +14,7 @@ const nodemailer = require("nodemailer");
 const transporter = nodemailer.createTransport({
     service: "gmail",
     auth: {
-        user: "shopkartproject@gmail.com",
+        user: "shopkartpr   oject@gmail.com",
         pass: process.env.GOOGLE_APP_PASSWORD,
     },
 });

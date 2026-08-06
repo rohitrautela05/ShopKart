@@ -5,31 +5,49 @@ const { asyncWrapper } = require("../utility/wrapAsync")
 module.exports.renderRegisterForm = async (req, res) => {
     res.render("user/register.ejs")
 }
-
 module.exports.registerUser = asyncWrapper(async (req, res, next) => {
-    const { username, name, email, password, role } = req.body.user;
-    let userData = { username, name, email, password, role };
-    // If image is uploaded
-    if (req.file) {
-        userData.image = {
-            filename: req.file.filename,
-            url: req.file.path
-        };
-    }
+    try {
+        const { username, name, email, password, role } = req.body.user;
+        let userData = { username, name, email, password, role };
+        
+        // If image is uploaded
+        if (req.file) {
+            userData.image = {
+                filename: req.file.filename,
+                url: req.file.path
+            };
+        }
 
-    let user;
+        let user;
 
-    if (role === "buyer") {
-        user = new Buyer(userData);
-    } else if (role === "seller") {
-        user = new Seller(userData);
-    } else {
-        user = new User(userData);
+        if (role === "buyer") {
+            user = new Buyer(userData);
+        } else if (role === "seller") {
+            user = new Seller(userData);
+        } else {
+            user = new User(userData);
+        }
+        
+        // This is where MongoDB checks for duplicates
+        await user.save(); 
+        
+        req.session.user = user;
+        req.flash("success", `${name} registered successfully!`);
+        return res.redirect("/api/products");
+
+    } catch (error) {
+        // Intercept the MongoDB Duplicate Key Error (Code 11000)
+        if (error.code === 11000) {
+            // Find out exactly which field caused the error (usually 'username' or 'email')
+            const duplicateField = Object.keys(error.keyPattern)[0]; 
+            
+            req.flash("error", `That ${duplicateField} is already taken. Please try another one.`);
+            return res.redirect("/api/auth/register"); // Adjust this path if your GET route is different!
+        }
+        
+        // If it's a completely different error, pass it to your global Express error handler
+        next(error); 
     }
-    await user.save();
-    req.session.user = user;
-    req.flash("success", `${name} registered successfully!`);
-    return res.redirect("/api/products");
 });
 
 module.exports.renderLoginForm = async (req, res) => {

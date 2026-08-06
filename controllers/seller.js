@@ -231,14 +231,23 @@ module.exports.renderCustomersPage = asyncWrapper(async (req, res) => {
 });
 
 // Update Order Status
+// Update Order Status[cite: 3]
 module.exports.updateOrderStatus = asyncWrapper(async (req, res) => {
     const { id } = req.params;
     const { orderStatus } = req.body;
     
-    // Find the order by ID and update the status
+    // Prepare the update fields[cite: 3]
+    let updateData = { orderStatus: orderStatus };
+
+    // Automatically change payment status to Refund Received if the order is cancelled
+    if (orderStatus === 'Cancelled') {
+        updateData.paymentStatus = 'Refund Received';
+    }
+
+    // Find the order by ID and update the status and payment status[cite: 3]
     const updatedOrder = await Order.findByIdAndUpdate(
         id, 
-        { orderStatus: orderStatus }, 
+        updateData, 
         { new: true, runValidators: true } 
     );
 
