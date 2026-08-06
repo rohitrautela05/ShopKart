@@ -5,6 +5,7 @@ const { asyncWrapper } = require("../utility/wrapAsync")
 module.exports.renderRegisterForm = async (req, res) => {
     res.render("user/register.ejs")
 }
+
 module.exports.registerUser = asyncWrapper(async (req, res, next) => {
     try {
         const { username, name, email, password, role } = req.body.user;
@@ -38,14 +39,12 @@ module.exports.registerUser = asyncWrapper(async (req, res, next) => {
     } catch (error) {
         // Intercept the MongoDB Duplicate Key Error (Code 11000)
         if (error.code === 11000) {
-            // Find out exactly which field caused the error (usually 'username' or 'email')
             const duplicateField = Object.keys(error.keyPattern)[0]; 
             
             req.flash("error", `That ${duplicateField} is already taken. Please try another one.`);
-            return res.redirect("/api/auth/register"); // Adjust this path if your GET route is different!
+            return res.redirect("/api/auth/register"); 
         }
         
-        // If it's a completely different error, pass it to your global Express error handler
         next(error); 
     }
 });
@@ -61,14 +60,14 @@ module.exports.loginUser = async (req, res) => {
 
     if (!user) {
         req.flash("error", "User does not exist");
-        return res.redirect("/api/user/login");
+        return res.redirect("/api/auth/login");
     }
 
     const isValid = await user.validatePassword(password);
 
     if (!isValid) {
         req.flash("error", "Incorrect password");
-        return res.redirect("/api/user/login");
+        return res.redirect("/api/auth/login");
     }
 
     req.session.user = user;
@@ -80,11 +79,11 @@ module.exports.loginUser = async (req, res) => {
 
 module.exports.logout = (req, res) => {
     if (req.session.user) {
-        req.flash("success", "User successfully logged in")
+        req.flash("success", "User successfully logged out")
         req.session.user = null;
         res.redirect("/api/products")
     } else {
         req.flash("error", "No user in the Session")
-        res.redirect("/api/user/login"); // Even if user wasn't logged in
+        res.redirect("/api/auth/login"); // Updated
     }
 }
