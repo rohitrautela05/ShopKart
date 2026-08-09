@@ -1,43 +1,137 @@
 <% layout("./boilerplate/boilerplate.ejs") -%>
 
-<div class="container mx-auto px-4 py-10 max-w-7xl min-h-screen font-sans">
+<div class="container mx-auto px-4 py-6 sm:py-10 max-w-7xl min-h-screen font-sans">
     
     <!-- Header Section -->
-    <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-8 bg-white p-6 rounded-3xl shadow-xs border border-gray-100">
-        <div class="flex items-center gap-4">
-            <div class="w-14 h-14 rounded-2xl bg-blue-50 text-blue-600 flex items-center justify-center text-2xl shadow-inner shrink-0">
+    <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-6 sm:mb-8 bg-white p-5 sm:p-6 rounded-2xl sm:rounded-3xl shadow-xs border border-gray-100">
+        <div class="flex items-center gap-3.5 sm:gap-4">
+            <div class="w-12 h-12 sm:w-14 sm:h-14 rounded-xl sm:rounded-2xl bg-blue-50 text-blue-600 flex items-center justify-center text-xl sm:text-2xl shadow-inner shrink-0">
                 <i class="fa-solid fa-clock-rotate-left"></i>
             </div>
             <div>
-                <div class="flex items-center gap-3">
-                    <h1 class="text-2xl sm:text-3xl font-extrabold text-gray-900 tracking-tight">Orders History</h1>
+                <div class="flex items-center gap-2.5 sm:gap-3 flex-wrap">
+                    <h1 class="text-xl sm:text-2xl md:text-3xl font-extrabold text-gray-900 tracking-tight">Orders History</h1>
                     <% if (locals.orders && orders.length > 0) { %>
-                        <span class="bg-blue-100 text-blue-700 font-bold text-xs px-2.5 py-1 rounded-full"><%= orders.length %> Orders</span>
+                        <span class="bg-blue-100 text-blue-700 font-bold text-xs px-2.5 py-0.5 sm:py-1 rounded-full"><%= orders.length %> Orders</span>
                     <% } %>
                 </div>
-                <p class="text-gray-500 text-sm mt-0.5">Track and inspect all store purchases sorted chronologically by date and time.</p>
+                <p class="text-gray-500 text-xs sm:text-sm mt-0.5">Track and inspect all store purchases sorted chronologically by date and time.</p>
             </div>
         </div>
         
         <!-- Back Button -->
-        <a href="/api/user/profile" class="inline-flex items-center justify-center gap-2 bg-gray-50 hover:bg-gray-100 text-gray-700 font-semibold px-4 py-2.5 rounded-xl border border-gray-200 transition-all shadow-2xs w-fit text-sm">
+        <a href="/api/user/profile" class="inline-flex items-center justify-center gap-2 bg-gray-50 hover:bg-gray-100 text-gray-700 font-semibold px-4 py-2.5 rounded-xl border border-gray-200 transition-all shadow-2xs w-full sm:w-fit text-xs sm:text-sm">
             <i class="fa-solid fa-arrow-left text-xs"></i> Back to Dashboard
         </a>
     </div>
 
     <% if (!orders || orders.length === 0) { %>
         <!-- Empty State -->
-        <div class="text-center py-24 bg-white rounded-3xl shadow-xs border border-gray-100 max-w-xl mx-auto p-8">
-            <div class="inline-flex items-center justify-center w-20 h-20 rounded-full bg-blue-50 text-blue-500 mb-5 shadow-inner">
-                <i class="fa-solid fa-receipt text-3xl"></i>
+        <div class="text-center py-16 sm:py-24 bg-white rounded-2xl sm:rounded-3xl shadow-xs border border-gray-100 max-w-xl mx-auto p-6 sm:p-8">
+            <div class="inline-flex items-center justify-center w-16 h-16 sm:w-20 sm:h-20 rounded-full bg-blue-50 text-blue-500 mb-4 sm:mb-5 shadow-inner">
+                <i class="fa-solid fa-receipt text-2xl sm:text-3xl"></i>
             </div>
-            <h2 class="text-2xl font-bold text-gray-800">No orders found</h2>
-            <p class="text-gray-500 mt-2 text-sm leading-relaxed">Once buyers complete transactions involving your listed products, their chronological order history will show up right here.</p>
+            <h2 class="text-xl sm:text-2xl font-bold text-gray-800">No orders found</h2>
+            <p class="text-gray-500 mt-2 text-xs sm:text-sm leading-relaxed">Once buyers complete transactions involving your listed products, their chronological order history will show up right here.</p>
         </div>
     <% } else { %>
 
-        <!-- Orders Table Card -->
-        <div class="bg-white rounded-3xl shadow-xs border border-gray-200 overflow-hidden">
+        <% 
+            // Sorting Logic (Push Cancelled to bottom, newest first)
+            orders.sort((a, b) => {
+                if (a.orderStatus === 'Cancelled' && b.orderStatus !== 'Cancelled') return 1;
+                if (a.orderStatus !== 'Cancelled' && b.orderStatus === 'Cancelled') return -1;
+                return new Date(b.createdAt) - new Date(a.createdAt); 
+            });
+            const flow = ["Placed", "Packed", "Shipped", "Delivered"];
+        %>
+
+        <!-- ================= MOBILE CARD VIEW (Visible on screens smaller than md) ================= -->
+        <div class="block md:hidden space-y-4">
+            <% for (let order of orders) { 
+                const currentIndex = flow.indexOf(order.orderStatus);
+                const isLocked = order.orderStatus === 'Cancelled' || order.orderStatus === 'Delivered';
+            %>
+                <div class="bg-white rounded-2xl p-4 border border-gray-200 shadow-2xs space-y-4">
+                    
+                    <!-- Header: Date & Price -->
+                    <div class="flex items-center justify-between pb-3 border-b border-gray-100">
+                        <div>
+                            <% if (order.createdAt) { %>
+                                <div class="font-bold text-gray-900 text-xs"><%= new Date(order.createdAt).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }) %></div>
+                                <div class="text-gray-400 text-[11px]"><%= new Date(order.createdAt).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' }) %></div>
+                            <% } else { %>
+                                <span class="text-gray-400 text-xs">N/A</span>
+                            <% } %>
+                        </div>
+                        <div class="text-right font-extrabold text-emerald-600 text-base">
+                            &#8377;<%= order.totalValue ? order.totalValue.toLocaleString('en-IN') : '0' %>
+                        </div>
+                    </div>
+
+                    <!-- Customer Info -->
+                    <div class="flex items-center gap-3">
+                        <img src="https://ui-avatars.com/api/?name=<%= encodeURIComponent(order.buyer?.name || order.buyer?.username || 'Buyer') %>&background=random&color=fff&size=128" 
+                             alt="Avatar" 
+                             class="w-9 h-9 rounded-full border border-gray-200 object-cover shrink-0">
+                        <div class="min-w-0">
+                            <div class="font-bold text-gray-900 text-xs truncate"><%= order.buyer?.name || order.buyer?.username || 'Anonymous' %></div>
+                            <div class="text-[11px] text-gray-500 truncate"><%= order.buyer?.email || 'N/A' %></div>
+                        </div>
+                    </div>
+
+                    <!-- Purchased Items -->
+                    <div class="space-y-1.5 pt-1">
+                        <div class="text-[11px] font-semibold text-gray-400 uppercase tracking-wider">Items</div>
+                        <div class="flex flex-wrap gap-1.5">
+                            <% if (order.items && order.items.length > 0) { %>
+                                <% for (let item of order.items) { %>
+                                    <a href="/api/products/<%= item.product?._id %>" 
+                                       class="inline-flex items-center justify-between gap-2 bg-blue-50/70 hover:bg-blue-100 text-blue-700 px-2.5 py-1.5 rounded-lg text-xs font-semibold w-full transition-all border border-blue-100">
+                                        <span class="flex items-center gap-1.5 truncate">
+                                            <i class="fa-solid fa-box text-[10px] text-blue-500"></i> 
+                                            <span class="truncate"><%= item.product?.title || 'Product' %></span> 
+                                            <span class="text-blue-500 font-normal">(Qty: <%= item.quantity || 1 %>)</span>
+                                        </span>
+                                        <i class="fa-solid fa-arrow-up-right-from-square text-[9px] opacity-60 shrink-0"></i>
+                                    </a>
+                                <% } %>
+                            <% } else { %>
+                                <span class="text-gray-400 italic text-xs">No items linked</span>
+                            <% } %>
+                        </div>
+                    </div>
+
+                    <!-- Status Select Form -->
+                    <div class="pt-2 border-t border-gray-100 flex items-center justify-between gap-3">
+                        <span class="text-xs font-semibold text-gray-500">Status:</span>
+                        <form action="/api/seller/orders/<%= order._id %>/status?_method=PUT" method="POST" class="relative flex-1">
+                            <select name="orderStatus" onchange="this.form.submit()" 
+                                    class="bg-gray-50 border border-gray-200 text-gray-700 text-xs font-bold rounded-lg focus:ring-blue-500 focus:border-blue-500 block w-full py-2 pl-3 pr-8 appearance-none <%= isLocked ? 'opacity-60 cursor-not-allowed bg-gray-100' : 'cursor-pointer' %>"
+                                    <%= isLocked ? 'disabled' : '' %>>
+                                
+                                <option value="Placed" <%= order.orderStatus === 'Placed' ? 'selected' : '' %> <%= currentIndex > 0 ? 'disabled' : '' %>>Placed</option>
+                                <option value="Packed" <%= order.orderStatus === 'Packed' ? 'selected' : '' %> <%= currentIndex > 1 ? 'disabled' : '' %>>Packed</option>
+                                <option value="Shipped" <%= order.orderStatus === 'Shipped' ? 'selected' : '' %> <%= currentIndex > 2 ? 'disabled' : '' %>>Shipped</option>
+                                <option value="Delivered" <%= order.orderStatus === 'Delivered' ? 'selected' : '' %>>Delivered</option>
+                                <option disabled>──────</option>
+                                <option value="Cancelled" class="text-red-500 font-bold" <%= order.orderStatus === 'Cancelled' ? 'selected' : '' %>>Cancelled</option>
+                            </select>
+                            
+                            <% if (!isLocked) { %>
+                                <div class="pointer-events-none absolute inset-y-0 right-0 flex items-center px-2 text-gray-500">
+                                    <i class="fa-solid fa-chevron-down text-[10px]"></i>
+                                </div>
+                            <% } %>
+                        </form>
+                    </div>
+
+                </div>
+            <% } %>
+        </div>
+
+        <!-- ================= DESKTOP TABLE VIEW (Visible on md screens and larger) ================= -->
+        <div class="hidden md:block bg-white rounded-3xl shadow-xs border border-gray-200 overflow-hidden">
             <div class="overflow-x-auto">
                 <table class="w-full text-left border-collapse">
                     <thead class="bg-gray-50/70 text-gray-500 uppercase text-xs font-bold tracking-wider border-b border-gray-200">
@@ -50,15 +144,10 @@
                         </tr>
                     </thead>
                     <tbody class="text-gray-700 divide-y divide-gray-100 text-sm">
-                        <% 
-                            // Frontend EJS Sorting: Push Cancelled to the bottom, sort the rest by newest
-                            orders.sort((a, b) => {
-                                if (a.orderStatus === 'Cancelled' && b.orderStatus !== 'Cancelled') return 1;
-                                if (a.orderStatus !== 'Cancelled' && b.orderStatus === 'Cancelled') return -1;
-                                return new Date(b.createdAt) - new Date(a.createdAt); 
-                            });
+                        <% for (let order of orders) { 
+                            const currentIndex = flow.indexOf(order.orderStatus);
+                            const isLocked = order.orderStatus === 'Cancelled' || order.orderStatus === 'Delivered';
                         %>
-                        <% for (let order of orders) { %>
                             <tr class="hover:bg-blue-50/30 transition-colors group">
                                 <!-- Date & Time -->
                                 <td class="px-6 py-4 whitespace-nowrap text-gray-600 font-medium text-xs">
@@ -83,7 +172,7 @@
                                     </div>
                                 </td>
 
-                                <!-- Purchased Products (Clickable Links) -->
+                                <!-- Purchased Products -->
                                 <td class="px-6 py-4">
                                     <div class="flex flex-col gap-1.5 max-w-sm">
                                         <% if (order.items && order.items.length > 0) { %>
@@ -107,12 +196,6 @@
 
                                 <!-- Order Status Dropdown -->
                                 <td class="px-6 py-4">
-                                    <% 
-                                        // Frontend logic to prevent backward movement
-                                        const flow = ["Placed", "Packed", "Shipped", "Delivered"];
-                                        const currentIndex = flow.indexOf(order.orderStatus);
-                                        const isLocked = order.orderStatus === 'Cancelled' || order.orderStatus === 'Delivered';
-                                    %>
                                     <form action="/api/seller/orders/<%= order._id %>/status?_method=PUT" method="POST" class="relative inline-block w-32">
                                         <select name="orderStatus" onchange="this.form.submit()" 
                                                 class="bg-gray-50 border border-gray-200 text-gray-700 text-xs font-bold rounded-lg focus:ring-blue-500 focus:border-blue-500 block w-full py-2 pl-3 pr-8 shadow-2xs transition-colors appearance-none <%= isLocked ? 'opacity-60 cursor-not-allowed bg-gray-100' : 'cursor-pointer hover:bg-gray-100' %>"
@@ -123,12 +206,10 @@
                                             <option value="Shipped" <%= order.orderStatus === 'Shipped' ? 'selected' : '' %> <%= currentIndex > 2 ? 'disabled' : '' %>>Shipped</option>
                                             <option value="Delivered" <%= order.orderStatus === 'Delivered' ? 'selected' : '' %>>Delivered</option>
                                             
-                                            <!-- Separator for Cancelled -->
                                             <option disabled>──────</option>
                                             <option value="Cancelled" class="text-red-500 font-bold" <%= order.orderStatus === 'Cancelled' ? 'selected' : '' %>>Cancelled</option>
                                         </select>
                                         
-                                        <!-- Custom dropdown arrow (hides if locked) -->
                                         <% if (!isLocked) { %>
                                             <div class="pointer-events-none absolute inset-y-0 right-0 flex items-center px-2 text-gray-500">
                                                 <i class="fa-solid fa-chevron-down text-[10px]"></i>
