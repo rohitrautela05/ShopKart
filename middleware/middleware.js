@@ -82,19 +82,25 @@ module.exports.isOwner = async (req, res, next) => {
 
 module.exports.isAdmin = async (req, res, next) => {
     try {
-        let { username } = req.params;
-        let user = await User.findOne({ username: username });
-        let currUser = req.session.user;
-        
-        // Safety check to ensure both user profiles exist before comparing
-        if (!currUser || !user || String(currUser._id) !== String(user._id)) {
-            req.flash("error", "You're Not Admin of that Profile");
-            return res.redirect(`/admin/${currUser ? currUser.username : ''}`);
+        // Check if a user is logged into the session
+        if (!req.session.user) {
+            req.flash("error", "You must be logged in to access the admin panel.");
+            return res.redirect("/api/auth/login");
         }
+
+        // Fetch the latest user data from DB to confirm their role
+        let user = await User.findById(req.session.user._id);
+
+        // Verify if the user exists and has the 'admin' role
+        if (!user || user.role !== "admin") {
+            req.flash("error", "You do not have permission to access the admin panel.");
+            return res.redirect("/api/products");
+        }
+
         return next();
     } catch (err) {
         console.error(err);
-        req.flash("error", "User not found.");
-        return res.redirect("/");
+        req.flash("error", "An error occurred while checking permissions.");
+        return res.redirect("/api/products");
     }
-};  
+};

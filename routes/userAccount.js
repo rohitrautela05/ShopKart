@@ -146,11 +146,10 @@ router.put("/profile/reset-password", async (req, res) => {
     }
 });
 
-
 // My Orders
 router.get("/orders", async (req, res) => {
-
-    const buyer = await Buyer.findById(req.session.user._id)
+    // Use User instead of Buyer so it doesn't return null for admins/sellers
+    const user = await User.findById(req.session.user._id)
         .populate({
             path: "orders",
             populate: {
@@ -158,10 +157,12 @@ router.get("/orders", async (req, res) => {
             }
         });
 
-    res.render("user/Account/orders", {
-        orders: buyer.orders
-    });
+    // Fallback to an empty array if orders don't exist for this role
+    const orders = (user && user.orders) ? user.orders : [];
 
+    res.render("user/Account/orders", {
+        orders: orders
+    });
 });
 
 module.exports = router;
