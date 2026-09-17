@@ -2,8 +2,16 @@ const Product = require("../models/Product");
 const { User } = require("../models/User");
 const { productSchema, userSchema } = require("../schema");
 
+// Helper: Strip CSRF tokens that have already been validated by the CSRF middleware
+function sanitizeValidationPayload(body) {
+    if (!body || typeof body !== "object") return {};
+    const { _csrf, csrfToken, ...payload } = body;
+    return payload;
+}
+
 module.exports.validateProduct = (req, res, next) => {
-    let { error } = productSchema.validate(req.body);
+    const payload = sanitizeValidationPayload(req.body);
+    let { error } = productSchema.validate(payload);
     if (error) {
         req.flash("error", error.details[0].message);
         // Add return res.redirect("back") so the request doesn't hang on error
@@ -13,7 +21,8 @@ module.exports.validateProduct = (req, res, next) => {
 };
 
 module.exports.validateUser = (req, res, next) => {
-    let { error } = userSchema.validate(req.body);
+    const payload = sanitizeValidationPayload(req.body);
+    let { error } = userSchema.validate(payload);
     if (error) {
         req.flash("error", error.details[0].message);
         return res.redirect("/api/auth/register");

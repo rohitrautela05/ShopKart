@@ -23,9 +23,9 @@
 
 <body class="overflow-x-hidden">
     <%- include("../layouts/navbar.ejs") %>
-       <% if(error || success) {%>
+       <% if ((typeof error !== 'undefined' && error && error.length) || (typeof success !== 'undefined' && success && success.length)) { %>
          <%- include("../layouts/flash.ejs") %>
-        <% } %>
+       <% } %>
                                 <div class="w-full overflow-x-hidden min-h-screen">
                                     <%- body -%>
                                 </div>

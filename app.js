@@ -54,6 +54,38 @@ app.use(methodOverride("_method"));
 app.use(session(sessionOptions));
 app.use(flash());
 
+// Flash & View Locals Middleware (Configured before CSRF and routes)
+app.use(async (req, res, next) => {
+    res.locals.currUser = req.session ? req.session.user : null;
+    res.locals.error = (req.flash && typeof req.flash === "function") ? req.flash("error") : [];
+    res.locals.success = (req.flash && typeof req.flash === "function") ? req.flash("success") : [];
+    res.locals.cartItems = 0;
+    res.locals.wishlistItems = 0;
+
+    // Performance optimization: Only lookup badge counts for GET requests rendering pages
+    // Mutating requests (POST, PUT, DELETE) immediately redirect, so fetching counts is wasted overhead
+    if (req.method === "GET" && res.locals.currUser && res.locals.currUser.role === "buyer") {
+        try {
+            const buyer = await Buyer.findById(req.session.user._id)
+                .select("cart wishlist")
+                .populate({ path: "cart", select: "items" })
+                .populate({ path: "wishlist", select: "items" })
+                .lean();
+
+            if (buyer && buyer.cart && Array.isArray(buyer.cart.items)) {
+                res.locals.cartItems = buyer.cart.items.filter(item => item !== null).length;
+            }
+            if (buyer && buyer.wishlist && Array.isArray(buyer.wishlist.items)) {
+                res.locals.wishlistItems = buyer.wishlist.items.filter(item => item !== null).length;
+            }
+        } catch (err) {
+            console.error("Session buyer lookup error:", err);
+        }
+    }
+
+    next();
+});
+
 // Session-bound CSRF Protection
 const { csrfProtection } = require("./utility/csrf");
 app.use(csrfProtection);
@@ -88,36 +120,6 @@ async function main() {
     await mongoose.connect(dbUrl);
 }
 
-app.use(async (req, res, next) => {
-    res.locals.currUser = req.session.user;
-    res.locals.error = req.flash("error");
-    res.locals.success = req.flash("success");
-    res.locals.cartItems = 0;
-    res.locals.wishlistItems = 0;
-
-    // Performance optimization: Only lookup badge counts for GET requests rendering pages
-    // Mutating requests (POST, PUT, DELETE) immediately redirect, so fetching counts is wasted overhead
-    if (req.method === "GET" && res.locals.currUser && res.locals.currUser.role === "buyer") {
-        try {
-            const buyer = await Buyer.findById(req.session.user._id)
-                .select("cart wishlist")
-                .populate({ path: "cart", select: "items" })
-                .populate({ path: "wishlist", select: "items" })
-                .lean();
-
-            if (buyer && buyer.cart && Array.isArray(buyer.cart.items)) {
-                res.locals.cartItems = buyer.cart.items.filter(item => item !== null).length;
-            }
-            if (buyer && buyer.wishlist && Array.isArray(buyer.wishlist.items)) {
-                res.locals.wishlistItems = buyer.wishlist.items.filter(item => item !== null).length;
-            }
-        } catch (err) {
-            console.error("Session buyer lookup error:", err);
-        }
-    }
-
-    next();
-});
 
 app.get("/", (req, res) => {
     res.redirect("/api/products");
@@ -170,6 +172,12 @@ app.use((err, req, res, next) => {
     let { message = "An error occurred", statusCode = 500 } = err;
     if (statusCode >= 500) {
         console.error("Internal Server Error:", err);
+    }
+    if (!res.locals.error) {
+        res.locals.error = (req.flash && typeof req.flash === "function") ? req.flash("error") : [];
+    }
+    if (!res.locals.success) {
+        res.locals.success = (req.flash && typeof req.flash === "function") ? req.flash("success") : [];
     }
     res.status(statusCode).render("error.ejs", { message, statusCode });
 });

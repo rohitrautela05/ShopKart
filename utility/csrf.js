@@ -41,7 +41,9 @@ function csrfProtection(req, res, next) {
         if (req.headers.accept && req.headers.accept.includes("application/json")) {
             return res.json({ error: errorMsg });
         }
-        return res.render("error.ejs", { message: errorMsg });
+        if (!res.locals.error) res.locals.error = [];
+        if (!res.locals.success) res.locals.success = [];
+        return res.render("error.ejs", { message: errorMsg, statusCode: 403 });
     }
 
     const isValid = crypto.timingSafeEqual(
@@ -58,7 +60,9 @@ function csrfProtection(req, res, next) {
         if (req.headers.accept && req.headers.accept.includes("application/json")) {
             return res.json({ error: errorMsg });
         }
-        return res.render("error.ejs", { message: errorMsg });
+        if (!res.locals.error) res.locals.error = [];
+        if (!res.locals.success) res.locals.success = [];
+        return res.render("error.ejs", { message: errorMsg, statusCode: 403 });
     }
 
     return next();

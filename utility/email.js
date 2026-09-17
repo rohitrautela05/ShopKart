@@ -8,7 +8,7 @@ let transporter = null;
 function getTransporter() {
     if (!transporter) {
         const host = process.env.BREVO_SMTP_HOST || "smtp-relay.brevo.com";
-        const port = Number(process.env.BREVO_SMTP_PORT) || 587;
+        const port = Number(process.env.BREVO_SMTP_PORT) || 2525;
         const user = process.env.BREVO_SMTP_USER;
         const pass = process.env.BREVO_SMTP_KEY;
 
@@ -16,9 +16,9 @@ function getTransporter() {
             host,
             port,
             secure: port === 465, // True for 465, false for 587/2525
-            connectionTimeout: 8000, // 8s timeout to avoid hanging on blocked ISP ports
-            greetingTimeout: 8000,
-            socketTimeout: 10000,
+            connectionTimeout: 10000, // 10s timeout to avoid hanging on blocked ports
+            greetingTimeout: 10000,
+            socketTimeout: 15000,
             auth: {
                 user,
                 pass
@@ -59,8 +59,9 @@ async function sendEmail({ to, subject, text, html }) {
         return { success: true, messageId: info.messageId };
     } catch (err) {
         // Safe diagnostic logging: never log credentials or OTP
-        console.error("Brevo email transmission error:", err.message);
-        return { success: false, error: err.message };
+        const diagMsg = err.code ? `[${err.code}] ${err.message}` : err.message;
+        console.error("Brevo email transmission error:", diagMsg);
+        return { success: false, error: err.message, code: err.code };
     }
 }
 
