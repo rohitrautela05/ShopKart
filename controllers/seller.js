@@ -1,6 +1,7 @@
 const { User, Seller } = require("../models/User");
 const Product = require("../models/Product");
 const Order = require("../models/Order");
+const mongoose = require("mongoose");
 const { asyncWrapper } = require("../utility/wrapAsync.js");
 const cloudinary = require("cloudinary").v2;
 
@@ -117,44 +118,76 @@ module.exports.renderEditProductForm = asyncWrapper(async (req, res) => {
 // Update Product Form
 module.exports.updateProduct = asyncWrapper(async (req, res) => {
     let { id } = req.params;
-    let { product } = req.body;
+    let { product } = req.body || {};
+
+    if (!id || !Product.base.Types.ObjectId.isValid(id)) {
+        req.flash("error", "Invalid product ID");
+        return res.redirect("/api/seller/products");
+    }
 
     let oldProduct = await Product.findById(id);
 
     if (!oldProduct) {
         req.flash("error", "Product not found");
-        return res.redirect("/api/products");
+        return res.redirect("/api/seller/products");
     }
 
-    if (req.files && req.files.length > 0) {
-        for (let image of oldProduct.image) {
-            await cloudinary.uploader.destroy(image.filename);
+    const sellerId = req.session.user._id.toString();
+    const ownerId = oldProduct.owner && oldProduct.owner._id ? oldProduct.owner._id.toString() : (oldProduct.owner ? oldProduct.owner.toString() : null);
+    const isAdmin = req.session.user.role === "admin";
+
+    if (ownerId !== sellerId && !isAdmin) {
+        req.flash("error", "Unauthorized: You can only edit your own products.");
+        return res.redirect("/api/seller/products");
+    }
+
+    // Whitelist allowed fields
+    const { title, description, price, stock, category } = product || {};
+    if (title) oldProduct.title = String(title).trim();
+    if (description) oldProduct.description = String(description).trim();
+    if (price !== undefined) {
+        oldProduct.price = Math.max(0, Number(price) || 0);
+        if (oldProduct.discountPercentage > 0) {
+            const calc = oldProduct.price - (oldProduct.price * (oldProduct.discountPercentage / 100));
+            oldProduct.discountPrice = Math.round(calc * 100) / 100;
+        } else {
+            oldProduct.discountPrice = null;
         }
     }
+    if (stock !== undefined) oldProduct.stock = Math.max(0, Number(stock) || 0);
+    if (category) oldProduct.category = String(category).trim();
 
-    let productToBeUpdated = await Product.findByIdAndUpdate(id, { ...product }, { new: true });
-    
     if (req.files && req.files.length > 0) {
-        productToBeUpdated.image = req.files.map((file) => {
-            return {
-                filename: file.filename,
-                url: file.path,
-            };
-        });
+        if (oldProduct.image && oldProduct.image.length > 0) {
+            for (let image of oldProduct.image) {
+                if (image && image.filename) {
+                    await cloudinary.uploader.destroy(image.filename);
+                }
+            }
+        }
 
-        await productToBeUpdated.save();
+        oldProduct.image = req.files.map((file) => ({
+            filename: file.filename || file.public_id || file.originalname,
+            url: file.path || file.url || file.secure_url
+        }));
     }
+
+    await oldProduct.save();
     req.flash("success", "Product Updated Successfully");
     return res.redirect(`/api/seller/products`);
 });
 
-// Seller Orders History
+// Seller Orders History (Optimized: queries only orders containing this seller's products)
 module.exports.sellerOrders = asyncWrapper(async (req, res) => {
-    const sellerId = req.session.user._id;
+    const sellerId = req.session.user._id.toString();
 
-    const orders = await Order.find()
-        .populate("buyer")
-        .populate("items.product");
+    const sellerProducts = await Product.find({ owner: sellerId }).select("_id").lean();
+    const sellerProductIds = sellerProducts.map(p => p._id);
+
+    const orders = await Order.find({ "items.product": { $in: sellerProductIds } })
+        .populate("buyer", "name email username")
+        .populate("items.product")
+        .sort({ createdAt: -1 });
 
     const sellerOrders = [];
 
@@ -162,7 +195,7 @@ module.exports.sellerOrders = asyncWrapper(async (req, res) => {
         const sellerItems = order.items.filter(item =>
             item.product &&
             item.product.owner &&
-            item.product.owner.toString() === sellerId.toString()
+            item.product.owner.toString() === sellerId
         );
 
         if (sellerItems.length > 0) {
@@ -178,15 +211,15 @@ module.exports.sellerOrders = asyncWrapper(async (req, res) => {
     });
 });
 
-// Render Seller Customers & Orders History Page
+// Render Seller Customers & Orders History Page (Optimized query with indexing)
 module.exports.renderCustomersPage = asyncWrapper(async (req, res) => {
     const sellerId = req.session.user._id.toString();
 
-    const sellerProducts = await Product.find({ owner: sellerId });
-    const sellerProductIds = sellerProducts.map(p => p._id.toString());
+    const sellerProducts = await Product.find({ owner: sellerId }).select("_id").lean();
+    const sellerProductIds = sellerProducts.map(p => p._id);
 
-    const allOrders = await Order.find({})
-        .populate('buyer')
+    const allOrders = await Order.find({ "items.product": { $in: sellerProductIds } })
+        .populate('buyer', 'name email username')
         .populate('items.product')
         .sort({ createdAt: -1 });
 
@@ -230,31 +263,51 @@ module.exports.renderCustomersPage = asyncWrapper(async (req, res) => {
     res.render("seller/orders.ejs", { orders });
 });
 
-// Update Order Status
-// Update Order Status[cite: 3]
+// Update Order Status (Verifies seller ownership of at least one product in the order)
 module.exports.updateOrderStatus = asyncWrapper(async (req, res) => {
     const { id } = req.params;
     const { orderStatus } = req.body;
-    
-    // Prepare the update fields[cite: 3]
-    let updateData = { orderStatus: orderStatus };
 
-    // Automatically change payment status to Refund Received if the order is cancelled
+    if (!id || !mongoose.Types.ObjectId.isValid(id)) {
+        req.flash("error", "Invalid order ID.");
+        return res.redirect("/api/seller/customers");
+    }
+
+    const order = await Order.findById(id).populate("items.product");
+    if (!order) {
+        req.flash("error", "Order not found.");
+        return res.redirect("/api/seller/customers");
+    }
+
+    const sellerId = req.session.user._id.toString();
+    const isAdmin = req.session.user.role === "admin";
+
+    // Ownership check: seller can only update orders containing products they own
+    const ownsItemInOrder = order.items.some(item => {
+        if (!item.product) return false;
+        const ownerId = item.product.owner && item.product.owner._id 
+            ? item.product.owner._id.toString() 
+            : (item.product.owner ? item.product.owner.toString() : null);
+        return ownerId === sellerId;
+    });
+
+    if (!ownsItemInOrder && !isAdmin) {
+        req.flash("error", "Unauthorized: You do not have permission to update this order.");
+        return res.redirect("/api/seller/customers");
+    }
+
+    const allowedStatuses = ["Placed", "Packed", "Shipped", "Delivered", "Cancelled"];
+    if (!allowedStatuses.includes(orderStatus)) {
+        req.flash("error", "Invalid order status value.");
+        return res.redirect("/api/seller/customers");
+    }
+
+    order.orderStatus = orderStatus;
     if (orderStatus === 'Cancelled') {
-        updateData.paymentStatus = 'Refund Received';
+        order.paymentStatus = 'Refund Received';
     }
 
-    // Find the order by ID and update the status and payment status[cite: 3]
-    const updatedOrder = await Order.findByIdAndUpdate(
-        id, 
-        updateData, 
-        { new: true, runValidators: true } 
-    );
-
-    if (!updatedOrder) {
-        req.flash("error", "Order not found or could not be updated.");
-        return res.redirect("back");
-    }
+    await order.save();
     
     req.flash("success", `Order status updated to ${orderStatus}`);
     res.redirect("/api/seller/customers");
@@ -269,10 +322,15 @@ module.exports.renderDiscountPage = asyncWrapper(async (req, res) => {
     res.render("seller/discount.ejs", { products });
 });
 
-// Update Product Discount & Calculate Percentage
+// Update Product Discount & Calculate Percentage (Verifies seller owns product)
 module.exports.updateProductDiscount = asyncWrapper(async (req, res) => {
     const { id } = req.params;
-    const { discountPercentage, newPrice } = req.body;
+    const { discountPercentage, newPrice } = req.body || {};
+
+    if (!id || !mongoose.Types.ObjectId.isValid(id)) {
+        req.flash("error", "Invalid product ID.");
+        return res.redirect("/api/seller/discount");
+    }
 
     const product = await Product.findById(id);
     if (!product) {
@@ -280,16 +338,38 @@ module.exports.updateProductDiscount = asyncWrapper(async (req, res) => {
         return res.redirect("/api/seller/discount");
     }
 
-    let basePrice = product.price;
+    const sellerId = req.session.user._id.toString();
+    const ownerId = product.owner && product.owner._id ? product.owner._id.toString() : (product.owner ? product.owner.toString() : null);
+    const isAdmin = req.session.user.role === "admin";
 
-    if (newPrice && parseFloat(newPrice) < basePrice) {
+    // Strict backend ownership verification
+    if (ownerId !== sellerId && !isAdmin) {
+        req.flash("error", "Unauthorized: You can only modify discounts for your own products.");
+        return res.redirect("/api/seller/discount");
+    }
+
+    let basePrice = Number(product.price);
+    if (isNaN(basePrice) || basePrice < 0) {
+        req.flash("error", "Invalid product base price.");
+        return res.redirect("/api/seller/discount");
+    }
+
+    if (newPrice !== undefined && newPrice !== "" && !isNaN(Number(newPrice))) {
         let parsedNewPrice = parseFloat(newPrice);
-        let calculatedPercentage = Math.round(((basePrice - parsedNewPrice) / basePrice) * 100);
+        if (parsedNewPrice < 0 || parsedNewPrice > basePrice) {
+            req.flash("error", "Discount price must be between 0 and the base price.");
+            return res.redirect("/api/seller/discount");
+        }
+        let calculatedPercentage = basePrice > 0 ? Math.round(((basePrice - parsedNewPrice) / basePrice) * 100) : 0;
         
         product.discountPrice = parsedNewPrice;
         product.discountPercentage = calculatedPercentage;
-    } else if (discountPercentage) {
+    } else if (discountPercentage !== undefined && discountPercentage !== "" && !isNaN(Number(discountPercentage))) {
         let parsedPercentage = parseFloat(discountPercentage);
+        if (parsedPercentage < 0 || parsedPercentage > 100) {
+            req.flash("error", "Discount percentage must be between 0 and 100.");
+            return res.redirect("/api/seller/discount");
+        }
         let calculatedDiscountPrice = basePrice - (basePrice * (parsedPercentage / 100));
         
         product.discountPercentage = parsedPercentage;

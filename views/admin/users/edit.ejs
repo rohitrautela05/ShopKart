@@ -7,50 +7,77 @@
   <script src="https://cdn.tailwindcss.com"></script>
 </head>
 <body class="bg-gray-100 text-gray-800">
-    <div class="flex flex-col justify-center items-center w-screen mx-auto py-5">
-        <h2 class="py-2 font-bold text-2xl md:text-3xl">Update User On <span
+    <div class="flex flex-col justify-center items-center w-full mx-auto py-8">
+        <h2 class="py-2 font-bold text-2xl md:text-3xl text-gray-900">Update User On <span
                 class="italic text-3xl md:text-4xl text-orange-600">ShopKart</span> </h2>
         
-        <!-- Removed enctype="multipart/form-data" since no files are being uploaded -->
-        <form action="/api/admin/users/<%= user._id %>?_method=PUT" method="POST" class="w-80 md:w-96 py-4" novalidate>
+        <form action="/api/admin/users/<%= user._id %>?_method=PUT&_csrf=<%= typeof csrfToken !== 'undefined' ? csrfToken : '' %>" method="POST" enctype="multipart/form-data" class="w-80 md:w-96 py-4" novalidate>
+            <input type="hidden" name="_csrf" value="<%= typeof csrfToken !== 'undefined' ? csrfToken : '' %>">
 
-            <!-- Auto-Generated Initials Avatar -->
-            <div class="flex justify-center mb-6">
-                <img src="https://ui-avatars.com/api/?name=<%= encodeURIComponent(user.name) %>&background=random&color=fff&size=128&rounded=true" 
+            <!-- Current Avatar / Fallback Preview -->
+            <div class="flex flex-col items-center justify-center mb-6">
+                <img src="<%= (user.image && user.image.url) ? user.image.url : 'https://ui-avatars.com/api/?name=' + encodeURIComponent(user.name || user.username) + '&background=random&color=fff&size=128&rounded=true' %>" 
                      alt="<%= user.name %>"
                      class="w-24 h-24 sm:w-28 sm:h-28 rounded-full border-4 border-green-400 object-cover bg-white shadow-sm">
+                <span class="text-xs text-gray-500 mt-2 font-medium">Current Profile Image</span>
             </div>
 
+            <!-- Name -->
             <div class="relative z-0 w-full mb-5 group py-2">
                 <input type="text" name="user[name]" id="userName" value="<%= user.name %>"
-                    class="block py-2 px-0 w-full text-sm text-gray-900 bg-transparent border-0 border-b-2 border-gray-300 appearance-none focus:outline-none focus:ring-0 focus:border-blue-600 peer invalid:[&:not(:placeholder-shown):not(:focus)]:border-red-500"
+                    class="block py-2 px-0 w-full text-sm text-gray-900 bg-transparent border-0 border-b-2 border-gray-300 appearance-none focus:outline-none focus:ring-0 focus:border-blue-600 peer"
                     placeholder=" " required />
                 <label for="userName"
-                    class="peer-focus:font-medium absolute text-xl text-gray-500 duration-300 transform -translate-y-6 scale-75 top-3 -z-10 origin-[0] peer-focus:start-0 rtl:peer-focus:translate-x-1/4 peer-focus:text-blue-600 peer-placeholder-shown:scale-100 peer-placeholder-shown:translate-y-0 peer-focus:scale-75 peer-focus:-translate-y-6">User's
-                    Name </label>
+                    class="peer-focus:font-medium absolute text-base text-gray-500 duration-300 transform -translate-y-6 scale-75 top-3 -z-10 origin-[0] peer-focus:start-0 peer-focus:text-blue-600 peer-placeholder-shown:scale-100 peer-placeholder-shown:translate-y-0 peer-focus:scale-75 peer-focus:-translate-y-6">User's Name</label>
             </div>
             
+            <!-- Username -->
             <div class="relative z-0 w-full mb-5 group py-2">
                 <input type="text" name="user[username]" id="userUsername" value="<%= user.username %>"
-                    class="block py-2 px-0 w-full text-sm text-gray-900 bg-transparent border-0 border-b-2 border-gray-300 appearance-none focus:outline-none focus:ring-0 focus:border-blue-600 peer invalid:[&:not(:placeholder-shown):not(:focus)]:border-red-500"
+                    class="block py-2 px-0 w-full text-sm text-gray-900 bg-transparent border-0 border-b-2 border-gray-300 appearance-none focus:outline-none focus:ring-0 focus:border-blue-600 peer"
                     placeholder=" " required />
                 <label for="userUsername"
-                    class="peer-focus:font-medium absolute text-xl text-gray-500 duration-300 transform -translate-y-6 scale-75 top-3 -z-10 origin-[0] peer-focus:start-0 rtl:peer-focus:translate-x-1/4 peer-focus:text-blue-600 peer-placeholder-shown:scale-100 peer-placeholder-shown:translate-y-0 peer-focus:scale-75 peer-focus:-translate-y-6">User's
-                    username </label>
+                    class="peer-focus:font-medium absolute text-base text-gray-500 duration-300 transform -translate-y-6 scale-75 top-3 -z-10 origin-[0] peer-focus:start-0 peer-focus:text-blue-600 peer-placeholder-shown:scale-100 peer-placeholder-shown:translate-y-0 peer-focus:scale-75 peer-focus:-translate-y-6">Username</label>
             </div>
             
+            <!-- Email -->
             <div class="relative z-0 w-full mb-5 group py-2">
-                <input type="text" name="user[email]" id="userEmail" value="<%= user.email %>"
-                    class="block py-2 px-0 w-full text-sm text-gray-900 bg-transparent border-0 border-b-2 border-gray-300 appearance-none focus:outline-none focus:ring-0 focus:border-blue-600 peer invalid:[&:not(:placeholder-shown):not(:focus)]:border-red-500"
+                <input type="email" name="user[email]" id="userEmail" value="<%= user.email %>"
+                    class="block py-2 px-0 w-full text-sm text-gray-900 bg-transparent border-0 border-b-2 border-gray-300 appearance-none focus:outline-none focus:ring-0 focus:border-blue-600 peer"
                     placeholder=" " required />
                 <label for="userEmail"
-                    class="peer-focus:font-medium absolute text-xl text-gray-500 duration-300 transform -translate-y-6 scale-75 top-3 -z-10 origin-[0] peer-focus:start-0 rtl:peer-focus:translate-x-1/4 peer-focus:text-blue-600 peer-placeholder-shown:scale-100 peer-placeholder-shown:translate-y-0 peer-focus:scale-75 peer-focus:-translate-y-6">User's
-                    Email </label>
+                    class="peer-focus:font-medium absolute text-base text-gray-500 duration-300 transform -translate-y-6 scale-75 top-3 -z-10 origin-[0] peer-focus:start-0 peer-focus:text-blue-600 peer-placeholder-shown:scale-100 peer-placeholder-shown:translate-y-0 peer-focus:scale-75 peer-focus:-translate-y-6">Email Address</label>
             </div>
 
-            <button type="submit"
-                class="text-white bg-blue-700 hover:bg-blue-800 focus:ring-4 focus:outline-none focus:ring-blue-300 font-medium rounded-lg text-sm w-full sm:w-auto px-5 py-2.5 text-center transition-colors group-invalid:pointer-events-none group-invalid:opacity-30">Update
-                User</button>
+            <!-- Role Selector -->
+            <div class="w-full mb-5 py-2">
+                <label for="userRole" class="block mb-2 text-sm font-semibold text-gray-700">Role</label>
+                <select name="user[role]" id="userRole"
+                    class="bg-white border border-gray-300 text-gray-900 text-sm rounded-xl focus:ring-blue-500 focus:border-blue-500 block w-full p-2.5">
+                    <option value="buyer" <%= user.role === 'buyer' ? 'selected' : '' %>>Buyer</option>
+                    <option value="seller" <%= user.role === 'seller' ? 'selected' : '' %>>Seller</option>
+                    <option value="admin" <%= user.role === 'admin' ? 'selected' : '' %>>Admin</option>
+                </select>
+            </div>
+
+            <!-- Optional Image Upload -->
+            <div class="w-full mb-6">
+                <label for="userImage" class="block text-sm font-semibold text-gray-700 mb-1.5">Replace Avatar (Optional)</label>
+                <input type="file" name="user[image]" id="userImage" accept="image/*"
+                    class="block w-full text-sm text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded-xl file:border-0 file:text-sm file:font-semibold file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100 cursor-pointer" />
+                <p class="text-xs text-gray-400 mt-1">Leave empty to keep existing image.</p>
+            </div>
+
+            <!-- Action Buttons -->
+            <div class="flex items-center gap-3">
+                <a href="/api/admin/users" class="w-1/2 text-center py-2.5 border border-gray-300 hover:bg-gray-50 text-gray-700 font-medium rounded-xl text-sm transition-colors">
+                    Cancel
+                </a>
+                <button type="submit"
+                    class="w-1/2 text-white bg-blue-700 hover:bg-blue-800 focus:ring-4 focus:outline-none focus:ring-blue-300 font-bold rounded-xl text-sm py-2.5 text-center transition-colors cursor-pointer">
+                    Update User
+                </button>
+            </div>
         </form>
     </div>
 </body>

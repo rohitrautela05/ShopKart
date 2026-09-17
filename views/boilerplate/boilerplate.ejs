@@ -13,6 +13,7 @@
     <link rel="manifest" href="/site.webmanifest">
     
 
+    <meta name="csrf-token" content="<%= typeof csrfToken !== 'undefined' ? csrfToken : '' %>">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.7.2/css/all.min.css"
         integrity="sha512-Evv84Mr4kqVGRNSgIGL/F/aIDqQb7xQ2vcrdIwxfjThSH8CSR7PBEakCr51Ck+w+/U6swU2Im1vVX0SVk9ABhg=="
         crossorigin="anonymous" referrerpolicy="no-referrer" />
@@ -31,6 +32,56 @@
                                 <%- include("../layouts/footer.ejs") %>
                                 <script src="/js/script.js"></script>
                                 <script src="https://unpkg.com/flowbite@latest/dist/flowbite.min.js"></script>
+                                <script>
+                                    // Automatic CSRF protection for client-side forms and fetch requests
+                                    (function() {
+                                        const metaToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content');
+                                        if (!metaToken) return;
+
+                                        document.addEventListener('DOMContentLoaded', function() {
+                                            document.querySelectorAll('form').forEach(function(form) {
+                                                const method = (form.getAttribute('method') || 'GET').toUpperCase();
+                                                if (method === 'POST') {
+                                                    if (!form.querySelector('input[name="_csrf"]')) {
+                                                        const input = document.createElement('input');
+                                                        input.type = 'hidden';
+                                                        input.name = '_csrf';
+                                                        input.value = metaToken;
+                                                        form.appendChild(input);
+                                                    }
+                                                    // For multipart forms, also ensure action URL carries _csrf query param for pre-multer middleware compatibility
+                                                    if (form.enctype && form.enctype.includes('multipart/form-data')) {
+                                                        const actionUrl = form.getAttribute('action') || window.location.pathname;
+                                                        if (!actionUrl.includes('_csrf=')) {
+                                                            const separator = actionUrl.includes('?') ? '&' : '?';
+                                                            form.setAttribute('action', actionUrl + separator + '_csrf=' + encodeURIComponent(metaToken));
+                                                        }
+                                                    }
+                                                }
+                                            });
+                                        });
+
+                                        // Hook fetch for CSRF header
+                                        const origFetch = window.fetch;
+                                        window.fetch = function(url, options) {
+                                            options = options || {};
+                                            const method = (options.method || 'GET').toUpperCase();
+                                            if (['POST', 'PUT', 'DELETE', 'PATCH'].includes(method)) {
+                                                options.headers = options.headers || {};
+                                                if (options.headers instanceof Headers) {
+                                                    if (!options.headers.has('X-CSRF-Token')) {
+                                                        options.headers.append('X-CSRF-Token', metaToken);
+                                                    }
+                                                } else if (Array.isArray(options.headers)) {
+                                                    options.headers.push(['X-CSRF-Token', metaToken]);
+                                                } else {
+                                                    options.headers['X-CSRF-Token'] = metaToken;
+                                                }
+                                            }
+                                            return origFetch.call(this, url, options);
+                                        };
+                                    })();
+                                </script>
 </body>
 
 </html>

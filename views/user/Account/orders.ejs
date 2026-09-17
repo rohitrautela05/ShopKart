@@ -59,9 +59,12 @@
                             <span class="text-sm font-medium text-gray-800"><%= new Date(order.createdAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }) %></span>
                         </div>
 
-                        <div class="space-y-0.5 text-left md:text-right">
+                        <div class="space-y-0.5 text-left md:text-right flex flex-col items-start md:items-end">
                             <span class="text-xs font-bold uppercase tracking-wider text-gray-400 block">Total Amount</span>
                             <span class="text-sm font-black text-gray-900">&#8377;<%= order.totalAmount ? order.totalAmount.toLocaleString('en-IN') : '0' %></span>
+                            <a href="/api/payment/confirmation/<%= order._id %>" class="text-xs font-semibold text-blue-600 hover:text-blue-800 transition inline-flex items-center gap-1 mt-1">
+                                <i class="fa-solid fa-file-invoice text-[11px]"></i> View Receipt &rarr;
+                            </a>
                         </div>
                     </div>
 

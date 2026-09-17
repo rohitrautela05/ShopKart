@@ -2,7 +2,6 @@ require("dotenv").config();
 
 const mongoose = require("mongoose");
 
-console.log("URI:", process.env.MONGODB_ATLAS_URI);
 
 mongoose
   .connect(

@@ -8,39 +8,90 @@
 </head>
 <body class="bg-gray-100 text-gray-800">
   <div class="max-w-5xl mx-auto p-6">
-    <h1 class="text-3xl font-bold mb-6">All Users</h1>
+    <div class="flex items-center justify-between mb-6">
+      <h1 class="text-3xl font-bold text-gray-900">All Users</h1>
+      <a href="/api/admin/dashboard" class="px-4 py-2 bg-white border border-gray-300 text-gray-700 text-sm font-semibold rounded-xl hover:bg-gray-50 transition-colors">
+        Back to Dashboard
+      </a>
+    </div>
 
     <div class="space-y-4">
-      <% for(let user of users) { %>
-      <div class="flex items-center bg-white p-4 rounded-lg shadow hover:shadow-md transition-shadow">
-        
-        <!-- User Image -->
-        <div class="w-20 h-20 rounded-full overflow-hidden border border-gray-300">
-          <img
-            src="<%= user.image.url %>"
-            alt="<%= user.image.filename %>"
-            class="w-full h-full object-cover"
-          />
+      <% if (!users || users.length === 0) { %>
+        <div class="bg-white p-8 rounded-xl text-center text-gray-500 shadow">
+          No users found.
         </div>
+      <% } else { %>
+        <% for(let user of users) { %>
+        <div class="flex items-center bg-white p-4 rounded-xl shadow hover:shadow-md transition-shadow">
+          
+          <!-- User Image with Safe Fallback -->
+          <div class="w-16 h-16 sm:w-20 sm:h-20 rounded-full overflow-hidden border border-gray-200 shrink-0 bg-gray-50">
+            <img
+              src="<%= (user.image && user.image.url) ? user.image.url : 'https://ui-avatars.com/api/?name=' + encodeURIComponent(user.name || user.username || 'User') + '&background=random&color=fff&size=128' %>"
+              alt="<%= user.name || user.username || 'User' %>"
+              class="w-full h-full object-cover"
+            />
+          </div>
 
-        <!-- User Info -->
-        <div class="ml-4 flex flex-col">
-          <h2 class="text-xl font-semibold"><%= user.name %></h2>
-          <p class="text-sm text-gray-500">@<%= user.username %></p>
-        </div>
+          <!-- User Info -->
+          <div class="ml-4 flex flex-col">
+            <h2 class="text-lg sm:text-xl font-bold text-gray-900"><%= user.name || user.username %></h2>
+            <div class="flex items-center gap-2 mt-0.5">
+              <span class="text-xs text-gray-500">@<%= user.username %></span>
+              <span class="text-[11px] uppercase font-bold px-2 py-0.5 rounded-full bg-blue-50 text-blue-700 border border-blue-200"><%= user.role %></span>
+            </div>
+            <span class="text-xs text-gray-400 mt-1"><%= user.email %></span>
+          </div>
 
-        <!-- Optional Actions -->
-        <div class="ml-auto flex gap-2">
-          <a href="/api/admin/users/<%= user._id %>/edit">
-            <button class="text-blue-600 hover:text-blue-800 font-medium">Edit</button>
-          </a>
-         <form action="/api/admin/users/<%= user._id %>?_method=DELETE" method="post">
-             <button type="submit" class="text-red-600 hover:text-red-800 font-medium">Delete</button>
-         </form>
+          <!-- Actions -->
+          <div class="ml-auto flex gap-2">
+            <a href="/api/admin/users/<%= user._id %>/edit" class="px-3 py-1.5 bg-blue-50 hover:bg-blue-100 text-blue-700 font-semibold rounded-lg text-sm transition-colors">
+              Edit
+            </a>
+            <form action="/api/admin/users/<%= user._id %>?_method=DELETE" method="post" onsubmit="return confirm('Are you sure you want to delete this user?');">
+               <input type="hidden" name="_csrf" value="<%= typeof csrfToken !== 'undefined' ? csrfToken : '' %>">
+               <button type="submit" class="px-3 py-1.5 bg-red-50 hover:bg-red-100 text-red-600 font-semibold rounded-lg text-sm transition-colors cursor-pointer">Delete</button>
+            </form>
+          </div>
         </div>
-      </div>
+        <% } %>
       <% } %>
     </div>
+
+    <!-- Pagination Controls -->
+    <% if (typeof totalPages !== 'undefined' && totalPages > 1) { %>
+      <div class="mt-8 flex flex-col sm:flex-row items-center justify-between gap-4 bg-white p-4 rounded-xl shadow border border-gray-100 text-sm">
+        <span class="text-gray-500">
+          Showing page <strong class="text-gray-900"><%= currentPage %></strong> of <strong class="text-gray-900"><%= totalPages %></strong> (<%= totalUsers %> users total)
+        </span>
+        <div class="flex items-center gap-2">
+          <% if (currentPage > 1) { %>
+            <a href="/api/admin/users?page=<%= currentPage - 1 %>&limit=<%= limit %>" class="px-3 py-1.5 border border-gray-300 rounded-lg text-gray-700 hover:bg-gray-50 font-medium">
+              Previous
+            </a>
+          <% } else { %>
+            <span class="px-3 py-1.5 border border-gray-200 rounded-lg text-gray-300 cursor-not-allowed">
+              Previous
+            </span>
+          <% } %>
+
+          <span class="px-3 py-1.5 bg-blue-50 text-blue-700 font-bold rounded-lg">
+            <%= currentPage %>
+          </span>
+
+          <% if (currentPage < totalPages) { %>
+            <a href="/api/admin/users?page=<%= currentPage + 1 %>&limit=<%= limit %>" class="px-3 py-1.5 border border-gray-300 rounded-lg text-gray-700 hover:bg-gray-50 font-medium">
+              Next
+            </a>
+          <% } else { %>
+            <span class="px-3 py-1.5 border border-gray-200 rounded-lg text-gray-300 cursor-not-allowed">
+              Next
+            </span>
+          <% } %>
+        </div>
+      </div>
+    <% } %>
+
   </div>
   
 </body>

@@ -8,79 +8,89 @@
     <script src="https://cdn.tailwindcss.com"></script>
 </head>
 
-<body>
-    <div class="flex flex-col justify-center items-center w-screen mx-auto py-5 bg-white min-h-screen">
-        <h2 class="font-bold text-2xl md:text-3xl py-2 text-gray-800">Update Product On <span
+<body class="bg-gray-100 text-gray-800">
+    <div class="flex flex-col justify-center items-center w-full mx-auto py-8 min-h-screen">
+        <h2 class="font-bold text-2xl md:text-3xl py-2 text-gray-900">Update Product On <span
                 class="italic text-3xl md:text-4xl text-orange-600">ShopKart</span> </h2>
         
-        <!-- Removed enctype="multipart/form-data" since there is no file upload -->
-        <form action="/api/admin/products/<%= product._id %>?_method=PUT" method="POST"
-            class="w-80 md:w-96" novalidate>
+        <form action="/api/admin/products/<%= product._id %>?_method=PUT&_csrf=<%= typeof csrfToken !== 'undefined' ? csrfToken : '' %>" method="POST"
+            enctype="multipart/form-data" class="w-80 md:w-96 py-4" novalidate>
+            <input type="hidden" name="_csrf" value="<%= typeof csrfToken !== 'undefined' ? csrfToken : '' %>">
 
-            <!-- Auto-Generated Initials Display -->
-            <div class="flex justify-center mb-8 mt-4">
-                <img src="https://ui-avatars.com/api/?name=<%= encodeURIComponent(product.title) %>&background=random&color=fff&size=128&rounded=true" 
+            <!-- Current Product Image Preview -->
+            <div class="flex flex-col items-center justify-center mb-6">
+                <img src="<%= (product.image && product.image.length > 0 && product.image[0].url) ? product.image[0].url : 'https://ui-avatars.com/api/?name=' + encodeURIComponent(product.title) + '&background=random&color=fff&size=128&rounded=true' %>" 
                      alt="<%= product.title %>"
-                     class="w-24 h-24 sm:w-28 sm:h-28 rounded-full border-4 border-orange-400 object-cover bg-gray-50 shadow-sm">
+                     class="w-24 h-24 sm:w-28 sm:h-28 rounded-2xl border-4 border-orange-400 object-cover bg-white shadow-sm p-1">
+                <span class="text-xs text-gray-500 mt-2 font-medium">Current Product Image</span>
             </div>
 
             <!-- Product Title -->
             <div class="relative z-0 w-full mb-5 group py-2">
                 <input type="text" name="product[title]" id="productTitle" value="<%= product.title %>"
-                    class="block py-2.5 px-0 w-full text-sm text-gray-900 bg-transparent border-0 border-b-2 border-gray-300 appearance-none focus:outline-none focus:ring-0 focus:border-blue-600 peer invalid:[&:not(:placeholder-shown):not(:focus)]:border-red-500"
+                    class="block py-2.5 px-0 w-full text-sm text-gray-900 bg-transparent border-0 border-b-2 border-gray-300 appearance-none focus:outline-none focus:ring-0 focus:border-blue-600 peer"
                     placeholder=" " required />
                 <label for="productTitle"
-                    class="peer-focus:font-medium absolute text-xl text-gray-500 duration-300 transform -translate-y-6 scale-75 top-3 -z-10 origin-[0] peer-focus:start-0 rtl:peer-focus:translate-x-1/4 peer-focus:text-blue-600 peer-placeholder-shown:scale-100 peer-placeholder-shown:translate-y-0 peer-focus:scale-75 peer-focus:-translate-y-6">Product
-                    Title </label>
+                    class="peer-focus:font-medium absolute text-base text-gray-500 duration-300 transform -translate-y-6 scale-75 top-3 -z-10 origin-[0] peer-focus:start-0 peer-focus:text-blue-600 peer-placeholder-shown:scale-100 peer-placeholder-shown:translate-y-0 peer-focus:scale-75 peer-focus:-translate-y-6">Product Title</label>
             </div>
 
             <!-- Product Description -->
             <div class="relative z-0 w-full mb-5 group py-2">
-                <input type="text" name="product[description]" id="productDescription"
-                    value="<%= product.description %>"
-                    class="block py-2.5 px-0 w-full text-xl text-gray-900 bg-transparent border-0 border-b-2 border-gray-300 appearance-none focus:outline-none focus:ring-0 focus:border-blue-600 peer invalid:[&:not(:placeholder-shown):not(:focus)]:border-red-500"
-                    placeholder=" " required />
+                <textarea name="product[description]" id="productDescription" rows="3"
+                    class="block py-2.5 px-0 w-full text-sm text-gray-900 bg-transparent border-0 border-b-2 border-gray-300 appearance-none focus:outline-none focus:ring-0 focus:border-blue-600 peer resize-none"
+                    placeholder=" " required><%= product.description %></textarea>
                 <label for="productDescription"
-                    class="peer-focus:font-medium absolute text-xl text-gray-500 duration-300 transform -translate-y-6 scale-75 top-3 -z-10 origin-[0] peer-focus:start-0 rtl:peer-focus:translate-x-1/4 peer-focus:text-blue-600 peer-placeholder-shown:scale-100 peer-placeholder-shown:translate-y-0 peer-focus:scale-75 peer-focus:-translate-y-6">Product
-                    Description </label>
+                    class="peer-focus:font-medium absolute text-base text-gray-500 duration-300 transform -translate-y-6 scale-75 top-3 -z-10 origin-[0] peer-focus:start-0 peer-focus:text-blue-600 peer-placeholder-shown:scale-100 peer-placeholder-shown:translate-y-0 peer-focus:scale-75 peer-focus:-translate-y-6">Product Description</label>
             </div>
 
-            <div class="grid md:grid-cols-2 md:gap-6">
+            <div class="grid grid-cols-2 gap-4">
                 <!-- Product Price -->
                 <div class="relative z-0 w-full mb-5 group">
-                    <input type="number" name="product[price]" id="productPrice" value="<%= product.price %>"
-                        class="block py-2.5 px-0 w-full text-xl text-black bg-transparent border-0 border-b-2 border-gray-300 appearance-none focus:outline-none focus:ring-0 focus:border-blue-600 peer invalid:[&:not(:placeholder-shown):not(:focus)]:border-red-500"
+                    <input type="number" step="0.01" name="product[price]" id="productPrice" value="<%= product.price %>"
+                        class="block py-2.5 px-0 w-full text-sm text-black bg-transparent border-0 border-b-2 border-gray-300 appearance-none focus:outline-none focus:ring-0 focus:border-blue-600 peer"
                         placeholder=" " required />
                     <label for="productPrice"
-                        class="peer-focus:font-medium absolute text-xl text-gray-500 duration-300 transform -translate-y-6 scale-75 top-3 -z-10 origin-[0] peer-focus:start-0 rtl:peer-focus:translate-x-1/4 peer-focus:text-blue-600 peer-placeholder-shown:scale-100 peer-placeholder-shown:translate-y-0 peer-focus:scale-75 peer-focus:-translate-y-6">Product
-                        Price</label>
+                        class="peer-focus:font-medium absolute text-base text-gray-500 duration-300 transform -translate-y-6 scale-75 top-3 -z-10 origin-[0] peer-focus:start-0 peer-focus:text-blue-600 peer-placeholder-shown:scale-100 peer-placeholder-shown:translate-y-0 peer-focus:scale-75 peer-focus:-translate-y-6">Price (₹)</label>
                 </div>
 
                 <!-- Product Stock -->
                 <div class="relative z-0 w-full mb-5 group">
                     <input type="number" name="product[stock]" id="productStock" value="<%= product.stock %>"
-                    min="0"
-                        class="block py-2.5 px-0 w-full text-xl text-black bg-transparent border-0 border-b-2 border-gray-300 appearance-none focus:outline-none focus:ring-0 focus:border-blue-600 peer invalid:[&:not(:placeholder-shown):not(:focus)]:border-red-500"
+                        min="0"
+                        class="block py-2.5 px-0 w-full text-sm text-black bg-transparent border-0 border-b-2 border-gray-300 appearance-none focus:outline-none focus:ring-0 focus:border-blue-600 peer"
                         placeholder=" " required />
                     <label for="productStock"
-                        class="peer-focus:font-medium absolute text-xl text-gray-500 duration-300 transform -translate-y-6 scale-75 top-3 -z-10 origin-[0] peer-focus:start-0 rtl:peer-focus:translate-x-1/4 peer-focus:text-blue-600 peer-placeholder-shown:scale-100 peer-placeholder-shown:translate-y-0 peer-focus:scale-75 peer-focus:-translate-y-6">Product
-                        Stock</label>
+                        class="peer-focus:font-medium absolute text-base text-gray-500 duration-300 transform -translate-y-6 scale-75 top-3 -z-10 origin-[0] peer-focus:start-0 peer-focus:text-blue-600 peer-placeholder-shown:scale-100 peer-placeholder-shown:translate-y-0 peer-focus:scale-75 peer-focus:-translate-y-6">Stock</label>
                 </div>
             </div>
 
             <!-- Product Category -->
             <div class="relative z-0 w-full mb-5 group py-2">
                 <input type="text" name="product[category]" id="productCategory" value="<%= product.category %>"
-                    class="block py-2.5 px-0 w-full text-xl text-gray-900 bg-transparent border-0 border-b-2 border-gray-300 appearance-none focus:outline-none focus:ring-0 focus:border-blue-600 peer invalid:[&:not(:placeholder-shown):not(:focus)]:border-red-500"
+                    class="block py-2.5 px-0 w-full text-sm text-gray-900 bg-transparent border-0 border-b-2 border-gray-300 appearance-none focus:outline-none focus:ring-0 focus:border-blue-600 peer"
                     placeholder=" " required />
                 <label for="productCategory"
-                    class="peer-focus:font-medium absolute text-xl text-gray-500 duration-300 transform -translate-y-6 scale-75 top-3 -z-10 origin-[0] peer-focus:start-0 rtl:peer-focus:translate-x-1/4 rtl:peer-focus:left-auto peer-focus:text-blue-600 peer-placeholder-shown:scale-100 peer-placeholder-shown:translate-y-0 peer-focus:scale-75 peer-focus:-translate-y-6">Product
-                    Category </label>
+                    class="peer-focus:font-medium absolute text-base text-gray-500 duration-300 transform -translate-y-6 scale-75 top-3 -z-10 origin-[0] peer-focus:start-0 peer-focus:text-blue-600 peer-placeholder-shown:scale-100 peer-placeholder-shown:translate-y-0 peer-focus:scale-75 peer-focus:-translate-y-6">Category</label>
             </div>
 
-            <button type="submit"
-                class="text-white bg-blue-600 hover:bg-blue-700 focus:ring-4 focus:outline-none focus:ring-blue-300 font-medium rounded-lg text-sm w-full sm:w-auto px-5 py-2.5 text-center transition-colors group-invalid:pointer-events-none group-invalid:opacity-30">Update
-                Product</button>
+            <!-- Optional Image Upload -->
+            <div class="w-full mb-6">
+                <label for="productImages" class="block text-sm font-semibold text-gray-700 mb-1.5">Replace Images (Optional)</label>
+                <input type="file" name="product[images]" id="productImages" multiple accept="image/*"
+                    class="block w-full text-sm text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded-xl file:border-0 file:text-sm file:font-semibold file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100 cursor-pointer" />
+                <p class="text-xs text-gray-400 mt-1">Leave empty to keep existing images (Max 5).</p>
+            </div>
+
+            <!-- Action Buttons -->
+            <div class="flex items-center gap-3">
+                <a href="/api/admin/products" class="w-1/2 text-center py-2.5 border border-gray-300 hover:bg-gray-50 text-gray-700 font-medium rounded-xl text-sm transition-colors">
+                    Cancel
+                </a>
+                <button type="submit"
+                    class="w-1/2 text-white bg-blue-600 hover:bg-blue-700 focus:ring-4 focus:outline-none focus:ring-blue-300 font-bold rounded-xl text-sm py-2.5 text-center transition-colors cursor-pointer">
+                    Update Product
+                </button>
+            </div>
         </form>
     </div>
 </body>

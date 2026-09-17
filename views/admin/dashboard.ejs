@@ -17,10 +17,13 @@
         <aside class="w-64 bg-white border-r hidden md:block">
             <div class="p-6 text-2xl font-bold border-b">Admin Panel</div>
             <nav class="p-4 space-y-4">
-                <a href="/api/admin/dashboard" class="block text-gray-700 hover:text-blue-500">Dashboard</a>
-                <a href="#" class="block text-gray-700 hover:text-blue-500">Users</a>
-                <a href="#" class="block text-gray-700 hover:text-blue-500">Products</a>
-                <a href="/api/admin/sales-report" class="block text-gray-700 hover:text-blue-500">Sales Report</a>
+                <a href="/api/admin/dashboard" class="block text-gray-700 hover:text-blue-500 font-medium">Dashboard</a>
+                <a href="/api/admin/users" class="block text-gray-700 hover:text-blue-500 font-medium">Users</a>
+                <a href="/api/admin/products" class="block text-gray-700 hover:text-blue-500 font-medium">Products</a>
+                <a href="/api/admin/orders" class="block text-gray-700 hover:text-blue-500 font-medium">Orders</a>
+                <a href="/api/admin/sales-report" class="block text-gray-700 hover:text-blue-500 font-medium">Sales Report</a>
+                <hr class="border-gray-200 my-2">
+                <a href="/api/products" class="block text-blue-600 hover:text-blue-800 font-medium text-sm">&larr; Return to Store</a>
             </nav>
         </aside>
 
@@ -40,19 +43,19 @@
                 <section class="grid grid-cols-1 md:grid-cols-4 gap-6">
                     <div class="bg-white p-4 shadow rounded-lg">
                         <p class="text-sm text-gray-500">Total Users</p>
-                        <h2 class="text-2xl font-bold">1,230</h2>
+                        <h2 class="text-2xl font-bold"><%= typeof totalUsers !== 'undefined' ? totalUsers.toLocaleString('en-IN') : '0' %></h2>
                     </div>
                     <div class="bg-white p-4 shadow rounded-lg">
                         <p class="text-sm text-gray-500">Total Sales</p>
-                        <h2 class="text-2xl font-bold">&#8377;45,800</h2>
+                        <h2 class="text-2xl font-bold">&#8377;<%= typeof totalSales !== 'undefined' ? totalSales.toLocaleString('en-IN') : '0' %></h2>
                     </div>
                     <div class="bg-white p-4 shadow rounded-lg">
                         <p class="text-sm text-gray-500">Total Orders</p>
-                        <h2 class="text-2xl font-bold">389</h2>
+                        <h2 class="text-2xl font-bold"><%= typeof totalOrders !== 'undefined' ? totalOrders.toLocaleString('en-IN') : '0' %></h2>
                     </div>
                     <div class="bg-white p-4 shadow rounded-lg">
                         <p class="text-sm text-gray-500">Products in Stock</p>
-                        <h2 class="text-2xl font-bold"><%= stocks %></h2>
+                        <h2 class="text-2xl font-bold"><%= typeof stocks !== 'undefined' ? stocks.toLocaleString('en-IN') : '0' %></h2>
                     </div>
                 </section>
 
@@ -67,40 +70,53 @@
                 </section>
 
                 <!-- Recent Orders -->
-                <section class="bg-white p-4 shadow rounded-lg">
-                    <h3 class="text-lg font-semibold mb-4">Recent Orders</h3>
-                    <div class="overflow-x-auto">
-                        <table class="min-w-full table-auto">
-                            <thead>
-                                <tr class="bg-gray-100 text-left text-sm">
-                                    <th class="p-2">Order ID</th>
-                                    <th class="p-2">Customer</th>
-                                    <th class="p-2">Amount</th>
-                                    <th class="p-2">Status</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                <tr class="border-b">
-                                    <td class="p-2">#1023</td>
-                                    <td class="p-2">John Doe</td>
-                                    <td class="p-2">&#8377;150</td>
-                                    <td class="p-2 text-green-600">Delivered</td>
-                                </tr>
-                                <tr class="border-b">
-                                    <td class="p-2">#1024</td>
-                                    <td class="p-2">Jane Smith</td>
-                                    <td class="p-2">&#8377;99</td>
-                                    <td class="p-2 text-yellow-600">Pending</td>
-                                </tr>
-                                <tr>
-                                    <td class="p-2">#1025</td>
-                                    <td class="p-2">Raj Patel</td>
-                                    <td class="p-2">&#8377;210</td>
-                                    <td class="p-2 text-blue-600">Shipped</td>
-                                </tr>
-                            </tbody>
-                        </table>
+                <section class="bg-white p-4 sm:p-6 shadow rounded-2xl border border-gray-100">
+                    <div class="flex items-center justify-between mb-4">
+                        <h3 class="text-lg font-bold text-gray-800">Recent Customer Orders</h3>
+                        <a href="/api/admin/orders" class="text-xs font-semibold text-blue-600 hover:text-blue-800 transition">View All Orders &rarr;</a>
                     </div>
+                    <% if (!recentOrders || recentOrders.length === 0) { %>
+                        <div class="py-8 text-center text-gray-400 text-sm">
+                            No orders placed yet.
+                        </div>
+                    <% } else { %>
+                        <div class="overflow-x-auto">
+                            <table class="min-w-full table-auto text-sm">
+                                <thead>
+                                    <tr class="bg-gray-50 text-left text-xs font-bold uppercase tracking-wider text-gray-400">
+                                        <th class="p-3">Order ID</th>
+                                        <th class="p-3">Customer</th>
+                                        <th class="p-3">Amount</th>
+                                        <th class="p-3">Payment</th>
+                                        <th class="p-3">Status</th>
+                                        <th class="p-3 text-right">Action</th>
+                                    </tr>
+                                </thead>
+                                <tbody class="divide-y divide-gray-100">
+                                    <% for(let order of recentOrders) { %>
+                                        <tr class="hover:bg-gray-50/60 transition">
+                                            <td class="p-3 font-mono text-xs font-semibold text-gray-700"><%= String(order._id).slice(-8) %>...</td>
+                                            <td class="p-3 font-medium text-gray-900"><%= (order.buyer && order.buyer.name) ? order.buyer.name : ((order.buyer && order.buyer.username) ? order.buyer.username : 'Customer') %></td>
+                                            <td class="p-3 font-bold text-gray-900">&#8377;<%= order.totalAmount ? order.totalAmount.toLocaleString('en-IN') : '0' %></td>
+                                            <td class="p-3">
+                                                <span class="text-xs font-bold px-2 py-0.5 rounded-full <%= order.paymentStatus === 'Paid' ? 'bg-green-50 text-green-700' : 'bg-amber-50 text-amber-700' %>">
+                                                    <%= order.paymentStatus %>
+                                                </span>
+                                            </td>
+                                            <td class="p-3">
+                                                <span class="text-xs font-bold px-2 py-0.5 rounded-full bg-blue-50 text-blue-700">
+                                                    <%= order.orderStatus || 'Placed' %>
+                                                </span>
+                                            </td>
+                                            <td class="p-3 text-right">
+                                                <a href="/api/payment/confirmation/<%= order._id %>" class="text-xs font-bold text-blue-600 hover:text-blue-800 transition">View Receipt</a>
+                                            </td>
+                                        </tr>
+                                    <% } %>
+                                </tbody>
+                            </table>
+                        </div>
+                    <% } %>
                 </section>
 
             </main>

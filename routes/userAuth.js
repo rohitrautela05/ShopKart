@@ -5,17 +5,24 @@ const { storage } = require("../cloudConfig");
 const upload = multer({ storage });
 const controllers = require("../controllers/userAuth"); 
 const { validateUser, redirectUrl } = require("../middleware/middleware");
+const { authLimiter, otpLimiter } = require("../utility/rateLimiter");
 
 // --- Register Routes ---
 router.route("/register")
     .get(controllers.renderRegisterForm)
-    .post(upload.single('user[image]'), validateUser, controllers.registerUser);
+    .post(authLimiter, upload.single('user[image]'), validateUser, controllers.registerUser);
+
+// --- Email Verification Routes ---
+router.route("/verify-email")
+    .get(controllers.renderVerifyEmailForm)
+    .post(otpLimiter, controllers.verifyEmail);
+
+router.post("/verify-email/resend", otpLimiter, controllers.resendVerificationOtp);
 
 // --- Login Routes ---
 router.route("/login")
     .get(controllers.renderLoginForm)
-    // NOTE: If using Passport.js, add passport.authenticate('local', { failureRedirect: '/login', failureFlash: true }) before your controller
-    .post(redirectUrl, controllers.loginUser);
+    .post(authLimiter, redirectUrl, controllers.loginUser);
 
 // --- Logout Route ---
 router.post("/logout", controllers.logout);

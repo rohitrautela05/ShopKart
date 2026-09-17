@@ -16,7 +16,7 @@ module.exports.validateUser = (req, res, next) => {
     let { error } = userSchema.validate(req.body);
     if (error) {
         req.flash("error", error.details[0].message);
-        return res.redirect("/api/user/register");
+        return res.redirect("/api/auth/register");
     }
     return next();
 };
@@ -64,18 +64,37 @@ module.exports.redirectUrl = (req, res, next) => {
 module.exports.isOwner = async (req, res, next) => {
     try {
         let { id } = req.params;
-        let product = await Product.findById(id);
         let currUser = req.session.user;
-        
-        // Safety check to ensure currUser and product exist before comparing IDs
-        if (!currUser || !product || String(product.owner._id) !== String(currUser._id)) {
-            req.flash("error", "You are not the Owner of the Product");
-            return res.redirect(`/product/${id}`);
+
+        if (!currUser) {
+            req.flash("error", "You must be logged in.");
+            return res.redirect("/api/auth/login");
+        }
+
+        if (!id || !Product.base.Types.ObjectId.isValid(id)) {
+            req.flash("error", "Invalid product ID.");
+            return res.redirect("/api/products");
+        }
+
+        let product = await Product.findById(id);
+        if (!product) {
+            req.flash("error", "Product not found.");
+            return res.redirect("/api/products");
+        }
+
+        // Support both raw ObjectId and populated owner object
+        const ownerId = product.owner && product.owner._id ? product.owner._id : product.owner;
+        const isUserOwner = ownerId && String(ownerId) === String(currUser._id);
+        const isUserAdmin = currUser.role === "admin";
+
+        if (!isUserOwner && !isUserAdmin) {
+            req.flash("error", "You do not have permission for this product.");
+            return res.redirect("/api/products");
         }
         return next();
     } catch (err) {
         console.error(err);
-        req.flash("error", "Product not found.");
+        req.flash("error", "Error checking product ownership.");
         return res.redirect("/api/products");
     }
 };

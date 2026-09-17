@@ -12,24 +12,55 @@ const dbUrl = process.env.MONGODB_ATLAS_URI;
 const ExpressError = require("./utility/ExpressError");
 const { Buyer } = require("./models/User");
 
+const isProduction = process.env.NODE_ENV === "production";
+
+// Safe session secret handling
+let sessionSecret = process.env.SESSION_SECRET;
+if (!sessionSecret) {
+    if (isProduction) {
+        throw new Error("FATAL: SESSION_SECRET environment variable is required in production mode.");
+    }
+    // Stable development secret (avoids invalidating sessions on every server restart)
+    sessionSecret = "shopkart-default-development-session-secret-key-987654";
+}
+
+if (isProduction) {
+    app.set("trust proxy", 1);
+}
+
 let sessionOptions = {
     store: MongoStore.create({
         mongoUrl: dbUrl,
     }),
-    secret: "dafsdfasdfasd",
+    secret: sessionSecret,
     resave: false,
-    saveUninitialized: true,
+    saveUninitialized: false,
     cookie: {
-        httpOnly: true, secure: false, maxAge: 7 * 24 * 60 * 60 * 1000,
+        httpOnly: true,
+        sameSite: "lax",
+        secure: isProduction,
+        maxAge: 7 * 24 * 60 * 60 * 1000,
     }
-}
+};
 
-app.use(session(sessionOptions))
-app.use(flash())
+// Serve static files
+app.use(express.static(path.join(__dirname, "public")));
+
+// Body Parsers & Method Override (Must precede session, CSRF, and routes)
+app.use(express.urlencoded({ extended: true }));
+app.use(express.json());
+app.use(methodOverride("_method"));
+
+app.use(session(sessionOptions));
+app.use(flash());
+
+// Session-bound CSRF Protection
+const { csrfProtection } = require("./utility/csrf");
+app.use(csrfProtection);
 
 // Routes
-const userAuthRoutes = require("./routes/userAuth")
-const userAccountRoutes = require("./routes/userAccount")
+const userAuthRoutes = require("./routes/userAuth");
+const userAccountRoutes = require("./routes/userAccount");
 const productRoutes = require("./routes/product");
 const sellerRoutes = require("./routes/seller");
 const cartRoutes = require("./routes/cart");
@@ -38,7 +69,7 @@ const reviewRoutes = require("./routes/review");
 const addressRoutes = require("./routes/address");
 const adminRoutes = require("./routes/admin");
 const paymentRoutes = require("./routes/payment");  
-app.use(express.static(path.join(__dirname, "public")));
+
 // use ejs-locals for all ejs templates:
 app.engine('ejs', ejsMate);
 
@@ -57,60 +88,40 @@ async function main() {
     await mongoose.connect(dbUrl);
 }
 
-
-
-app.get("/test-session", (req, res) => {
-    res.json(req.session.user);
-});
-
-
-
-app.use(methodOverride("_method"))
 app.use(async (req, res, next) => {
     res.locals.currUser = req.session.user;
     res.locals.error = req.flash("error");
     res.locals.success = req.flash("success");
+    res.locals.cartItems = 0;
+    res.locals.wishlistItems = 0;
 
-    if(process.env.RAZORPAY_KEY_ID){
-        res.locals.keyId = process.env.RAZORPAY_KEY_ID;
-    }
+    // Performance optimization: Only lookup badge counts for GET requests rendering pages
+    // Mutating requests (POST, PUT, DELETE) immediately redirect, so fetching counts is wasted overhead
+    if (req.method === "GET" && res.locals.currUser && res.locals.currUser.role === "buyer") {
+        try {
+            const buyer = await Buyer.findById(req.session.user._id)
+                .select("cart wishlist")
+                .populate({ path: "cart", select: "items" })
+                .populate({ path: "wishlist", select: "items" })
+                .lean();
 
-    if (res.locals.currUser) {
-        if (req.session.user.role === "buyer") {
-            let buyer = await Buyer.findById(req.session.user._id).populate("cart").populate("wishlist");
-            if (buyer.cart) {
-                res.locals.cartItems = buyer.cart.items.length;
-            }else{
-                res.locals.cartItems = 0;
+            if (buyer && buyer.cart && Array.isArray(buyer.cart.items)) {
+                res.locals.cartItems = buyer.cart.items.filter(item => item !== null).length;
             }
-            if (buyer.wishlist) {
-                res.locals.wishlistItems = buyer.wishlist.items.length;
-            } else {
-                res.locals.wishlistItems = 0;
+            if (buyer && buyer.wishlist && Array.isArray(buyer.wishlist.items)) {
+                res.locals.wishlistItems = buyer.wishlist.items.filter(item => item !== null).length;
             }
+        } catch (err) {
+            console.error("Session buyer lookup error:", err);
         }
     }
 
     next();
-})
-// Server static files
-app.use(express.static(path.join(__dirname, "/public")))
-
-// Parse URLencoded data
-app.use(express.urlencoded({ extended: true }));
-app.use(express.json())
+});
 
 app.get("/", (req, res) => {
-    res.redirect("/api/products")
-})
-
-// app.use("/api/admin" , async (req, res, next) => {
-//     let {apiKey} = req.query;
-//     if(apiKey==="asdfasdfsdsdfsdf"){
-//        return next();
-//     }
-//     return next(new ExpressError("Wrong API Key" , 401))
-// })
+    res.redirect("/api/products");
+});
 
 // User Payment
 app.use("/api/payment/" , paymentRoutes)
@@ -156,9 +167,11 @@ app.use((req, res, next) => {
 
 // Error Handling Middleware
 app.use((err, req, res, next) => {
-    let { message = "Error Ocurred", statusCode = 500 } = err;
-    console.log(err)
-    res.status(statusCode).render("error.ejs", { message })
+    let { message = "An error occurred", statusCode = 500 } = err;
+    if (statusCode >= 500) {
+        console.error("Internal Server Error:", err);
+    }
+    res.status(statusCode).render("error.ejs", { message, statusCode });
 });
 
 
@@ -167,7 +180,7 @@ app.use((err, req, res, next) => {
 
 const PORT = process.env.PORT || 8080;
 app.listen(PORT, () => {
-    console.log(`Server is listing on PORT 8080`)
+    console.log(`Server is listening on PORT ${PORT}`);
 });
 
 

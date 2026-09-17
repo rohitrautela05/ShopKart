@@ -1,25 +1,30 @@
-<% layout("/boilerplate/boilerplate.ejs") -%>
-<div class="flex items-center justify-center pb-100">
-    <div id="alert-2"
-        class="flex items-center p-4 w-120 m-4 text-red-800 rounded-lg bg-red-50 dark:bg-red-200 dark:text-red-500"
-        role="alert">
-        <svg class="shrink-0 w-4 h-4" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" fill="currentColor"
-            viewBox="0 0 20 20">
-            <path
-                d="M10 .5a9.5 9.5 0 1 0 9.5 9.5A9.51 9.51 0 0 0 10 .5ZM9.5 4a1.5 1.5 0 1 1 0 3 1.5 1.5 0 0 1 0-3ZM12 15H8a1 1 0 0 1 0-2h1v-3H8a1 1 0 0 1 0-2h2a1 1 0 0 1 1 1v4h1a1 1 0 0 1 0 2Z" />
-        </svg>
-        <span class="sr-only">Info</span>
-        <div class="ms-3 text-sm font-medium">
-            <span class="font-medium">Error:</span>
-            <%= message %>
+<% layout("./boilerplate/boilerplate.ejs") -%>
+
+<div class="min-h-[70vh] flex items-center justify-center py-16 px-4 font-sans">
+    <div class="max-w-md w-full text-center bg-white p-8 sm:p-10 rounded-3xl shadow-sm border border-gray-100">
+        <div class="w-20 h-20 bg-rose-50 text-rose-500 rounded-3xl flex items-center justify-center mx-auto mb-6 text-3xl shadow-inner">
+            <i class="fa-solid fa-triangle-exclamation"></i>
         </div>
-        <button type="button"
-            class="ms-auto -mx-1.5 -my-1.5 bg-red-50 text-red-500 rounded-lg p-1.5 hover:bg-red-200 inline-flex items-center justify-center h-8 w-8 dark:bg-transparent dark:text-red-800"
-            data-dismiss-target="#alert-2" aria-label="Close">
-            <span class="sr-only">Close</span>
-            <svg class="w-3 h-3" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 14 14">
-                <path stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                    d="m1 1 6 6m0 0 6 6M7 7l6-6M7 7l-6 6" />
-            </svg>
-        </button>
+
+        <span class="text-xs font-bold uppercase tracking-widest text-rose-500 bg-rose-50 px-3 py-1 rounded-full border border-rose-100">
+            Error <%= typeof statusCode !== 'undefined' ? statusCode : 500 %>
+        </span>
+
+        <h1 class="text-2xl sm:text-3xl font-extrabold text-gray-900 mt-4 tracking-tight">
+            <%= (typeof statusCode !== 'undefined' && statusCode === 404) ? 'Page Not Found' : 'Something Went Wrong' %>
+        </h1>
+
+        <p class="text-gray-500 text-sm mt-2 leading-relaxed">
+            <%= message || "The requested resource could not be found or an unexpected error occurred." %>
+        </p>
+
+        <div class="mt-8 flex flex-col sm:flex-row gap-3 justify-center">
+            <a href="/api/products" class="inline-flex items-center justify-center gap-2 bg-blue-600 hover:bg-blue-700 text-white font-semibold px-6 py-2.5 rounded-xl text-sm transition shadow-sm">
+                <i class="fa-solid fa-house text-xs"></i> Return Home
+            </a>
+            <button onclick="window.history.back()" class="inline-flex items-center justify-center gap-2 bg-gray-50 hover:bg-gray-100 text-gray-700 font-semibold px-5 py-2.5 rounded-xl text-sm transition border border-gray-200 cursor-pointer">
+                <i class="fa-solid fa-arrow-left text-xs"></i> Go Back
+            </button>
+        </div>
     </div>
+</div>

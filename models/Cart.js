@@ -1,19 +1,72 @@
 const mongoose = require("mongoose");
-const {Schema , model} = mongoose;
+const { Schema, model } = mongoose;
+
+const cartItemSchema = new Schema({
+    product: {
+        type: Schema.Types.ObjectId,
+        ref: "Product",
+        required: true
+    },
+    quantity: {
+        type: Number,
+        default: 1,
+        min: 1
+    }
+}, { _id: true });
+
+function migrateLegacyCartItems(rawItems) {
+    if (!Array.isArray(rawItems)) return [];
+    const itemMap = new Map();
+
+    for (const item of rawItems) {
+        if (!item) continue;
+        let prodId;
+        let qty = 1;
+
+        if (typeof item === 'object' && item !== null && item.product) {
+            prodId = String(item.product._id || item.product);
+            qty = Math.max(1, parseInt(item.quantity, 10) || 1);
+        } else {
+            // Legacy raw ObjectId or subdoc where product was missing
+            prodId = String(item._id || item);
+            qty = (item && item.quantity) ? Math.max(1, parseInt(item.quantity, 10) || 1) : 1;
+        }
+
+        if (mongoose.Types.ObjectId.isValid(prodId)) {
+            if (itemMap.has(prodId)) {
+                itemMap.set(prodId, itemMap.get(prodId) + qty);
+            } else {
+                itemMap.set(prodId, qty);
+            }
+        }
+    }
+
+    return Array.from(itemMap.entries()).map(([productId, quantity]) => ({
+        product: new mongoose.Types.ObjectId(productId),
+        quantity
+    }));
+}
 
 const cartSchema = new Schema({
-    items: [
-        {
-            type: Schema.Types.ObjectId,
-            ref: "Product"
-        }
-    ],
+    items: [cartItemSchema],
     user: {
         type: Schema.Types.ObjectId,
         ref: "Buyer"
     }
 });
 
-const Cart = model("Cart" , cartSchema);
+// Hook to seamlessly transform legacy cart documents upon retrieval from MongoDB
+cartSchema.pre("init", function(rawDoc) {
+    if (rawDoc && Array.isArray(rawDoc.items)) {
+        rawDoc.items = migrateLegacyCartItems(rawDoc.items);
+    }
+});
+
+// Index user for fast buyer cart lookup
+cartSchema.index({ user: 1 });
+
+const Cart = model("Cart", cartSchema);
+Cart.migrateLegacyCartItems = migrateLegacyCartItems;
 
 module.exports = Cart;
+module.exports.migrateLegacyCartItems = migrateLegacyCartItems;

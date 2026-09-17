@@ -2,7 +2,6 @@ const mongoose = require("mongoose");
 const { Schema } = mongoose;
 
 const orderSchema = new Schema({
-
     buyer: {
         type: Schema.Types.ObjectId,
         ref: "User",
@@ -18,37 +17,76 @@ const orderSchema = new Schema({
             },
             quantity: {
                 type: Number,
-                required: true
+                required: true,
+                min: 1
             },
             price: {
                 type: Number,
-                required: true 
+                required: true,
+                min: 0
             }
         }
     ],
 
     totalAmount: {
         type: Number,
-        required: true
+        required: true,
+        min: 0
+    },
+
+    shippingAddress: {
+        name: { type: String, required: true },
+        address: { type: String, required: true },
+        city: { type: String, required: true },
+        state: { type: String, required: true },
+        zip_code: { type: Number, required: true },
+        country: { type: String, default: "India" },
+        mobile_number: { type: Number }
     },
 
     paymentMethod: {
         type: String,
-        default: "Fake Payment Gateway"
+        enum: ["Card", "UPI", "EMI", "Cash on Delivery", "COD", "Fake Payment Gateway"],
+        required: true,
+        default: "Cash on Delivery"
     },
 
     paymentStatus: {
         type: String,
-        enum: ["Pending", "Paid", "Failed","Refund Received"],
-        default: "Paid"
+        enum: ["Pending", "Processing", "Paid", "Failed", "Refunded", "Refund Received"],
+        default: "Pending"
     },
 
     orderStatus: {
         type: String,
         enum: ["Placed", "Packed", "Shipped", "Delivered", "Cancelled"],
         default: "Placed"
+    },
+
+    // Simulated transaction metadata (No sensitive data: no full card numbers, CVVs, or credentials)
+    transactionId: {
+        type: String
+    },
+    maskedCard: {
+        type: String // e.g. "**** **** **** 1234"
+    },
+    emiDuration: {
+        type: Number // e.g. 3, 6, 9, 12 months
+    },
+    emiMonthlyAmount: {
+        type: Number
     }
 
 }, { timestamps: true });
+
+// Database Indexes
+// 1. Accelerates buyer order history: Order.find({ buyer }).sort({ createdAt: -1 })
+orderSchema.index({ buyer: 1, createdAt: -1 });
+
+// 2. Accelerates seller order queries: Order.find({ "items.product": { $in: sellerProductIds } })
+orderSchema.index({ "items.product": 1 });
+
+// 3. Accelerates order status filtering
+orderSchema.index({ orderStatus: 1 });
 
 module.exports = mongoose.model("Order", orderSchema);

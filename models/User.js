@@ -5,12 +5,40 @@ const bcrypt = require("bcrypt");
 const userSchema = new Schema({
     username: { type: String, required: true, unique: true },
     name: { type: String, required: true },
-    email: { type: String, required: true },
+    email: { type: String, required: true, lowercase: true, trim: true },
     password: { type: String, required: true },
     role: { type: String, enum: ['admin', 'seller', 'buyer'], required: true },
     image: {
         filename: String,
         url: String,
+    },
+    emailVerified: {
+        type: Boolean,
+        default: false
+    },
+    verificationOtpHash: {
+        type: String,
+        default: null
+    },
+    verificationOtpExpiresAt: {
+        type: Date,
+        default: null
+    },
+    verificationOtpAttempts: {
+        type: Number,
+        default: 0
+    },
+    resetOtpHash: {
+        type: String,
+        default: null
+    },
+    resetOtpExpiresAt: {
+        type: Date,
+        default: null
+    },
+    resetOtpAttempts: {
+        type: Number,
+        default: 0
     }
 }, { discriminatorKey: 'role', timestamps: true })
 
@@ -26,6 +54,9 @@ userSchema.pre('save', async function (next) {
 userSchema.methods.validatePassword = async function (candidatePassword) {
     return await bcrypt.compare(candidatePassword, this.password);
 };
+
+// Index email for fast login and password reset lookups
+userSchema.index({ email: 1 }, { unique: true });
 
 const User = mongoose.model("User", userSchema);
 
@@ -76,7 +107,11 @@ const buyerSchema = new Schema({
                 required: true,
             }
         }
-    ]
+    ],
+    orderProcessingLock: {
+        type: Boolean,
+        default: false
+    }
 });
 
 const Buyer = User.discriminator('buyer', buyerSchema);

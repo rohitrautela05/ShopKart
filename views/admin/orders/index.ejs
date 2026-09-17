@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Admin - All Orders</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.7.2/css/all.min.css" crossorigin="anonymous" />
+</head>
+<body class="bg-gray-100 text-gray-800 font-sans">
+  <div class="max-w-6xl mx-auto p-4 sm:p-6 min-h-screen">
+    
+    <!-- Top Bar -->
+    <div class="flex items-center justify-between mb-8 pb-4 border-b border-gray-200">
+      <div>
+        <h1 class="text-2xl sm:text-3xl font-extrabold text-gray-900 tracking-tight flex items-center gap-3">
+          <i class="fa-solid fa-boxes-packing text-blue-600"></i> All Customer Orders
+        </h1>
+        <p class="text-xs sm:text-sm text-gray-500 mt-1">
+          Monitor and track all customer orders across ShopKart.
+        </p>
+      </div>
+      <a href="/api/admin/dashboard" class="px-4 py-2 bg-white border border-gray-300 text-gray-700 text-sm font-semibold rounded-xl hover:bg-gray-50 transition-colors shadow-xs">
+        &larr; Back to Dashboard
+      </a>
+    </div>
+
+    <!-- Orders List -->
+    <div class="space-y-4">
+      <% if (!orders || orders.length === 0) { %>
+        <div class="bg-white p-12 rounded-2xl text-center text-gray-500 shadow-sm border border-gray-200">
+          <div class="w-16 h-16 bg-blue-50 text-blue-600 rounded-full flex items-center justify-center text-2xl mx-auto mb-3">
+            <i class="fa-solid fa-box-open"></i>
+          </div>
+          <h3 class="text-lg font-bold text-gray-800">No orders found</h3>
+          <p class="text-sm text-gray-400 mt-1">Orders placed by customers will appear here.</p>
+        </div>
+      <% } else { %>
+        <% for(let order of orders) { %>
+          <div class="bg-white rounded-2xl shadow-sm border border-gray-200 overflow-hidden hover:shadow-md transition-shadow">
+            
+            <!-- Order Header -->
+            <div class="bg-gray-50/80 px-5 py-4 border-b border-gray-100 flex flex-wrap items-center justify-between gap-4 text-xs sm:text-sm">
+              <div class="space-y-0.5">
+                <span class="text-[11px] font-bold uppercase tracking-wider text-gray-400 block">Order ID</span>
+                <span class="font-mono font-semibold text-gray-800"><%= order._id %></span>
+              </div>
+
+              <div class="space-y-0.5">
+                <span class="text-[11px] font-bold uppercase tracking-wider text-gray-400 block">Customer</span>
+                <span class="font-semibold text-gray-900"><%= (order.buyer && order.buyer.name) ? order.buyer.name : ((order.buyer && order.buyer.username) ? order.buyer.username : 'Customer') %></span>
+                <span class="text-gray-400 block text-[11px]"><%= (order.buyer && order.buyer.email) ? order.buyer.email : '' %></span>
+              </div>
+
+              <div class="space-y-0.5">
+                <span class="text-[11px] font-bold uppercase tracking-wider text-gray-400 block">Ordered On</span>
+                <span class="font-medium text-gray-700"><%= new Date(order.createdAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }) %></span>
+              </div>
+
+              <div class="space-y-0.5 text-right">
+                <span class="text-[11px] font-bold uppercase tracking-wider text-gray-400 block">Total Amount</span>
+                <span class="text-base font-black text-gray-900">&#8377;<%= order.totalAmount ? order.totalAmount.toLocaleString('en-IN') : '0' %></span>
+              </div>
+            </div>
+
+            <!-- Order Body / Items summary -->
+            <div class="p-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+              <div class="space-y-1.5 flex-1">
+                <div class="flex items-center gap-2">
+                  <span class="text-xs font-bold px-2.5 py-1 rounded-full <%= order.paymentStatus === 'Paid' ? 'bg-green-50 text-green-700 border border-green-200' : 'bg-amber-50 text-amber-700 border border-amber-200' %>">
+                    <i class="fa-solid <%= order.paymentStatus === 'Paid' ? 'fa-check-circle' : 'fa-clock' %> text-[10px]"></i> <%= order.paymentStatus %> (<%= order.paymentMethod %>)
+                  </span>
+                  <span class="text-xs font-bold px-2.5 py-1 rounded-full bg-blue-50 text-blue-700 border border-blue-200">
+                    <%= order.orderStatus || 'Placed' %>
+                  </span>
+                  <span class="text-xs text-gray-500 font-medium">
+                    <%= (order.items && order.items.length) || 0 %> <%= (order.items && order.items.length === 1) ? 'item' : 'items' %>
+                  </span>
+                </div>
+
+                <p class="text-xs text-gray-500 pt-1">
+                  Deliver to: <strong class="text-gray-700"><%= order.shippingAddress?.name || 'Customer' %></strong>, <%= order.shippingAddress?.city || '' %>, <%= order.shippingAddress?.state || '' %> - <%= order.shippingAddress?.zip_code || '' %>
+                </p>
+              </div>
+
+              <div class="flex items-center gap-3 shrink-0">
+                <a href="/api/payment/confirmation/<%= order._id %>" class="px-4 py-2 bg-blue-50 hover:bg-blue-100 text-blue-700 font-bold rounded-xl text-xs transition flex items-center gap-1.5">
+                  <i class="fa-solid fa-file-invoice text-xs"></i> View Receipt
+                </a>
+              </div>
+            </div>
+
+          </div>
+        <% } %>
+      <% } %>
+    </div>
+
+    <!-- Server-Side Pagination Controls -->
+    <% if (typeof totalPages !== 'undefined' && totalPages > 1) { %>
+      <div class="mt-8 flex flex-col sm:flex-row items-center justify-between gap-4 bg-white p-4 sm:p-5 rounded-2xl shadow-sm border border-gray-200 text-sm">
+        <span class="text-gray-500 font-medium text-xs sm:text-sm">
+          Showing page <strong class="text-gray-900"><%= currentPage %></strong> of <strong class="text-gray-900"><%= totalPages %></strong> (<%= totalOrders %> total orders)
+        </span>
+        <div class="flex items-center gap-2">
+          <% if (currentPage > 1) { %>
+            <a href="/api/admin/orders?page=<%= currentPage - 1 %>&limit=<%= limit %>" class="px-3.5 py-2 bg-white border border-gray-200 text-gray-700 font-semibold rounded-xl hover:bg-gray-50 transition shadow-2xs text-xs sm:text-sm">
+              &larr; Previous
+            </a>
+          <% } else { %>
+            <span class="px-3.5 py-2 border border-gray-200 text-gray-300 font-semibold rounded-xl cursor-not-allowed text-xs sm:text-sm">
+              &larr; Previous
+            </span>
+          <% } %>
+
+          <span class="px-3.5 py-2 bg-blue-50 text-blue-700 font-extrabold rounded-xl border border-blue-200 text-xs sm:text-sm">
+            <%= currentPage %>
+          </span>
+
+          <% if (currentPage < totalPages) { %>
+            <a href="/api/admin/orders?page=<%= currentPage + 1 %>&limit=<%= limit %>" class="px-3.5 py-2 bg-white border border-gray-200 text-gray-700 font-semibold rounded-xl hover:bg-gray-50 transition shadow-2xs text-xs sm:text-sm">
+              Next &rarr;
+            </a>
+          <% } else { %>
+            <span class="px-3.5 py-2 border border-gray-200 text-gray-300 font-semibold rounded-xl cursor-not-allowed text-xs sm:text-sm">
+              Next &rarr;
+            </span>
+          <% } %>
+        </div>
+      </div>
+    <% } %>
+
+  </div>
+</body>
+</html>

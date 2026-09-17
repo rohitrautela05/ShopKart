@@ -4,27 +4,39 @@ const { Schema, model } = mongoose;
 const productSchema = new Schema({
     title: {
         type: String,
+        required: true,
+        trim: true
     },
     description: {
         type: String,
+        trim: true
     },
     price: {
         type: Number,
+        required: true,
+        min: 0
     },
     discountPercentage: {
         type: Number,
-        default: 0
+        default: 0,
+        min: 0,
+        max: 100
     },
     discountPrice: {
         type: Number,
-        default: null
+        default: null,
+        min: 0
     },
     stock: {
         type: Number,
+        required: true,
+        min: 0,
+        default: 0
     },
     sold: {
         type: Number,
-        default: 0 // Tracks total units sold
+        default: 0,
+        min: 0
     },
     image: [
         {
@@ -35,15 +47,41 @@ const productSchema = new Schema({
     ],
     category: {
         type: String,
+        trim: true,
+        default: "General"
     },
     reviews: [
-        {type: Schema.Types.ObjectId, ref: "Review"}
+        { type: Schema.Types.ObjectId, ref: "Review" }
     ],
     owner: {
         type: Schema.Types.ObjectId,
-        ref: "User"
+        ref: "User",
+        required: true
     }
+}, { timestamps: true });
+
+// Pre-save hook: Keep discountPrice in sync with price and discountPercentage
+productSchema.pre("save", function (next) {
+    if (this.price !== undefined && this.discountPercentage !== undefined) {
+        if (this.discountPercentage > 0) {
+            const calc = this.price - (this.price * (this.discountPercentage / 100));
+            this.discountPrice = Math.round(calc * 100) / 100;
+        } else {
+            this.discountPrice = null;
+        }
+    }
+    next();
 });
+
+// Database Indexes
+// 1. Speeds up seller queries: Product.find({ owner: sellerId })
+productSchema.index({ owner: 1 });
+
+// 2. Speeds up category browsing: Product.find({ category })
+productSchema.index({ category: 1 });
+
+// 3. Powers text searches on title and category
+productSchema.index({ title: "text", category: "text" });
 
 const Product = model("Product", productSchema);
 

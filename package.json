@@ -5,9 +5,10 @@
   "name": "shopkart",
   "version": "1.0.0",
   "description": "This is  a e-commerce website we will be building",
-  "main": "index.js",
+  "main": "app.js",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "start": "node app.js",
+    "test": "node test.js"
   },
   "author": "Rohit Rautela",
   "license": "ISC",
@@ -29,7 +30,6 @@
     "multer-storage-cloudinary": "^2.2.1",
     "nodemailer": "^7.0.3",
     "postcss-cli": "^11.0.1",
-    "razorpay": "^2.9.6",
     "tailwindcss": "^4.1.7"
   },
   "devDependencies": {

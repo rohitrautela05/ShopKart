@@ -1,0 +1,440 @@
+<% layout("./boilerplate/boilerplate.ejs") -%>
+
+<div class="container mx-auto px-4 sm:p-6 max-w-6xl min-h-screen pb-16">
+  <!-- Header -->
+  <div class="mb-8">
+    <h1 class="text-2xl sm:text-3xl font-bold text-gray-800 flex items-center gap-3">
+      <i class="fa-solid fa-lock text-indigo-600"></i> Checkout & Payment
+    </h1>
+    <p class="text-gray-500 text-sm mt-1">Review your order, select shipping address, and choose a payment method.</p>
+  </div>
+
+  <!-- Simulated Notice Banner -->
+  <div class="mb-8 p-4 bg-indigo-50 border border-indigo-200 rounded-2xl flex items-start gap-3 shadow-2xs">
+    <div class="w-8 h-8 rounded-full bg-indigo-100 text-indigo-700 flex items-center justify-center shrink-0 mt-0.5">
+      <i class="fa-solid fa-circle-info text-sm"></i>
+    </div>
+    <div class="text-sm">
+      <h4 class="font-bold text-indigo-900">Demo Payment Gateway — Simulation Only</h4>
+      <p class="text-indigo-700 mt-0.5">
+        No real money will be charged. Do not enter real credit card numbers or banking passwords.
+      </p>
+    </div>
+  </div>
+
+  <form action="/api/payment/process" method="POST" id="checkoutForm">
+    <input type="hidden" name="_csrf" value="<%= typeof csrfToken !== 'undefined' ? csrfToken : '' %>">
+    <input type="hidden" name="orderToken" value="<%= typeof orderToken !== 'undefined' ? orderToken : '' %>">
+
+    <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
+      
+      <!-- Left Column: Address & Payment Methods -->
+      <div class="lg:col-span-2 space-y-6">
+
+        <!-- 1. Shipping Address Section -->
+        <div class="bg-white rounded-2xl shadow-sm border border-gray-200 p-6">
+          <h2 class="text-lg font-bold text-gray-900 mb-4 flex items-center gap-2">
+            <span class="w-6 h-6 rounded-full bg-blue-600 text-white text-xs flex items-center justify-center font-bold">1</span>
+            <span>Shipping Address</span>
+          </h2>
+
+          <!-- Saved Addresses (if any) -->
+          <% if (savedAddresses && savedAddresses.length > 0) { %>
+            <div class="mb-4 space-y-3">
+              <label class="block text-xs font-semibold text-gray-500 uppercase tracking-wider">Select Saved Address</label>
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3" id="savedAddressList">
+                <% savedAddresses.forEach((addr, idx) => { %>
+                  <label class="relative flex items-start p-4 border rounded-xl cursor-pointer transition-all hover:bg-gray-50 <%= idx === 0 ? 'border-blue-500 bg-blue-50/40' : 'border-gray-200' %>">
+                    <input 
+                      type="radio" 
+                      name="addressId" 
+                      value="<%= addr._id %>" 
+                      class="mt-1 text-blue-600 focus:ring-blue-500"
+                      <%= idx === 0 ? 'checked' : '' %>
+                      onchange="toggleNewAddressFields(false)"
+                    >
+                    <div class="ml-3 text-sm">
+                      <div class="font-bold text-gray-900"><%= addr.name %></div>
+                      <div class="text-gray-600 text-xs mt-1 leading-relaxed"><%= addr.address %>, <%= addr.city %>, <%= addr.state %> - <%= addr.zip_code %></div>
+                      <% if (addr.mobile_number) { %>
+                        <div class="text-gray-500 text-xs mt-1">📞 <%= addr.mobile_number %></div>
+                      <% } %>
+                    </div>
+                  </label>
+                <% }) %>
+              </div>
+            </div>
+
+            <div class="text-center py-2">
+              <button 
+                type="button" 
+                id="btnToggleNewAddr" 
+                onclick="toggleNewAddressFields(true)" 
+                class="text-xs text-blue-600 hover:text-blue-800 font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+              >
+                <i class="fa-solid fa-plus text-xs"></i> Or Enter a Different Shipping Address
+              </button>
+            </div>
+          <% } %>
+
+          <!-- Manual / New Address Form -->
+          <div id="newAddressContainer" class="<%= (savedAddresses && savedAddresses.length > 0) ? 'hidden' : 'block' %> mt-4 pt-4 border-t border-gray-100">
+            <h3 class="text-sm font-bold text-gray-800 mb-3">Recipient Details</h3>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div>
+                <label class="block text-xs font-medium text-gray-700 mb-1">Full Name *</label>
+                <input type="text" name="shippingName" id="shippingName" value="<%= buyer.name || '' %>" placeholder="John Doe" class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none">
+              </div>
+              <div>
+                <label class="block text-xs font-medium text-gray-700 mb-1">Mobile Number</label>
+                <input type="tel" name="shippingPhone" id="shippingPhone" placeholder="9876543210" class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none">
+              </div>
+              <div class="sm:col-span-2">
+                <label class="block text-xs font-medium text-gray-700 mb-1">Street Address *</label>
+                <input type="text" name="shippingAddress" id="shippingAddress" placeholder="Flat, House no., Building, Street" class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none">
+              </div>
+              <div>
+                <label class="block text-xs font-medium text-gray-700 mb-1">City *</label>
+                <input type="text" name="shippingCity" id="shippingCity" placeholder="Mumbai" class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none">
+              </div>
+              <div>
+                <label class="block text-xs font-medium text-gray-700 mb-1">State *</label>
+                <input type="text" name="shippingState" id="shippingState" placeholder="Maharashtra" class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none">
+              </div>
+              <div>
+                <label class="block text-xs font-medium text-gray-700 mb-1">PIN / Postal Code *</label>
+                <input type="number" name="shippingZip" id="shippingZip" placeholder="400001" class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none">
+              </div>
+              <div>
+                <label class="block text-xs font-medium text-gray-700 mb-1">Country</label>
+                <input type="text" name="shippingCountry" id="shippingCountry" value="India" class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none bg-gray-50">
+              </div>
+            </div>
+
+            <div class="mt-4 flex items-center gap-2">
+              <input type="checkbox" name="saveAddress" id="saveAddress" class="rounded text-blue-600 focus:ring-blue-500">
+              <label for="saveAddress" class="text-xs text-gray-600">Save this address to my profile for future orders</label>
+            </div>
+          </div>
+        </div>
+
+        <!-- 2. Payment Method Selector Section -->
+        <div class="bg-white rounded-2xl shadow-sm border border-gray-200 p-6">
+          <h2 class="text-lg font-bold text-gray-900 mb-4 flex items-center gap-2">
+            <span class="w-6 h-6 rounded-full bg-blue-600 text-white text-xs flex items-center justify-center font-bold">2</span>
+            <span>Choose Payment Method</span>
+          </h2>
+
+          <!-- Payment Method Buttons -->
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-6">
+            <button 
+              type="button" 
+              onclick="selectPaymentMethod('Card')" 
+              id="btnMethodCard"
+              class="payment-tab py-3 px-3 border-2 rounded-xl text-center font-bold text-sm transition-all border-indigo-600 bg-indigo-50/60 text-indigo-700 cursor-pointer flex flex-col items-center gap-1.5"
+            >
+              <i class="fa-solid fa-credit-card text-lg"></i>
+              <span>Credit / Debit Card</span>
+            </button>
+
+            <button 
+              type="button" 
+              onclick="selectPaymentMethod('UPI')" 
+              id="btnMethodUPI"
+              class="payment-tab py-3 px-3 border-2 border-gray-200 rounded-xl text-center font-bold text-sm transition-all hover:bg-gray-50 text-gray-700 cursor-pointer flex flex-col items-center gap-1.5"
+            >
+              <i class="fa-solid fa-mobile-screen-button text-lg"></i>
+              <span>Instant UPI</span>
+            </button>
+
+            <button 
+              type="button" 
+              onclick="selectPaymentMethod('EMI')" 
+              id="btnMethodEMI"
+              class="payment-tab py-3 px-3 border-2 border-gray-200 rounded-xl text-center font-bold text-sm transition-all hover:bg-gray-50 text-gray-700 cursor-pointer flex flex-col items-center gap-1.5"
+            >
+              <i class="fa-solid fa-calendar-days text-lg"></i>
+              <span>Easy EMI</span>
+            </button>
+
+            <button 
+              type="button" 
+              onclick="selectPaymentMethod('COD')" 
+              id="btnMethodCOD"
+              class="payment-tab py-3 px-3 border-2 border-gray-200 rounded-xl text-center font-bold text-sm transition-all hover:bg-gray-50 text-gray-700 cursor-pointer flex flex-col items-center gap-1.5"
+            >
+              <i class="fa-solid fa-hand-holding-dollar text-lg"></i>
+              <span>Cash on Delivery</span>
+            </button>
+          </div>
+
+          <input type="hidden" name="paymentMethod" id="selectedPaymentMethod" value="Card">
+
+          <!-- Method Details Panels -->
+          <!-- A. CARD PANEL -->
+          <div id="panelCard" class="payment-panel p-5 bg-gray-50 rounded-xl border border-gray-200 space-y-4">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-bold uppercase tracking-wider text-gray-500">Simulated Card Payment</span>
+              <div class="flex gap-2 text-gray-400 text-lg">
+                <i class="fa-brands fa-cc-visa text-blue-600"></i>
+                <i class="fa-brands fa-cc-mastercard text-red-500"></i>
+                <i class="fa-brands fa-cc-amex text-blue-400"></i>
+              </div>
+            </div>
+
+            <div>
+              <label class="block text-xs font-medium text-gray-700 mb-1">Card Number (16 Digits)</label>
+              <input type="text" name="cardNumber" id="cardNumber" maxlength="19" placeholder="4532 0000 0000 1234" class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none bg-white font-mono">
+              <p class="text-[11px] text-gray-400 mt-1">Demo Tip: Use any 16 digits. Card ending in <strong>0000</strong> simulates decline.</p>
+            </div>
+
+            <div>
+              <label class="block text-xs font-medium text-gray-700 mb-1">Cardholder Name</label>
+              <input type="text" name="cardHolder" id="cardHolder" placeholder="John Doe" value="<%= buyer.name || '' %>" class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none bg-white">
+            </div>
+
+            <div class="grid grid-cols-2 gap-4">
+              <div>
+                <label class="block text-xs font-medium text-gray-700 mb-1">Expiry Date (MM/YY)</label>
+                <input type="text" name="cardExpiry" id="cardExpiry" maxlength="5" placeholder="12/28" class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none bg-white font-mono">
+              </div>
+              <div>
+                <label class="block text-xs font-medium text-gray-700 mb-1">CVV</label>
+                <input type="password" name="cardCvv" id="cardCvv" maxlength="4" placeholder="123" class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none bg-white font-mono">
+              </div>
+            </div>
+          </div>
+
+          <!-- B. UPI PANEL -->
+          <div id="panelUPI" class="payment-panel hidden p-5 bg-gray-50 rounded-xl border border-gray-200 space-y-4">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-bold uppercase tracking-wider text-gray-500">Simulated UPI Transfer</span>
+              <span class="text-xs font-bold px-2 py-0.5 rounded bg-green-100 text-green-700">0% Convenience Fee</span>
+            </div>
+
+            <div>
+              <label class="block text-xs font-medium text-gray-700 mb-1">Virtual Payment Address (UPI ID)</label>
+              <div class="relative">
+                <input type="text" name="upiId" id="upiId" placeholder="username@okhdfcbank" class="w-full px-3 py-2.5 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none bg-white">
+                <span class="absolute right-3 top-2.5 text-xs text-gray-400 font-semibold">UPI</span>
+              </div>
+              <p class="text-[11px] text-gray-400 mt-1">Demo Tip: Use e.g. <code>demo@upi</code>. Entering <code>fail@upi</code> simulates a bank rejection.</p>
+            </div>
+          </div>
+
+          <!-- C. EMI PANEL -->
+          <div id="panelEMI" class="payment-panel hidden p-5 bg-gray-50 rounded-xl border border-gray-200 space-y-4">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-bold uppercase tracking-wider text-gray-500">Simulated Easy EMI</span>
+              <span class="text-xs font-bold px-2 py-0.5 rounded bg-blue-100 text-blue-700">No Cost Demo EMI</span>
+            </div>
+
+            <p class="text-xs text-gray-600">Choose your preferred monthly installment plan:</p>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3" id="emiOptionList">
+              <% [3, 6, 9, 12].forEach((months, idx) => { 
+                  let monthly = Math.round((finalTotal / months) * 100) / 100;
+              %>
+                <label class="flex items-center justify-between p-3.5 border rounded-xl cursor-pointer bg-white hover:border-blue-500 transition-colors <%= idx === 0 ? 'border-blue-600 ring-1 ring-blue-600' : 'border-gray-200' %>">
+                  <div class="flex items-center gap-3">
+                    <input type="radio" name="emiDuration" value="<%= months %>" <%= idx === 0 ? 'checked' : '' %> class="text-blue-600 focus:ring-blue-500" onchange="highlightEmi(this)">
+                    <div>
+                      <div class="text-sm font-bold text-gray-900"><%= months %> Months</div>
+                      <div class="text-[11px] text-gray-400">₹<%= monthly.toLocaleString('en-IN') %>/month</div>
+                    </div>
+                  </div>
+                  <span class="text-sm font-black text-emerald-600">₹<%= monthly.toLocaleString('en-IN') %></span>
+                </label>
+              <% }) %>
+            </div>
+          </div>
+
+          <!-- D. CASH ON DELIVERY PANEL -->
+          <div id="panelCOD" class="payment-panel hidden p-5 bg-gray-50 rounded-xl border border-gray-200 space-y-3">
+            <div class="flex items-center gap-3">
+              <div class="w-10 h-10 rounded-full bg-amber-100 text-amber-700 flex items-center justify-center shrink-0">
+                <i class="fa-solid fa-truck-ramp-box text-base"></i>
+              </div>
+              <div>
+                <h4 class="text-sm font-bold text-gray-900">Cash on Delivery (COD)</h4>
+                <p class="text-xs text-gray-500 mt-0.5">Pay in cash when your package is delivered to your door.</p>
+              </div>
+            </div>
+            <div class="p-3 bg-amber-50 border border-amber-200 rounded-lg text-xs text-amber-800">
+              <i class="fa-solid fa-circle-check text-amber-600 mr-1"></i>
+              Your order status will be set to <strong>Pending</strong> until collected by the delivery agent.
+            </div>
+          </div>
+
+        </div>
+
+      </div>
+
+      <!-- Right Column: Order Summary & Confirm Button -->
+      <div class="lg:col-span-1">
+        <div class="bg-white rounded-2xl shadow-sm border border-gray-200 p-6 sticky top-6 space-y-5">
+          <h2 class="text-lg font-bold text-gray-900 border-b border-gray-100 pb-3">Review Order</h2>
+
+          <!-- Purchased Items Miniature List -->
+          <div class="space-y-3 max-h-64 overflow-y-auto pr-1 divide-y divide-gray-100">
+            <% for (let it of items) { %>
+              <div class="flex items-center gap-3 pt-2 first:pt-0">
+                <div class="w-12 h-12 rounded-lg border border-gray-200 overflow-hidden shrink-0 bg-white flex items-center justify-center">
+                  <img src="<%= (it.product.image && it.product.image.length > 0 && it.product.image[0].url) ? it.product.image[0].url : 'https://ui-avatars.com/api/?name=' + encodeURIComponent(it.product.title) + '&background=random&color=fff&size=64' %>" alt="<%= it.product.title %>" class="w-full h-full object-contain p-0.5">
+                </div>
+                <div class="flex-1 min-w-0">
+                  <h4 class="text-xs font-semibold text-gray-800 truncate"><%= it.product.title %></h4>
+                  <div class="text-[11px] text-gray-500">Qty: <strong><%= it.quantity %></strong></div>
+                </div>
+                <div class="text-xs font-bold text-gray-900 shrink-0">
+                  ₹<%= (it.price * it.quantity).toLocaleString('en-IN') %>
+                </div>
+              </div>
+            <% } %>
+          </div>
+
+          <!-- Price Summary Calculation -->
+          <div class="border-t border-gray-100 pt-4 space-y-2 text-sm">
+            <div class="flex justify-between text-gray-600">
+              <span>Subtotal</span>
+              <span class="font-medium text-gray-900">₹<%= originalTotal.toLocaleString('en-IN') %></span>
+            </div>
+
+            <% if (totalDiscount > 0) { %>
+              <div class="flex justify-between text-emerald-600">
+                <span>Total Discount</span>
+                <span class="font-medium">- ₹<%= totalDiscount.toLocaleString('en-IN') %></span>
+              </div>
+            <% } %>
+
+            <div class="flex justify-between text-gray-600">
+              <span>Delivery Charges</span>
+              <span class="text-green-600 font-bold uppercase text-xs">Free</span>
+            </div>
+
+            <div class="border-t border-gray-100 pt-3 flex justify-between items-center">
+              <div>
+                <span class="text-base font-bold text-gray-900 block">Total Amount</span>
+                <span class="text-[11px] text-gray-400">Includes all taxes</span>
+              </div>
+              <span class="text-2xl font-black text-green-700">₹<%= finalTotal.toLocaleString('en-IN') %></span>
+            </div>
+          </div>
+
+          <!-- Submit Order Button -->
+          <button 
+            type="submit" 
+            id="btnSubmitPayment"
+            class="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-3.5 px-4 rounded-xl shadow-sm transition-all hover:shadow-md active:scale-[0.98] text-center cursor-pointer flex items-center justify-center gap-2"
+          >
+            <i class="fa-solid fa-shield-check"></i>
+            <span id="submitBtnText">Pay ₹<%= finalTotal.toLocaleString('en-IN') %> (Demo)</span>
+          </button>
+
+          <p class="text-center text-xs text-gray-400">
+            By placing this order you agree to the simulated terms of service.
+          </p>
+        </div>
+      </div>
+
+    </div>
+  </form>
+</div>
+
+<script>
+  function selectPaymentMethod(method) {
+    document.getElementById('selectedPaymentMethod').value = method;
+
+    // Reset button tabs styling
+    document.querySelectorAll('.payment-tab').forEach(el => {
+      el.classList.remove('border-indigo-600', 'bg-indigo-50/60', 'text-indigo-700');
+      el.classList.add('border-gray-200', 'text-gray-700');
+    });
+
+    const activeTab = document.getElementById('btnMethod' + method);
+    if (activeTab) {
+      activeTab.classList.add('border-indigo-600', 'bg-indigo-50/60', 'text-indigo-700');
+      activeTab.classList.remove('border-gray-200', 'text-gray-700');
+    }
+
+    // Hide all panels
+    document.querySelectorAll('.payment-panel').forEach(p => p.classList.add('hidden'));
+
+    // Show active panel
+    const activePanel = document.getElementById('panel' + method);
+    if (activePanel) {
+      activePanel.classList.remove('hidden');
+    }
+
+    // Update submit button text
+    const btnText = document.getElementById('submitBtnText');
+    if (method === 'COD') {
+      btnText.innerText = 'Place Order (Cash on Delivery)';
+    } else {
+      btnText.innerText = 'Pay ₹<%= finalTotal.toLocaleString("en-IN") %> (Demo ' + method + ')';
+    }
+  }
+
+  function toggleNewAddressFields(showNew) {
+    const container = document.getElementById('newAddressContainer');
+    if (!container) return;
+
+    if (showNew) {
+      container.classList.remove('hidden');
+      document.querySelectorAll('input[name="addressId"]').forEach(r => r.checked = false);
+    } else {
+      container.classList.add('hidden');
+    }
+  }
+
+  function highlightEmi(radio) {
+    document.querySelectorAll('#emiOptionList label').forEach(lbl => {
+      lbl.classList.remove('border-blue-600', 'ring-1', 'ring-blue-600');
+      lbl.classList.add('border-gray-200');
+    });
+    radio.closest('label').classList.add('border-blue-600', 'ring-1', 'ring-blue-600');
+    radio.closest('label').classList.remove('border-gray-200');
+  }
+
+  // Format Card Number with Spaces
+  const cardInput = document.getElementById('cardNumber');
+  if (cardInput) {
+    cardInput.addEventListener('input', function(e) {
+      let val = e.target.value.replace(/\D/g, '').substring(0, 16);
+      val = val.match(/.{1,4}/g)?.join(' ') || val;
+      e.target.value = val;
+    });
+  }
+
+  // Format Expiry with /
+  const expiryInput = document.getElementById('cardExpiry');
+  if (expiryInput) {
+    expiryInput.addEventListener('input', function(e) {
+      let val = e.target.value.replace(/\D/g, '').substring(0, 4);
+      if (val.length >= 3) {
+        val = val.substring(0, 2) + '/' + val.substring(2);
+      }
+      e.target.value = val;
+    });
+  }
+
+  // Prevent duplicate submission on form submit
+  const checkoutForm = document.getElementById('checkoutForm');
+  if (checkoutForm) {
+    let isSubmitting = false;
+    checkoutForm.addEventListener('submit', function(e) {
+      if (isSubmitting) {
+        e.preventDefault();
+        return false;
+      }
+      isSubmitting = true;
+      const btn = document.getElementById('btnSubmitPayment');
+      if (btn) {
+        btn.disabled = true;
+        btn.classList.add('opacity-75', 'cursor-not-allowed');
+        const textSpan = document.getElementById('submitBtnText');
+        if (textSpan) textSpan.innerText = 'Processing Demo Order...';
+      }
+    });
+  }
+</script>

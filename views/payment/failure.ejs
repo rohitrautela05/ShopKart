@@ -1,0 +1,66 @@
+<% layout("./boilerplate/boilerplate.ejs") -%>
+
+<div class="container mx-auto px-4 sm:px-6 py-12 max-w-2xl min-h-[70vh] flex items-center justify-center">
+
+  <div class="w-full bg-white rounded-3xl border border-red-100 shadow-xl overflow-hidden text-center">
+    
+    <!-- Top Failure Alert Banner -->
+    <div class="bg-gradient-to-r from-red-600 to-rose-600 p-8 sm:p-10 text-white relative overflow-hidden">
+      <div class="w-20 h-20 bg-white/20 backdrop-blur-md rounded-full flex items-center justify-center mx-auto mb-4 shadow-inner">
+        <i class="fa-solid fa-triangle-exclamation text-4xl text-white"></i>
+      </div>
+
+      <h1 class="text-2xl sm:text-3xl font-extrabold tracking-tight">
+        Payment Simulation Declined
+      </h1>
+
+      <div class="inline-flex items-center gap-2 mt-3 px-4 py-1.5 rounded-full bg-white/20 backdrop-blur-md text-xs sm:text-sm font-semibold text-rose-100">
+        <i class="fa-solid fa-shield-xmark"></i> Demo Gateway Failure State
+      </div>
+    </div>
+
+    <!-- Failure Details -->
+    <div class="p-6 sm:p-8 space-y-6">
+
+      <!-- Reason Box -->
+      <div class="p-4 bg-red-50 border border-red-200 rounded-2xl text-left flex items-start gap-3">
+        <div class="w-7 h-7 rounded-full bg-red-100 text-red-600 flex items-center justify-center shrink-0 mt-0.5">
+          <i class="fa-solid fa-circle-xmark text-sm"></i>
+        </div>
+        <div class="text-sm">
+          <h4 class="font-bold text-red-900">Decline Reason</h4>
+          <p class="text-red-700 mt-1 font-medium">
+            <%= typeof reason !== 'undefined' ? reason : 'The transaction could not be authorized by the simulated payment processor.' %>
+          </p>
+        </div>
+      </div>
+
+      <!-- Info Box -->
+      <div class="p-4 bg-gray-50 border border-gray-200 rounded-2xl text-left text-xs text-gray-600 space-y-2">
+        <div class="flex justify-between items-center text-sm font-semibold text-gray-800 pb-2 border-b border-gray-200">
+          <span>Amount Attempted</span>
+          <span class="text-lg font-black text-gray-900">&#8377;<%= typeof totalAmount !== 'undefined' ? totalAmount.toLocaleString('en-IN') : '0' %></span>
+        </div>
+        <p>
+          <strong class="text-gray-700">Notice:</strong> Your cart has <strong>not</strong> been cleared, no inventory was reduced, and no charge was processed.
+        </p>
+        <p>
+          <strong class="text-gray-700">Demo Tip:</strong> To test successful checkout, use any standard 16-digit card (not ending in 0000) or standard UPI ID (not containing "fail").
+        </p>
+      </div>
+
+      <!-- Action Buttons -->
+      <div class="flex flex-col sm:flex-row gap-3 pt-2">
+        <a href="/api/payment" class="flex-1 flex items-center justify-center gap-2 bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-3 px-6 rounded-xl transition-all shadow-sm">
+          <i class="fa-solid fa-rotate-right"></i> Try Again / Change Method
+        </a>
+        <a href="/api/cart" class="flex-1 flex items-center justify-center gap-2 bg-gray-100 hover:bg-gray-200 text-gray-700 font-bold py-3 px-6 rounded-xl transition-all">
+          <i class="fa-solid fa-cart-shopping"></i> Return to Cart
+        </a>
+      </div>
+
+    </div>
+
+  </div>
+
+</div>

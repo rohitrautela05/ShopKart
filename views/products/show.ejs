@@ -152,7 +152,25 @@
 
             <!-- LOGGED IN BUYER ACTION BUTTONS -->
             <% } else if (currUser.role === "buyer") { %>
-                <div class="space-y-3 pt-6 mt-6 border-t border-gray-100">
+                <div class="space-y-4 pt-6 mt-6 border-t border-gray-100">
+                    
+                    <% if (product.stock > 0) { %>
+                        <!-- Quantity Selector Component -->
+                        <div class="flex items-center gap-4 bg-gray-50/80 p-3 rounded-2xl border border-gray-200">
+                            <span class="text-sm font-bold text-gray-700">Quantity:</span>
+                            <div class="inline-flex items-center border border-gray-300 rounded-xl bg-white shadow-2xs">
+                                <button type="button" id="qtyMinusBtn" onclick="updateDetailQty(-1)" class="w-9 h-9 flex items-center justify-center text-gray-600 hover:bg-gray-100 transition-colors cursor-pointer" title="Decrease quantity">
+                                    <i class="fa-solid fa-minus text-xs"></i>
+                                </button>
+                                <span id="qtyDisplay" class="w-10 text-center font-bold text-sm text-gray-800 select-none">1</span>
+                                <button type="button" id="qtyPlusBtn" onclick="updateDetailQty(1)" class="w-9 h-9 flex items-center justify-center text-gray-600 hover:bg-gray-100 transition-colors cursor-pointer" title="Increase quantity">
+                                    <i class="fa-solid fa-plus text-xs"></i>
+                                </button>
+                            </div>
+                            <span class="text-xs text-gray-500 font-medium">(Max <%= Math.min(10, product.stock) %> per order)</span>
+                        </div>
+                    <% } %>
+
                     <div class="flex flex-col sm:flex-row gap-3">
                         
                         <!-- Add to Wishlist -->
@@ -163,9 +181,10 @@
                             </button>
                         </form>
 
-                        <!-- Add to Cart -->
+                        <!-- Add to Cart with Quantity -->
                         <% if (product.stock > 0) { %>
                             <form action="/api/cart/<%= product._id %>" method="POST" class="flex-1">
+                                <input type="hidden" name="quantity" id="cartFormQty" value="1">
                                 <button type="submit"
                                     class="w-full py-3.5 px-4 bg-green-600 hover:bg-green-700 text-white font-bold rounded-xl shadow-sm transition active:scale-[0.98] flex items-center justify-center gap-2 cursor-pointer">
                                     <i class="fa-solid fa-cart-plus"></i> Add to Cart
@@ -182,14 +201,15 @@
 
                     </div>
 
-                    <!-- Buy Now -->
+                    <!-- Buy Now with Quantity -->
                     <% if (product.stock > 0) { %>
-                        <a href="/api/payment/buy/<%= product._id %>" class="block w-full">
-                            <button type="button"
+                        <form action="/api/payment/buy/<%= product._id %>" method="POST" class="w-full m-0">
+                            <input type="hidden" name="quantity" id="buyNowFormQty" value="1">
+                            <button type="submit"
                                 class="w-full py-3.5 px-4 bg-indigo-600 hover:bg-indigo-700 text-white font-bold rounded-xl shadow-sm transition active:scale-[0.98] flex items-center justify-center gap-2 cursor-pointer">
                                 <i class="fa-solid fa-bolt"></i> Buy Now
                             </button>
-                        </a>
+                        </form>
                     <% } %>
                 </div>
             <% } %>
@@ -349,5 +369,18 @@
       });
       btnElement.classList.remove('border-gray-200');
       btnElement.classList.add('border-indigo-600');
+  }
+
+  let currentQty = 1;
+  const maxStock = <%= Math.min(10, (product.stock || 1)) %>;
+
+  function updateDetailQty(delta) {
+      currentQty = Math.max(1, Math.min(maxStock, currentQty + delta));
+      const display = document.getElementById("qtyDisplay");
+      const cartInput = document.getElementById("cartFormQty");
+      const buyNowInput = document.getElementById("buyNowFormQty");
+      if (display) display.textContent = currentQty;
+      if (cartInput) cartInput.value = currentQty;
+      if (buyNowInput) buyNowInput.value = currentQty;
   }
 </script>

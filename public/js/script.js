@@ -2,10 +2,12 @@ const productImg = document.querySelector(".productImg");
 const images = document.querySelectorAll(".isCheck");
 const payButton = document.querySelector(".payNow")
 
-if (images) {
+if (images && images.length && productImg) {
     images.forEach(image => {
         image.addEventListener("click", () => {
-            productImg.src = image.src;
+            if (productImg) {
+                productImg.src = image.src;
+            }
         });
     });
 }
@@ -38,23 +40,23 @@ if (shippingDate) {
 let categories = document.querySelectorAll(".category");
 
 let getBackgroundImg = (text, category) => {
-    let apiKey = "50273816-6b88d66ed6367fec560888dba";
-    let URL = `https://pixabay.com/api/?key=${apiKey}&q=${encodeURIComponent(text)}&image_type=photo&orientation=horizontal&per_page=3`;
-
-    fetch(URL)
-        .then((res) => res.json())
-        .then((data) => {
-            if (data.hits && data.hits.length > 0) {
-                console.log(data.hits)
-                let imageUrl = data.hits[0].webformatURL;
-                category.style.backgroundImage = `url(${imageUrl})`;
-                category.style.backgroundSize = "cover";
-                category.style.backgroundPosition = "center";
-            } else {
-                console.warn(`No image found for ${text}`);
-            }
-        })
-        .catch((err) => console.error(err));
+    // Curated gradient styling to prevent leaking third-party API credentials in frontend bundles
+    const gradients = [
+        "linear-gradient(135deg, #6366f1 0%, #8b5cf6 100%)",
+        "linear-gradient(135deg, #3b82f6 0%, #1d4ed8 100%)",
+        "linear-gradient(135deg, #10b981 0%, #059669 100%)",
+        "linear-gradient(135deg, #f59e0b 0%, #d97706 100%)",
+        "linear-gradient(135deg, #ec4899 0%, #be185d 100%)",
+        "linear-gradient(135deg, #8b5cf6 0%, #6d28d9 100%)"
+    ];
+    let hash = 0;
+    for (let i = 0; i < text.length; i++) {
+        hash = text.charCodeAt(i) + ((hash << 5) - hash);
+    }
+    const colorIndex = Math.abs(hash) % gradients.length;
+    category.style.backgroundImage = gradients[colorIndex];
+    category.style.backgroundSize = "cover";
+    category.style.backgroundPosition = "center";
 };
 
 if (categories) {

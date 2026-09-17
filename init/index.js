@@ -9,7 +9,6 @@ const path = require("path");
 dotenv.config({
   path: path.join(__dirname, "..", ".env"),
 });
-console.log(process.env.MONGODB_ATLAS_URI);
 
 const dbUrl = process.env.MONGODB_ATLAS_URI;
 
