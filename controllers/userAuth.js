@@ -15,10 +15,12 @@ module.exports.renderRegisterForm = async (req, res) => {
 
 // 1. Register User with Mandatory Email Verification & One Account per Email
 module.exports.registerUser = asyncWrapper(async (req, res, next) => {
+    console.log("[OTP DEBUG] registration route reached");
     try {
         const { username, name, email, password, role } = req.body.user || {};
 
         if (!username || !name || !email || !password) {
+            console.warn("[OTP DEBUG] registration stopped: missing required fields");
             req.flash("error", "All fields are required.");
             return res.redirect("/api/auth/register");
         }
@@ -32,11 +34,14 @@ module.exports.registerUser = asyncWrapper(async (req, res, next) => {
         if (existingUser) {
             // CASE B: Email exists and is already verified (or legacy verified)
             if (existingUser.emailVerified === true || existingUser.emailVerified === undefined) {
+                console.warn("[OTP DEBUG] registration stopped: account with this email already exists and is verified");
                 req.flash("error", "An account with this email already exists. Please log in or use Forgot Password.");
                 return res.redirect("/api/auth/login");
             }
 
             // CASE C: Email exists but is unverified -> Generate new verification OTP, invalidate old one
+            console.log("[OTP DEBUG] existing unverified account found");
+            console.log("[OTP DEBUG] verification OTP generation reached");
             const newOtp = crypto.randomInt(100000, 1000000).toString();
             existingUser.verificationOtpHash = hashOtp(newOtp);
             existingUser.verificationOtpExpiresAt = new Date(Date.now() + 15 * 60 * 1000); // 15 mins TTL
@@ -58,11 +63,14 @@ module.exports.registerUser = asyncWrapper(async (req, res, next) => {
         // Check username uniqueness
         const existingUsername = await User.findOne({ username: normalizedUsername });
         if (existingUsername) {
+            console.warn("[OTP DEBUG] registration stopped: username already taken");
             req.flash("error", "That username is already taken. Please choose another one.");
             return res.redirect("/api/auth/register");
         }
 
         // CASE A: New account creation
+        console.log("[OTP DEBUG] new user registration proceeding");
+        console.log("[OTP DEBUG] verification OTP generation reached");
         const allowedRoles = ["buyer", "seller"];
         const assignedRole = allowedRoles.includes(role) ? role : "buyer";
 
@@ -110,6 +118,7 @@ module.exports.registerUser = asyncWrapper(async (req, res, next) => {
         return res.redirect("/api/auth/verify-email");
 
     } catch (error) {
+        console.warn(`[OTP DEBUG] registration error: ${error.message}`);
         // Intercept MongoDB Duplicate Key Error (Code 11000)
         if (error.code === 11000) {
             const duplicateField = Object.keys(error.keyPattern || {})[0] || "field";
@@ -211,25 +220,30 @@ module.exports.verifyEmail = asyncWrapper(async (req, res) => {
 
 // 4. Resend Verification OTP
 module.exports.resendVerificationOtp = asyncWrapper(async (req, res) => {
+    console.log("[OTP DEBUG] resend OTP route reached");
     if (!req.session.pendingVerification) {
+        console.warn("[OTP DEBUG] resend OTP stopped: no pendingVerification session found");
         req.flash("error", "No pending verification session. Please log in.");
         return res.redirect("/api/auth/login");
     }
 
     const user = await User.findById(req.session.pendingVerification.userId);
     if (!user) {
+        console.warn("[OTP DEBUG] resend OTP stopped: user not found");
         delete req.session.pendingVerification;
         req.flash("error", "User not found.");
         return res.redirect("/api/auth/register");
     }
 
     if (user.emailVerified === true) {
+        console.warn("[OTP DEBUG] resend OTP stopped: account is already verified");
         delete req.session.pendingVerification;
         req.flash("success", "Your email is already verified. Please log in.");
         return res.redirect("/api/auth/login");
     }
 
     // Generate new OTP & invalidate previous
+    console.log("[OTP DEBUG] resend verification OTP generation reached");
     const newOtp = crypto.randomInt(100000, 1000000).toString();
     user.verificationOtpHash = hashOtp(newOtp);
     user.verificationOtpExpiresAt = new Date(Date.now() + 15 * 60 * 1000);

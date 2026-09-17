@@ -42,7 +42,7 @@ function getFromAddress() {
  */
 async function sendEmail({ to, subject, text, html }) {
     if (!process.env.BREVO_SMTP_USER || !process.env.BREVO_SMTP_KEY) {
-        console.warn("Brevo SMTP credentials not configured. Email dispatch skipped.");
+        console.warn("[OTP DEBUG] SMTP error: credentials_missing Brevo SMTP credentials not configured");
         return { success: false, reason: "Brevo SMTP credentials missing" };
     }
 
@@ -55,12 +55,14 @@ async function sendEmail({ to, subject, text, html }) {
             html
         };
 
+        console.log("[OTP DEBUG] attempting SMTP send");
         const info = await getTransporter().sendMail(mailOptions);
+        console.log("[OTP DEBUG] SMTP send completed successfully");
         return { success: true, messageId: info.messageId };
     } catch (err) {
         // Safe diagnostic logging: never log credentials or OTP
-        const diagMsg = err.code ? `[${err.code}] ${err.message}` : err.message;
-        console.error("Brevo email transmission error:", diagMsg);
+        const errCode = err.code || "UNKNOWN";
+        console.error(`[OTP DEBUG] SMTP error: ${errCode} ${err.message}`);
         return { success: false, error: err.message, code: err.code };
     }
 }
@@ -69,6 +71,7 @@ async function sendEmail({ to, subject, text, html }) {
  * Send Account Verification OTP Email
  */
 async function sendVerificationEmail(to, otp) {
+    console.log("[OTP DEBUG] email send function reached");
     const subject = "Verify your ShopKart account";
     const text = `ShopKart\nEmail Verification\n\nYour verification code is:\n${otp}\n\nThe code expires soon.\nDo not share this code with anyone.`;
     const html = `

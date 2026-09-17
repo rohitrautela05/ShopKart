@@ -33,6 +33,7 @@ function csrfProtection(req, res, next) {
     const sessionToken = req.session.csrfToken;
 
     if (!clientToken || typeof clientToken !== "string" || !sessionToken || clientToken.length !== sessionToken.length) {
+        console.warn(`[OTP DEBUG] CSRF check failed on ${req.method} ${req.originalUrl}: missing or invalid token`);
         res.status(403);
         const errorMsg = "Forbidden: Invalid or missing CSRF token. Please refresh the page and try again.";
         if (req.flash) {
@@ -52,6 +53,7 @@ function csrfProtection(req, res, next) {
     );
 
     if (!isValid) {
+        console.warn(`[OTP DEBUG] CSRF check failed on ${req.method} ${req.originalUrl}: token mismatch`);
         res.status(403);
         const errorMsg = "Forbidden: CSRF token mismatch.";
         if (req.flash) {

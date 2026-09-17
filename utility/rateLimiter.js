@@ -36,6 +36,7 @@ function createRateLimiter({ windowMs = 15 * 60 * 1000, max = 10, message, redir
         record.count += 1;
 
         if (record.count > max) {
+            console.warn(`[OTP DEBUG] rate limit exceeded on ${req.method} ${req.originalUrl} (${record.count}/${max})`);
             res.status(429);
             const remainingMinutes = Math.max(1, Math.ceil((record.resetTime - now) / 60000));
             const limitMessage = message || `Too many requests. Please try again after ${remainingMinutes} minute(s).`;

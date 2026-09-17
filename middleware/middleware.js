@@ -21,9 +21,11 @@ module.exports.validateProduct = (req, res, next) => {
 };
 
 module.exports.validateUser = (req, res, next) => {
+    console.log("[OTP DEBUG] registration validation reached");
     const payload = sanitizeValidationPayload(req.body);
     let { error } = userSchema.validate(payload);
     if (error) {
+        console.warn(`[OTP DEBUG] registration validation failed: ${error.details[0].message}`);
         req.flash("error", error.details[0].message);
         return res.redirect("/api/auth/register");
     }
