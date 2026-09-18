@@ -6,7 +6,6 @@ const crypto = require("crypto");
 const { validateUser, validateProduct } = require("../middleware/middleware");
 const { userSchema, productSchema } = require("../schema");
 const { csrfProtection } = require("../utility/csrf");
-const emailService = require("../utility/email");
 
 console.log("===================================================================");
 console.log("=== PRODUCTION ISSUES FIXES VERIFICATION SUITE ===");
@@ -183,47 +182,40 @@ assert.strictEqual(csrfStatus, 403, "CSRF middleware must reject requests with m
 console.log("✅ 1.7 CSRF protection remains strictly enforced");
 
 // -----------------------------------------------------------------------------
-// PART 2: ISSUE 2 — BREVO SMTP CONFIGURATION & PORT 2525
+// PART 2: EMAIL & OTP CLEAN REMOVAL TESTS
 // -----------------------------------------------------------------------------
-console.log("\n--- PART 2: Brevo SMTP Configuration & Port 2525 Tests ---");
+console.log("\n--- PART 2: Email & OTP Clean Removal Tests ---");
 
-// Test 2.1: Default SMTP port in utility/email.js is 2525
-const emailCode = fs.readFileSync(path.join(__dirname, "..", "utility", "email.js"), "utf8");
-assert.ok(emailCode.includes("|| 2525"), "utility/email.js default port fallback must be 2525");
-console.log("✅ 2.1 utility/email.js default SMTP port fallback is 2525");
+// Test 2.1: utility/email.js is completely removed
+const emailFileExists = fs.existsSync(path.join(__dirname, "..", "utility", "email.js"));
+assert.strictEqual(emailFileExists, false, "utility/email.js must be removed");
+console.log("✅ 2.1 utility/email.js is completely removed");
 
-// Test 2.2: .env.example defines BREVO_SMTP_PORT=2525
+// Test 2.2: .env.example contains no RESEND or BREVO variables
 const envExampleCode = fs.readFileSync(path.join(__dirname, "..", ".env.example"), "utf8");
-assert.ok(envExampleCode.includes("BREVO_SMTP_PORT=2525"), ".env.example must specify port 2525");
-console.log("✅ 2.2 .env.example specifies BREVO_SMTP_PORT=2525");
+assert.ok(!envExampleCode.includes("RESEND_"), ".env.example must not specify RESEND_");
+assert.ok(!envExampleCode.includes("BREVO_"), ".env.example must not specify BREVO_");
+console.log("✅ 2.2 .env.example contains zero email service variables");
 
-// Test 2.3: .env defines BREVO_SMTP_PORT=2525
-const envCode = fs.readFileSync(path.join(__dirname, "..", ".env"), "utf8");
-assert.ok(envCode.includes("BREVO_SMTP_PORT=2525"), ".env must specify BREVO_SMTP_PORT=2525");
-console.log("✅ 2.3 .env specifies BREVO_SMTP_PORT=2525");
+// Test 2.3: .env contains no RESEND or BREVO variables
+if (fs.existsSync(path.join(__dirname, "..", ".env"))) {
+    const envCode = fs.readFileSync(path.join(__dirname, "..", ".env"), "utf8");
+    assert.ok(!envCode.includes("RESEND_"), ".env must not specify RESEND_");
+    assert.ok(!envCode.includes("BREVO_"), ".env must not specify BREVO_");
+    console.log("✅ 2.3 .env contains zero email service variables");
+}
 
-// Test 2.4: Credentials read from environment variables, never hardcoded
-assert.ok(!emailCode.includes("password123"), "Credentials must never be hardcoded");
-assert.ok(emailCode.includes("process.env.BREVO_SMTP_USER"), "SMTP user must be read from env");
-assert.ok(emailCode.includes("process.env.BREVO_SMTP_KEY"), "SMTP key must be read from env");
-console.log("✅ 2.4 Credentials read strictly from environment variables");
-
-// Test 2.5: SMTP key, password, and OTP are never logged
-assert.ok(!emailCode.includes("console.log(pass)"), "SMTP password must never be logged");
-assert.ok(!emailCode.includes("console.log(process.env.BREVO_SMTP_KEY)"), "SMTP key must never be logged");
-assert.ok(!emailCode.includes("console.log(otp)"), "OTP must never be logged in email service");
-console.log("✅ 2.5 Zero logging of SMTP secrets or OTP values");
-
-// Test 2.6: Verification OTP and Password-Reset OTP fields remain strictly separate
+// Test 2.4: User model schema contains no verification or reset OTP fields
 const { User } = require("../models/User");
 const schemaKeys = Object.keys(User.schema.paths);
-assert.ok(schemaKeys.includes("verificationOtpHash"), "Model must have verificationOtpHash");
-assert.ok(schemaKeys.includes("verificationOtpExpiresAt"), "Model must have verificationOtpExpiresAt");
-assert.ok(schemaKeys.includes("verificationOtpAttempts"), "Model must have verificationOtpAttempts");
-assert.ok(schemaKeys.includes("resetOtpHash"), "Model must have separate resetOtpHash");
-assert.ok(schemaKeys.includes("resetOtpExpiresAt"), "Model must have separate resetOtpExpiresAt");
-assert.ok(schemaKeys.includes("resetOtpAttempts"), "Model must have separate resetOtpAttempts");
-console.log("✅ 2.6 Verification OTP and Password-Reset OTP fields remain strictly separated");
+assert.ok(!schemaKeys.includes("verificationOtpHash"), "Model must not have verificationOtpHash");
+assert.ok(!schemaKeys.includes("verificationOtpExpiresAt"), "Model must not have verificationOtpExpiresAt");
+assert.ok(!schemaKeys.includes("verificationOtpAttempts"), "Model must not have verificationOtpAttempts");
+assert.ok(!schemaKeys.includes("resetOtpHash"), "Model must not have resetOtpHash");
+assert.ok(!schemaKeys.includes("resetOtpExpiresAt"), "Model must not have resetOtpExpiresAt");
+assert.ok(!schemaKeys.includes("resetOtpAttempts"), "Model must not have resetOtpAttempts");
+assert.ok(!schemaKeys.includes("emailVerified"), "Model must not have emailVerified");
+console.log("✅ 2.4 User model contains zero verification or reset OTP fields");
 
 // -----------------------------------------------------------------------------
 // PART 3: ISSUE 3 — "error IS NOT DEFINED" IN BOILERPLATE.EJS & LOCALS

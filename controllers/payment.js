@@ -1,8 +1,10 @@
 const Order = require("../models/Order");
 const Product = require("../models/Product");
 const Cart = require("../models/Cart");
+const Coupon = require("../models/Coupon");
 const { Buyer, User } = require("../models/User");
 const { asyncWrapper } = require("../utility/wrapAsync");
+const { calculateOrderPricing } = require("../utility/pricing");
 const mongoose = require("mongoose");
 const crypto = require("crypto");
 
@@ -56,6 +58,36 @@ function extractShippingAddress(req, buyer) {
     return null;
 }
 
+// Helper: Collect raw checkout items from session (Buy Now) or Cart
+async function getRawCheckoutItems(req, buyer) {
+    let rawItems = [];
+    let isBuyNow = false;
+
+    if (req.session.buyNowProduct) {
+        isBuyNow = true;
+        const buyNowData = req.session.buyNowProduct;
+        const prodId = buyNowData.productId || buyNowData;
+
+        if (prodId && mongoose.Types.ObjectId.isValid(prodId)) {
+            const product = await Product.findById(prodId);
+            if (product) {
+                const quantity = Math.max(1, parseInt(buyNowData.quantity, 10) || 1);
+                rawItems.push({ product, quantity });
+            }
+        }
+    } else if (buyer.cart) {
+        const cartItems = Array.isArray(buyer.cart) ? buyer.cart : (buyer.cart.items || []);
+        for (let item of cartItems) {
+            if (item.product && item.product._id) {
+                const quantity = Math.max(1, parseInt(item.quantity, 10) || 1);
+                rawItems.push({ product: item.product, quantity });
+            }
+        }
+    }
+
+    return { rawItems, isBuyNow };
+}
+
 // 1. Render Checkout Page (Supports both Cart & Buy Now)
 module.exports.renderCheckoutPage = asyncWrapper(async (req, res) => {
     const buyerId = req.session.user._id;
@@ -69,92 +101,39 @@ module.exports.renderCheckoutPage = asyncWrapper(async (req, res) => {
         return res.redirect("/api/products");
     }
 
-    let checkoutItems = [];
-    let isBuyNow = false;
+    const { rawItems, isBuyNow } = await getRawCheckoutItems(req, buyer);
 
-    // A. Check for Buy Now in session
-    if (req.session.buyNowProduct) {
-        isBuyNow = true;
-        const buyNowData = req.session.buyNowProduct;
-        const prodId = buyNowData.productId || buyNowData;
-
-        if (!prodId || !mongoose.Types.ObjectId.isValid(prodId)) {
-            delete req.session.buyNowProduct;
-            req.flash("error", "Invalid product reference.");
-            return res.redirect("/api/products");
-        }
-
-        const product = await Product.findById(prodId);
-
-        if (!product) {
-            delete req.session.buyNowProduct;
-            req.flash("error", "Selected product is no longer available.");
-            return res.redirect("/api/products");
-        }
-
-        const quantity = Math.max(1, parseInt(buyNowData.quantity, 10) || 1);
-
-        if (product.stock <= 0 || product.stock < quantity) {
-            delete req.session.buyNowProduct;
-            req.flash("error", `Product "${product.title}" has insufficient stock (Only ${product.stock} available).`);
-            return res.redirect(`/api/products/${prodId}`);
-        }
-
-        const effectivePrice = (product.discountPercentage > 0 && product.discountPrice)
-            ? product.discountPrice
-            : product.price;
-
-        checkoutItems.push({
-            product: product,
-            quantity: quantity,
-            price: effectivePrice
-        });
-    } 
-    // B. Check Cart items
-    else if (buyer.cart && buyer.cart.items && buyer.cart.items.length > 0) {
-        for (let item of buyer.cart.items) {
-            const product = item.product;
-            if (!product || !product._id) continue;
-
-            const quantity = Math.max(1, parseInt(item.quantity, 10) || 1);
-
-            // Stock check: if cart quantity exceeds current stock, warn user
-            if (product.stock <= 0 || product.stock < quantity) {
-                req.flash("error", `Item "${product.title}" exceeds available stock (Only ${product.stock} available). Please adjust cart quantity.`);
-                return res.redirect("/api/cart");
-            }
-
-            const effectivePrice = (product.discountPercentage > 0 && product.discountPrice)
-                ? product.discountPrice
-                : product.price;
-
-            checkoutItems.push({
-                product: product,
-                quantity: quantity,
-                price: effectivePrice
-            });
-        }
-    }
-
-    if (checkoutItems.length === 0) {
+    if (rawItems.length === 0) {
+        delete req.session.appliedCoupon;
         req.flash("error", "Your checkout is empty. Please add items to your cart.");
         return res.redirect("/api/cart");
     }
 
-    // Calculate totals strictly server-side
-    let originalTotal = 0;
-    let finalTotal = 0;
-    let totalDiscount = 0;
-
-    for (let item of checkoutItems) {
-        const origPrice = (item.product.price || 0) * item.quantity;
-        const effPrice = item.price * item.quantity;
-
-        originalTotal += origPrice;
-        finalTotal += effPrice;
-        if (origPrice > effPrice) {
-            totalDiscount += (origPrice - effPrice);
+    // Verify stock availability
+    for (const it of rawItems) {
+        if (it.product.stock <= 0 || it.product.stock < it.quantity) {
+            req.flash("error", `Item "${it.product.title}" exceeds available stock (Only ${it.product.stock} available). Please adjust quantity.`);
+            return res.redirect(isBuyNow ? `/api/products/${it.product._id}` : "/api/cart");
         }
+    }
+
+    // Calculate pricing including applied coupon if present in session
+    let pricing = await calculateOrderPricing({
+        items: rawItems,
+        couponCode: req.session.appliedCoupon || null,
+        userId: buyerId
+    });
+
+    // If applied coupon is no longer valid, alert buyer and recalculate without coupon
+    if (req.session.appliedCoupon && pricing.couponError) {
+        const invalidCode = req.session.appliedCoupon;
+        delete req.session.appliedCoupon;
+        req.flash("error", `Coupon "${invalidCode}" was removed: ${pricing.couponError}`);
+        pricing = await calculateOrderPricing({
+            items: rawItems,
+            couponCode: null,
+            userId: buyerId
+        });
     }
 
     // Generate single-use idempotency orderToken
@@ -162,10 +141,14 @@ module.exports.renderCheckoutPage = asyncWrapper(async (req, res) => {
     req.session.orderToken = orderToken;
 
     res.render("payment/checkout.ejs", {
-        items: checkoutItems,
-        originalTotal,
-        finalTotal,
-        totalDiscount,
+        items: pricing.items,
+        originalTotal: pricing.originalTotal,
+        productDiscount: pricing.productDiscountTotal,
+        totalDiscount: pricing.productDiscountTotal, // backward compatibility
+        subtotal: pricing.subtotal,
+        appliedCoupon: pricing.coupon,
+        couponDiscount: pricing.couponDiscount,
+        finalTotal: pricing.finalTotal,
         savedAddresses: buyer.addresses || [],
         isBuyNow,
         buyer,
@@ -204,7 +187,75 @@ module.exports.buyNow = asyncWrapper(async (req, res) => {
     return res.redirect("/api/payment");
 });
 
-// 3. Process Simulated Payment & Create Order
+// 3. Apply Coupon
+module.exports.applyCoupon = asyncWrapper(async (req, res) => {
+    const isJson = req.xhr || (req.headers.accept && req.headers.accept.includes("json"));
+    const buyerId = (req.user && req.user._id) || (req.session.user && req.session.user._id);
+    const buyer = await Buyer.findById(buyerId).populate({
+        path: "cart",
+        populate: { path: "items.product" }
+    });
+
+    if (!buyer) {
+        if (isJson) return res.status(404).json({ success: false, message: "Buyer account not found." });
+        req.flash("error", "Buyer account not found.");
+        return res.redirect("/api/products");
+    }
+
+    const rawCode = (req.body.couponCode || req.body.code || "").trim();
+    if (!rawCode) {
+        if (isJson) return res.status(400).json({ success: false, message: "Please enter a coupon code." });
+        req.flash("error", "Please enter a coupon code.");
+        return res.redirect("/api/payment");
+    }
+
+    const { rawItems } = await getRawCheckoutItems(req, buyer);
+    if (rawItems.length === 0) {
+        if (isJson) return res.status(400).json({ success: false, message: "Your checkout is empty. Please add items before applying a coupon." });
+        req.flash("error", "Your checkout is empty. Please add items before applying a coupon.");
+        return res.redirect("/api/cart");
+    }
+
+    const pricing = await calculateOrderPricing({
+        items: rawItems,
+        couponCode: rawCode,
+        userId: buyerId
+    });
+
+    if (pricing.couponError) {
+        if (isJson) return res.status(400).json({ success: false, message: pricing.couponError });
+        req.flash("error", pricing.couponError);
+        return res.redirect("/api/payment");
+    }
+
+    if (!pricing.coupon) {
+        if (isJson) return res.status(400).json({ success: false, message: "Invalid or unrecognized coupon code." });
+        req.flash("error", "Invalid or unrecognized coupon code.");
+        return res.redirect("/api/payment");
+    }
+
+    req.session.appliedCoupon = pricing.couponCode;
+    const msg = `Coupon "${pricing.couponCode}" applied successfully! You saved ₹${pricing.couponDiscount.toLocaleString('en-IN')}.`;
+    if (isJson) {
+        return res.json({ success: true, message: msg, pricing });
+    }
+    req.flash("success", msg);
+    return res.redirect("/api/payment");
+});
+
+// 4. Remove Coupon
+module.exports.removeCoupon = asyncWrapper(async (req, res) => {
+    const isJson = req.xhr || (req.headers.accept && req.headers.accept.includes("json"));
+    delete req.session.appliedCoupon;
+    const msg = "Coupon removed from your order.";
+    if (isJson) {
+        return res.json({ success: true, message: msg });
+    }
+    req.flash("success", msg);
+    return res.redirect("/api/payment");
+});
+
+// 5. Process Simulated Payment & Create Order
 module.exports.processPayment = asyncWrapper(async (req, res) => {
     const buyerId = req.session.user._id;
 
@@ -238,6 +289,9 @@ module.exports.processPayment = asyncWrapper(async (req, res) => {
         return res.redirect("/api/payment");
     }
 
+    let appliedCouponDoc = null;
+    const decrementedProducts = [];
+
     try {
         const buyer = await Buyer.findById(buyerId).populate({
             path: "cart",
@@ -250,56 +304,30 @@ module.exports.processPayment = asyncWrapper(async (req, res) => {
         }
 
         // --- 1. Identify Items to Purchase ---
-        let purchaseItems = [];
-        let isBuyNow = false;
+        const { rawItems, isBuyNow } = await getRawCheckoutItems(req, buyer);
 
-        if (req.session.buyNowProduct) {
-            isBuyNow = true;
-            const buyNowData = req.session.buyNowProduct;
-            const prodId = buyNowData.productId || buyNowData;
-
-            if (!prodId || !mongoose.Types.ObjectId.isValid(prodId)) {
-                delete req.session.buyNowProduct;
-                req.flash("error", "Invalid product reference in session.");
-                return res.redirect("/api/products");
-            }
-
-            const product = await Product.findById(prodId);
-            if (!product) {
-                delete req.session.buyNowProduct;
-                req.flash("error", "Product is no longer available.");
-                return res.redirect("/api/products");
-            }
-
-            const quantity = Math.max(1, parseInt(buyNowData.quantity, 10) || 1);
-            purchaseItems.push({
-                product: product,
-                quantity: quantity
-            });
-        } else if (buyer.cart && buyer.cart.items && buyer.cart.items.length > 0) {
-            for (let item of buyer.cart.items) {
-                if (item.product && item.product._id) {
-                    purchaseItems.push({
-                        product: item.product,
-                        quantity: Math.max(1, parseInt(item.quantity, 10) || 1)
-                    });
-                }
-            }
-        }
-
-        if (purchaseItems.length === 0) {
+        if (rawItems.length === 0) {
             req.flash("error", "Your cart is empty.");
             return res.redirect("/api/cart");
         }
 
-        // --- 2. Calculate Server Total & Verify Fresh Product Data ---
-        let orderItems = [];
-        let serverTotal = 0;
+        // --- 2. Calculate Server Total Authoritatively via Pricing Engine ---
+        const pricing = await calculateOrderPricing({
+            items: rawItems,
+            couponCode: req.session.appliedCoupon || null,
+            userId: buyerId
+        });
 
-        for (let item of purchaseItems) {
-            const freshProduct = await Product.findById(item.product._id);
+        if (!pricing.valid) {
+            req.flash("error", pricing.error || "Order pricing calculation failed.");
+            return res.redirect("/api/cart");
+        }
+
+        // Check fresh stock for all items
+        for (let item of pricing.items) {
+            const freshProduct = await Product.findById(item.productId);
             if (!freshProduct) {
-                req.flash("error", "One of your selected products is no longer available.");
+                req.flash("error", `Product "${item.title}" is no longer available.`);
                 return res.redirect("/api/cart");
             }
 
@@ -307,23 +335,50 @@ module.exports.processPayment = asyncWrapper(async (req, res) => {
                 req.flash("error", `Insufficient stock for "${freshProduct.title}". Only ${freshProduct.stock} available.`);
                 return res.redirect("/api/cart");
             }
-
-            const effectivePrice = (freshProduct.discountPercentage > 0 && freshProduct.discountPrice)
-                ? freshProduct.discountPrice
-                : freshProduct.price;
-
-            orderItems.push({
-                product: freshProduct._id,
-                quantity: item.quantity,
-                price: effectivePrice
-            });
-
-            serverTotal += (effectivePrice * item.quantity);
         }
 
-        // --- 3. Validate and Snapshot Shipping Address ---
+        // --- 3. Atomically Reserve Coupon Usage if Applied ---
+        if (pricing.coupon) {
+            appliedCouponDoc = await Coupon.findOneAndUpdate(
+                {
+                    _id: pricing.coupon.id,
+                    active: true,
+                    $or: [
+                        { usageLimit: null },
+                        { $expr: { $lt: ["$usedCount", "$usageLimit"] } }
+                    ]
+                },
+                {
+                    $inc: { usedCount: 1 },
+                    $push: {
+                        usedBy: {
+                            user: buyer._id,
+                            usedAt: new Date()
+                        }
+                    }
+                },
+                { new: true }
+            );
+
+            if (!appliedCouponDoc) {
+                delete req.session.appliedCoupon;
+                req.flash("error", "The applied coupon has just reached its usage limit. Please complete checkout without it.");
+                return res.redirect("/api/payment");
+            }
+        }
+
+        const serverTotal = pricing.finalTotal;
+
+        // --- 4. Validate and Snapshot Shipping Address ---
         const shippingAddress = extractShippingAddress(req, buyer);
         if (!shippingAddress || !shippingAddress.name || !shippingAddress.address || !shippingAddress.city || !shippingAddress.zip_code) {
+            // Roll back coupon reservation
+            if (appliedCouponDoc) {
+                await Coupon.findByIdAndUpdate(appliedCouponDoc._id, {
+                    $inc: { usedCount: -1 },
+                    $pull: { usedBy: { user: buyer._id } }
+                });
+            }
             req.flash("error", "Please provide a complete shipping address.");
             return res.redirect("/api/payment");
         }
@@ -334,11 +389,17 @@ module.exports.processPayment = asyncWrapper(async (req, res) => {
             await buyer.save();
         }
 
-        // --- 4. Validate Payment Method Whitelist ---
+        // --- 5. Validate Payment Method Whitelist ---
         const allowedMethods = ["Card", "Credit Card", "Debit Card", "UPI", "EMI", "Cash on Delivery", "COD"];
         const rawPaymentMethod = req.body.paymentMethod;
 
         if (!rawPaymentMethod || !allowedMethods.includes(rawPaymentMethod)) {
+            if (appliedCouponDoc) {
+                await Coupon.findByIdAndUpdate(appliedCouponDoc._id, {
+                    $inc: { usedCount: -1 },
+                    $pull: { usedBy: { user: buyer._id } }
+                });
+            }
             return res.status(400).render("payment/failure.ejs", {
                 reason: "Invalid or unsupported payment method selected.",
                 totalAmount: serverTotal
@@ -365,6 +426,12 @@ module.exports.processPayment = asyncWrapper(async (req, res) => {
             const cardCvv = String(req.body.cardCvv || "").trim();
 
             if (!cardNumber || !/^\d{16}$/.test(cardNumber)) {
+                if (appliedCouponDoc) {
+                    await Coupon.findByIdAndUpdate(appliedCouponDoc._id, {
+                        $inc: { usedCount: -1 },
+                        $pull: { usedBy: { user: buyer._id } }
+                    });
+                }
                 return res.status(400).render("payment/failure.ejs", {
                     reason: "Invalid Card Number: Demo card must be 16 numeric digits.",
                     totalAmount: serverTotal
@@ -372,6 +439,12 @@ module.exports.processPayment = asyncWrapper(async (req, res) => {
             }
 
             if (!cardHolder) {
+                if (appliedCouponDoc) {
+                    await Coupon.findByIdAndUpdate(appliedCouponDoc._id, {
+                        $inc: { usedCount: -1 },
+                        $pull: { usedBy: { user: buyer._id } }
+                    });
+                }
                 return res.status(400).render("payment/failure.ejs", {
                     reason: "Cardholder name is required.",
                     totalAmount: serverTotal
@@ -379,6 +452,12 @@ module.exports.processPayment = asyncWrapper(async (req, res) => {
             }
 
             if (!/^(0[1-9]|1[0-2])\/\d{2}$/.test(cardExpiry)) {
+                if (appliedCouponDoc) {
+                    await Coupon.findByIdAndUpdate(appliedCouponDoc._id, {
+                        $inc: { usedCount: -1 },
+                        $pull: { usedBy: { user: buyer._id } }
+                    });
+                }
                 return res.status(400).render("payment/failure.ejs", {
                     reason: "Invalid Expiry Date: Format must be MM/YY.",
                     totalAmount: serverTotal
@@ -386,6 +465,12 @@ module.exports.processPayment = asyncWrapper(async (req, res) => {
             }
 
             if (!/^\d{3,4}$/.test(cardCvv)) {
+                if (appliedCouponDoc) {
+                    await Coupon.findByIdAndUpdate(appliedCouponDoc._id, {
+                        $inc: { usedCount: -1 },
+                        $pull: { usedBy: { user: buyer._id } }
+                    });
+                }
                 return res.status(400).render("payment/failure.ejs", {
                     reason: "Invalid CVV: Must be 3 or 4 digits.",
                     totalAmount: serverTotal
@@ -394,6 +479,12 @@ module.exports.processPayment = asyncWrapper(async (req, res) => {
 
             // Deterministic Demo Rule: Cards ending in 0000 or CVV 000 simulate failure
             if (cardNumber.endsWith("0000") || cardCvv === "000") {
+                if (appliedCouponDoc) {
+                    await Coupon.findByIdAndUpdate(appliedCouponDoc._id, {
+                        $inc: { usedCount: -1 },
+                        $pull: { usedBy: { user: buyer._id } }
+                    });
+                }
                 return res.status(402).render("payment/failure.ejs", {
                     reason: "Simulated Card Decline: Demo test card ending in 0000 was declined by issuer.",
                     totalAmount: serverTotal
@@ -410,6 +501,12 @@ module.exports.processPayment = asyncWrapper(async (req, res) => {
             const upiId = String(req.body.upiId || "").trim();
 
             if (!upiId || !/^[\w.\-_]{2,256}@[a-zA-Z]{2,64}$/.test(upiId)) {
+                if (appliedCouponDoc) {
+                    await Coupon.findByIdAndUpdate(appliedCouponDoc._id, {
+                        $inc: { usedCount: -1 },
+                        $pull: { usedBy: { user: buyer._id } }
+                    });
+                }
                 return res.status(400).render("payment/failure.ejs", {
                     reason: "Invalid UPI ID: Must be in format username@bank (e.g., demo@okhdfcbank).",
                     totalAmount: serverTotal
@@ -418,6 +515,12 @@ module.exports.processPayment = asyncWrapper(async (req, res) => {
 
             // Deterministic Failure Rule
             if (upiId.toLowerCase().includes("fail") || upiId.toLowerCase().includes("decline")) {
+                if (appliedCouponDoc) {
+                    await Coupon.findByIdAndUpdate(appliedCouponDoc._id, {
+                        $inc: { usedCount: -1 },
+                        $pull: { usedBy: { user: buyer._id } }
+                    });
+                }
                 return res.status(402).render("payment/failure.ejs", {
                     reason: "Simulated UPI Failure: Bank rejected demo transaction for requested handle.",
                     totalAmount: serverTotal
@@ -432,6 +535,12 @@ module.exports.processPayment = asyncWrapper(async (req, res) => {
         else if (paymentMethod === "EMI") {
             const duration = parseInt(req.body.emiDuration, 10);
             if (![3, 6, 9, 12].includes(duration)) {
+                if (appliedCouponDoc) {
+                    await Coupon.findByIdAndUpdate(appliedCouponDoc._id, {
+                        $inc: { usedCount: -1 },
+                        $pull: { usedBy: { user: buyer._id } }
+                    });
+                }
                 return res.status(400).render("payment/failure.ejs", {
                     reason: "Invalid EMI tenure selected. Choose 3, 6, 9, or 12 months.",
                     totalAmount: serverTotal
@@ -450,46 +559,61 @@ module.exports.processPayment = asyncWrapper(async (req, res) => {
             transactionId = `COD_REF_${Date.now()}_${crypto.randomBytes(4).toString("hex").toUpperCase()}`;
         }
 
-        // --- 5. Atomically Decrement Inventory at Database Level ---
-        // Uses MongoDB conditional atomic updates: { stock: { $gte: quantity } }
-        // This guarantees stock can NEVER become negative, and two concurrent
-        // orders can NEVER purchase the same inventory.
-        const decrementedProducts = [];
+        // --- 6. Atomically Decrement Inventory at Database Level ---
         let atomicStockFailure = null;
 
-        for (let item of purchaseItems) {
+        for (let item of pricing.items) {
             const updatedProduct = await Product.findOneAndUpdate(
-                { _id: item.product._id, stock: { $gte: item.quantity } },
+                { _id: item.productId, stock: { $gte: item.quantity } },
                 { $inc: { stock: -item.quantity, sold: item.quantity } },
                 { new: true }
             );
 
             if (!updatedProduct) {
-                atomicStockFailure = `Insufficient stock for "${item.product.title}". It may have just been purchased by another customer.`;
+                atomicStockFailure = `Insufficient stock for "${item.title}". It may have just been purchased by another customer.`;
                 break;
             }
 
             decrementedProducts.push({
-                productId: item.product._id,
+                productId: item.productId,
                 quantity: item.quantity
             });
         }
 
         if (atomicStockFailure) {
-            // Roll back any products decremented so far in this attempt
+            // Roll back decremented stock
             for (let rollback of decrementedProducts) {
                 await Product.findByIdAndUpdate(rollback.productId, {
                     $inc: { stock: rollback.quantity, sold: -rollback.quantity }
+                });
+            }
+            // Roll back coupon usage
+            if (appliedCouponDoc) {
+                await Coupon.findByIdAndUpdate(appliedCouponDoc._id, {
+                    $inc: { usedCount: -1 },
+                    $pull: { usedBy: { user: buyer._id } }
                 });
             }
             req.flash("error", atomicStockFailure);
             return res.redirect("/api/cart");
         }
 
-        // --- 6. Persist Order Snapshot ---
+        // --- 7. Persist Order Snapshot with Pricing & Coupon Details ---
         const order = new Order({
             buyer: buyer._id,
-            items: orderItems,
+            items: pricing.items.map(it => ({
+                product: it.productId,
+                quantity: it.quantity,
+                price: it.effectivePrice,
+                originalPrice: it.originalPrice
+            })),
+            originalAmount: pricing.originalTotal,
+            productDiscountAmount: pricing.productDiscountTotal,
+            subtotalAmount: pricing.subtotal,
+            coupon: {
+                code: pricing.couponCode || null,
+                discount: pricing.couponDiscount || 0
+            },
             totalAmount: serverTotal,
             shippingAddress: shippingAddress,
             paymentMethod: paymentMethod,
@@ -504,20 +628,38 @@ module.exports.processPayment = asyncWrapper(async (req, res) => {
         try {
             await order.save();
         } catch (orderSaveErr) {
-            // If order saving fails, roll back decremented stock immediately
+            // Roll back decremented stock
             for (let rollback of decrementedProducts) {
                 await Product.findByIdAndUpdate(rollback.productId, {
                     $inc: { stock: rollback.quantity, sold: -rollback.quantity }
                 });
             }
+            // Roll back coupon usage
+            if (appliedCouponDoc) {
+                await Coupon.findByIdAndUpdate(appliedCouponDoc._id, {
+                    $inc: { usedCount: -1 },
+                    $pull: { usedBy: { user: buyer._id } }
+                });
+            }
             throw orderSaveErr;
         }
 
+        // Link order to coupon record
+        if (appliedCouponDoc) {
+            await Coupon.updateOne(
+                { _id: appliedCouponDoc._id, "usedBy.user": buyer._id },
+                { $set: { "usedBy.$.order": order._id } }
+            );
+        }
+
+        // Record in buyer's order history
         buyer.orders = buyer.orders || [];
         buyer.orders.push(order._id);
         await buyer.save();
 
-        // --- 7. Clean Up Cart or Buy Now Session Only After Success ---
+        // --- 8. Clean Up Cart or Buy Now Session Only After Success ---
+        delete req.session.appliedCoupon;
+
         if (isBuyNow) {
             delete req.session.buyNowProduct;
         } else {
@@ -534,7 +676,7 @@ module.exports.processPayment = asyncWrapper(async (req, res) => {
     }
 });
 
-// 4. Order Confirmation Page (With Strict Authorization)
+// 6. Order Confirmation Page (With Strict Authorization)
 module.exports.renderConfirmationPage = asyncWrapper(async (req, res) => {
     const { orderId } = req.params;
 

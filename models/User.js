@@ -11,34 +11,6 @@ const userSchema = new Schema({
     image: {
         filename: String,
         url: String,
-    },
-    emailVerified: {
-        type: Boolean,
-        default: false
-    },
-    verificationOtpHash: {
-        type: String,
-        default: null
-    },
-    verificationOtpExpiresAt: {
-        type: Date,
-        default: null
-    },
-    verificationOtpAttempts: {
-        type: Number,
-        default: 0
-    },
-    resetOtpHash: {
-        type: String,
-        default: null
-    },
-    resetOtpExpiresAt: {
-        type: Date,
-        default: null
-    },
-    resetOtpAttempts: {
-        type: Number,
-        default: 0
     }
 }, { discriminatorKey: 'role', timestamps: true })
 
@@ -104,7 +76,7 @@ const buyerSchema = new Schema({
             },
             mobile_number: {
                 type: Number,
-                required: true,
+                required: false,
             }
         }
     ],

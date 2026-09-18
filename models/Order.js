@@ -24,9 +24,34 @@ const orderSchema = new Schema({
                 type: Number,
                 required: true,
                 min: 0
+            },
+            originalPrice: {
+                type: Number,
+                min: 0
             }
         }
     ],
+
+    originalAmount: {
+        type: Number,
+        min: 0
+    },
+
+    productDiscountAmount: {
+        type: Number,
+        default: 0,
+        min: 0
+    },
+
+    subtotalAmount: {
+        type: Number,
+        min: 0
+    },
+
+    coupon: {
+        code: { type: String, uppercase: true, trim: true },
+        discount: { type: Number, default: 0, min: 0 }
+    },
 
     totalAmount: {
         type: Number,

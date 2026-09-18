@@ -5,8 +5,7 @@ const mongoose = require("mongoose");
 
 mongoose
   .connect(
-    process.env.MONGODB_ATLAS_URI ||
-      "mongodb+srv://rohitrautela3231_db_user:YOUR_PASSWORD@cluster0.0t6s6jc.mongodb.net/shopkart?retryWrites=true&w=majority&appName=Cluster0"
+    process.env.MONGODB_ATLAS_URI || "mongodb://127.0.0.1:27017/shopkart"
   )
   .then(() => {
     console.log("✅ Connected!");

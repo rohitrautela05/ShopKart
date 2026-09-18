@@ -114,9 +114,31 @@
         </div>
 
         <!-- Total Breakdown footer -->
-        <div class="mt-6 pt-4 border-t border-gray-100 flex justify-between items-center text-sm font-semibold text-gray-700">
-          <span>Subtotal & Taxes Included</span>
-          <span class="text-lg font-black text-gray-900">&#8377;<%= order.totalAmount ? order.totalAmount.toLocaleString('en-IN') : '0' %></span>
+        <div class="mt-6 pt-4 border-t border-gray-100 space-y-2 text-sm text-gray-600">
+          <% if (order.originalAmount && order.originalAmount > order.totalAmount) { %>
+            <div class="flex justify-between items-center">
+              <span>Gross Total</span>
+              <span class="font-medium text-gray-800">&#8377;<%= order.originalAmount.toLocaleString('en-IN') %></span>
+            </div>
+          <% } %>
+          <% if (order.productDiscountAmount && order.productDiscountAmount > 0) { %>
+            <div class="flex justify-between items-center text-emerald-600">
+              <span>Product Savings</span>
+              <span class="font-medium">- &#8377;<%= order.productDiscountAmount.toLocaleString('en-IN') %></span>
+            </div>
+          <% } %>
+          <% if (order.coupon && order.coupon.code && order.coupon.discount > 0) { %>
+            <div class="flex justify-between items-center text-emerald-700 bg-emerald-50/50 p-2 rounded-xl border border-emerald-100 font-semibold">
+              <span class="flex items-center gap-1.5">
+                <i class="fa-solid fa-ticket text-xs"></i> Coupon (<%= order.coupon.code %>)
+              </span>
+              <span>- &#8377;<%= order.coupon.discount.toLocaleString('en-IN') %></span>
+            </div>
+          <% } %>
+          <div class="pt-2 border-t border-gray-100 flex justify-between items-center font-bold text-gray-900">
+            <span>Total Amount Paid</span>
+            <span class="text-xl font-black text-emerald-700">&#8377;<%= order.totalAmount ? order.totalAmount.toLocaleString('en-IN') : '0' %></span>
+          </div>
         </div>
       </div>
     </div>
@@ -216,7 +238,7 @@
 
       <!-- Action Navigation Buttons -->
       <div class="space-y-3 pt-2">
-        <a href="/api/users/orders" class="w-full flex items-center justify-center gap-2 bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-3 px-4 rounded-xl transition-all shadow-sm">
+        <a href="/api/user/orders" class="w-full flex items-center justify-center gap-2 bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-3 px-4 rounded-xl transition-all shadow-sm">
           <i class="fa-solid fa-list-check"></i> View My Orders
         </a>
         <a href="/api/products" class="w-full flex items-center justify-center gap-2 bg-white hover:bg-gray-50 text-gray-700 border border-gray-200 font-bold py-3 px-4 rounded-xl transition-all shadow-sm">

@@ -14,10 +14,14 @@ router.get("/checkout", controllers.renderCheckoutPage);
 router.get("/buy/:id", controllers.buyNow);
 router.post("/buy/:id", controllers.buyNow);
 
-// 3. Process Simulated Payment & Create Order
+// 3. Coupon Application & Removal
+router.post("/coupon/apply", controllers.applyCoupon);
+router.post("/coupon/remove", controllers.removeCoupon);
+
+// 4. Process Simulated Payment & Create Order
 router.post("/process", controllers.processPayment);
 
-// 4. Order Confirmation Page
+// 5. Order Confirmation Page
 router.get("/confirmation/:orderId", controllers.renderConfirmationPage);
 
 module.exports = router;

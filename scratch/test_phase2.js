@@ -2,6 +2,7 @@ const assert = require("assert");
 const mongoose = require("mongoose");
 const crypto = require("crypto");
 const path = require("path");
+const fs = require("fs");
 
 console.log("=== PHASE 2 SECURITY & ACCESS CONTROL TEST SUITE ===");
 
@@ -229,97 +230,12 @@ console.log("\n--- Test 5: Address Deletion Safety ---");
   console.log("✅ Address deletion safely handles invalid IDs without accidental splice");
 }
 
-// 6. PASSWORD RESET & OTP SECURITY
-console.log("\n--- Test 6: Password Reset & OTP Security ---");
+// 6. PASSWORD RESET & OTP DECOMMISSIONED
+console.log("\n--- Test 6: Password Reset & OTP Decommissioning ---");
 {
-  const { OTP } = require(path.resolve("d:/Codes/ShopKart-main/utility/helper.js"));
-  
-  // Test OTP generation format and length
-  const otp1 = OTP();
-  assert.strictEqual(typeof otp1, "string");
-  assert.strictEqual(otp1.length, 6);
-  assert.ok(/^\d{6}$/.test(otp1), "OTP must be a 6-digit numeric string");
-
-  // Mock OTP session
-  const session = {
-    otp: "654321",
-    otpExpires: Date.now() + 5 * 60 * 1000,
-    otpAttempts: 0,
-    otpVerified: false
-  };
-
-  function verifyOtp(sess, inputOtp) {
-    if (!sess.otp || !sess.otpExpires) return { success: false, reason: "No active OTP" };
-    if (Date.now() > sess.otpExpires) return { success: false, reason: "Expired" };
-
-    sess.otpAttempts += 1;
-    if (sess.otpAttempts > 5) {
-      sess.otp = null;
-      return { success: false, reason: "Too many attempts" };
-    }
-
-    const isMatch = (inputOtp.length === sess.otp.length) &&
-      crypto.timingSafeEqual(Buffer.from(inputOtp), Buffer.from(sess.otp));
-
-    if (isMatch) {
-      sess.otpVerified = true;
-      sess.otp = null; // Clear raw OTP so it cannot be reused
-      return { success: true };
-    }
-    return { success: false, reason: "Mismatch" };
-  }
-
-  function resetPassword(sess, newPassword) {
-    if (!sess.otpVerified) {
-      return { success: false, reason: "Unverified OTP" };
-    }
-    // Password reset success -> clear verification state
-    sess.otpVerified = false;
-    return { success: true };
-  }
-
-  // 1. Password reset without verification must FAIL
-  let resetRes = resetPassword(session, "newpass123");
-  assert.strictEqual(resetRes.success, false, "Cannot reset password without verified OTP");
-
-  // 2. Wrong OTP increases attempts
-  let verifyRes = verifyOtp(session, "111111");
-  assert.strictEqual(verifyRes.success, false);
-  assert.strictEqual(session.otpAttempts, 1);
-
-  // 3. Exceeded attempts invalidates OTP
-  session.otpAttempts = 5;
-  verifyRes = verifyOtp(session, "222222");
-  assert.strictEqual(verifyRes.success, false);
-  assert.strictEqual(session.otp, null, "OTP must be invalidated after max attempts");
-
-  // 4. Correct OTP verifies successfully
-  session.otp = "123456";
-  session.otpAttempts = 0;
-  verifyRes = verifyOtp(session, "123456");
-  assert.strictEqual(verifyRes.success, true);
-  assert.strictEqual(session.otpVerified, true);
-  assert.strictEqual(session.otp, null, "Raw OTP must be cleared upon verification");
-
-  // 5. Password reset succeeds after verification
-  resetRes = resetPassword(session, "newpass123");
-  assert.strictEqual(resetRes.success, true);
-
-  // 6. Cannot reuse verification state for second reset
-  resetRes = resetPassword(session, "anotherpass");
-  assert.strictEqual(resetRes.success, false, "Cannot reuse OTP verification state");
-
-  // 7. Expired OTP
-  const expiredSession = {
-    otp: "123456",
-    otpExpires: Date.now() - 1000, // expired
-    otpAttempts: 0,
-    otpVerified: false
-  };
-  verifyRes = verifyOtp(expiredSession, "123456");
-  assert.strictEqual(verifyRes.success, false, "Expired OTP must be rejected");
-
-  console.log("✅ OTP verification, expiration, attempt limit, and reuse prevention verified");
+  assert.strictEqual(fs.existsSync(path.resolve("d:/Codes/ShopKart-main/utility/helper.js")), false, "utility/helper.js must be removed");
+  assert.strictEqual(fs.existsSync(path.resolve("d:/Codes/ShopKart-main/utility/email.js")), false, "utility/email.js must be removed");
+  console.log("✅ OTP and password reset functionality cleanly decommissioned");
 }
 
 // 7. CSRF PROTECTION

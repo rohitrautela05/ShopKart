@@ -14,18 +14,16 @@ module.exports.validateProduct = (req, res, next) => {
     let { error } = productSchema.validate(payload);
     if (error) {
         req.flash("error", error.details[0].message);
-        // Add return res.redirect("back") so the request doesn't hang on error
-        return res.redirect("back"); 
+        const backUrl = req.header("Referer") || "/api/seller/products/add";
+        return res.redirect(backUrl); 
     }
     return next();
 };
 
 module.exports.validateUser = (req, res, next) => {
-    console.log("[OTP DEBUG] registration validation reached");
     const payload = sanitizeValidationPayload(req.body);
     let { error } = userSchema.validate(payload);
     if (error) {
-        console.warn(`[OTP DEBUG] registration validation failed: ${error.details[0].message}`);
         req.flash("error", error.details[0].message);
         return res.redirect("/api/auth/register");
     }

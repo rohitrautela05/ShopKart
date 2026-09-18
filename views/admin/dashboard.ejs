@@ -1,115 +1,271 @@
 <!DOCTYPE html>
 <html lang="en">
-
 <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Admin Dashboard</title>
-    <script src="https://cdn.tailwindcss.com"></script>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Admin Dashboard — ShopKart</title>
+    <meta name="csrf-token" content="<%= typeof csrfToken !== 'undefined' ? csrfToken : '' %>">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.7.2/css/all.min.css" crossorigin="anonymous" />
+    <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
 </head>
-
-<body class="bg-gray-100 text-gray-900 w-full">
-
-    <!-- Sidebar + Header Layout -->
+<body class="bg-gray-50/50 text-gray-900 font-sans antialiased">
     <div class="flex min-h-screen">
+        <!-- Sidebar Navigation -->
+        <%- include("./partials/sidebar.ejs") %>
 
-        <!-- Sidebar -->
-        <aside class="w-64 bg-white border-r hidden md:block">
-            <div class="p-6 text-2xl font-bold border-b">Admin Panel</div>
-            <nav class="p-4 space-y-4">
-                <a href="/api/admin/dashboard" class="block text-gray-700 hover:text-blue-500 font-medium">Dashboard</a>
-                <a href="/api/admin/users" class="block text-gray-700 hover:text-blue-500 font-medium">Users</a>
-                <a href="/api/admin/products" class="block text-gray-700 hover:text-blue-500 font-medium">Products</a>
-                <a href="/api/admin/orders" class="block text-gray-700 hover:text-blue-500 font-medium">Orders</a>
-                <a href="/api/admin/sales-report" class="block text-gray-700 hover:text-blue-500 font-medium">Sales Report</a>
-                <hr class="border-gray-200 my-2">
-                <a href="/api/products" class="block text-blue-600 hover:text-blue-800 font-medium text-sm">&larr; Return to Store</a>
-            </nav>
-        </aside>
-
-        <!-- Main Content -->
-        <div class="flex-1 flex flex-col">
-
-            <!-- Header -->
-            <header class="bg-white shadow p-4 flex justify-between items-center">
-                <h1 class="text-xl font-semibold">Admin Dashboard</h1>
-                <span class="text-sm text-gray-600">Welcome, Admin</span>
-            </header>
+        <!-- Main Wrapper -->
+        <div class="flex-1 flex flex-col min-w-0">
+            <!-- Header Topbar -->
+            <%- include("./partials/header.ejs", { pageTitle: "Marketplace Dashboard" }) %>
 
             <!-- Body Content -->
-            <main class="p-6 space-y-6">
+            <main class="flex-1 p-4 sm:p-8 space-y-8 max-w-7xl w-full mx-auto">
+                
+                <!-- Flash Messages -->
+                <% if (typeof error !== 'undefined' && error && error.length) { %>
+                    <div class="p-4 bg-rose-50 border border-rose-200 text-rose-800 rounded-2xl text-sm font-semibold flex items-center gap-2">
+                        <i class="fa-solid fa-circle-exclamation text-rose-500"></i>
+                        <span><%= error %></span>
+                    </div>
+                <% } %>
+                <% if (typeof success !== 'undefined' && success && success.length) { %>
+                    <div class="p-4 bg-emerald-50 border border-emerald-200 text-emerald-800 rounded-2xl text-sm font-semibold flex items-center gap-2">
+                        <i class="fa-solid fa-circle-check text-emerald-500"></i>
+                        <span><%= success %></span>
+                    </div>
+                <% } %>
 
-                <!-- KPI Cards -->
-                <section class="grid grid-cols-1 md:grid-cols-4 gap-6">
-                    <div class="bg-white p-4 shadow rounded-lg">
-                        <p class="text-sm text-gray-500">Total Users</p>
-                        <h2 class="text-2xl font-bold"><%= typeof totalUsers !== 'undefined' ? totalUsers.toLocaleString('en-IN') : '0' %></h2>
+                <!-- 1. KPI Metric Cards -->
+                <section class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-4 sm:gap-6">
+                    <!-- Total Revenue -->
+                    <div class="bg-white p-5 sm:p-6 rounded-2xl shadow-xs border border-gray-100 flex flex-col justify-between">
+                        <div class="flex items-center justify-between text-gray-500 mb-3">
+                            <span class="text-xs font-bold uppercase tracking-wider text-gray-400">Total Revenue</span>
+                            <span class="w-9 h-9 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center text-sm">
+                                <i class="fa-solid fa-indian-rupee-sign"></i>
+                            </span>
+                        </div>
+                        <div>
+                            <h2 class="text-2xl sm:text-3xl font-black text-gray-900">&#8377;<%= typeof totalSales !== 'undefined' ? totalSales.toLocaleString('en-IN') : '0' %></h2>
+                            <p class="text-xs text-gray-400 mt-1">From completed orders</p>
+                        </div>
                     </div>
-                    <div class="bg-white p-4 shadow rounded-lg">
-                        <p class="text-sm text-gray-500">Total Sales</p>
-                        <h2 class="text-2xl font-bold">&#8377;<%= typeof totalSales !== 'undefined' ? totalSales.toLocaleString('en-IN') : '0' %></h2>
+
+                    <!-- Total Orders -->
+                    <div class="bg-white p-5 sm:p-6 rounded-2xl shadow-xs border border-gray-100 flex flex-col justify-between">
+                        <div class="flex items-center justify-between text-gray-500 mb-3">
+                            <span class="text-xs font-bold uppercase tracking-wider text-gray-400">Total Orders</span>
+                            <span class="w-9 h-9 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center text-sm">
+                                <i class="fa-solid fa-box-archive"></i>
+                            </span>
+                        </div>
+                        <div>
+                            <h2 class="text-2xl sm:text-3xl font-black text-gray-900"><%= typeof totalOrders !== 'undefined' ? totalOrders.toLocaleString('en-IN') : '0' %></h2>
+                            <p class="text-xs text-blue-600 font-semibold mt-1"><%= typeof pendingOrders !== 'undefined' ? pendingOrders : 0 %> pending action</p>
+                        </div>
                     </div>
-                    <div class="bg-white p-4 shadow rounded-lg">
-                        <p class="text-sm text-gray-500">Total Orders</p>
-                        <h2 class="text-2xl font-bold"><%= typeof totalOrders !== 'undefined' ? totalOrders.toLocaleString('en-IN') : '0' %></h2>
+
+                    <!-- Products in Catalog -->
+                    <div class="bg-white p-5 sm:p-6 rounded-2xl shadow-xs border border-gray-100 flex flex-col justify-between">
+                        <div class="flex items-center justify-between text-gray-500 mb-3">
+                            <span class="text-xs font-bold uppercase tracking-wider text-gray-400">Products</span>
+                            <span class="w-9 h-9 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center text-sm">
+                                <i class="fa-solid fa-layer-group"></i>
+                            </span>
+                        </div>
+                        <div>
+                            <h2 class="text-2xl sm:text-3xl font-black text-gray-900"><%= typeof totalProducts !== 'undefined' ? totalProducts.toLocaleString('en-IN') : '0' %></h2>
+                            <p class="text-xs text-gray-400 mt-1"><%= typeof stocks !== 'undefined' ? stocks.toLocaleString('en-IN') : 0 %> units in stock</p>
+                        </div>
                     </div>
-                    <div class="bg-white p-4 shadow rounded-lg">
-                        <p class="text-sm text-gray-500">Products in Stock</p>
-                        <h2 class="text-2xl font-bold"><%= typeof stocks !== 'undefined' ? stocks.toLocaleString('en-IN') : '0' %></h2>
+
+                    <!-- Registered Users & Sellers -->
+                    <div class="bg-white p-5 sm:p-6 rounded-2xl shadow-xs border border-gray-100 flex flex-col justify-between">
+                        <div class="flex items-center justify-between text-gray-500 mb-3">
+                            <span class="text-xs font-bold uppercase tracking-wider text-gray-400">Total Users</span>
+                            <span class="w-9 h-9 rounded-xl bg-purple-50 text-purple-600 flex items-center justify-center text-sm">
+                                <i class="fa-solid fa-users"></i>
+                            </span>
+                        </div>
+                        <div>
+                            <h2 class="text-2xl sm:text-3xl font-black text-gray-900"><%= typeof totalUsers !== 'undefined' ? totalUsers.toLocaleString('en-IN') : '0' %></h2>
+                            <p class="text-xs text-purple-600 font-semibold mt-1"><%= typeof totalSellers !== 'undefined' ? totalSellers : 0 %> active sellers</p>
+                        </div>
+                    </div>
+
+                    <!-- Active Coupons -->
+                    <a href="/admin/coupons" class="bg-white p-5 sm:p-6 rounded-2xl shadow-xs border border-gray-100 flex flex-col justify-between hover:border-rose-200 transition group col-span-2 md:col-span-1">
+                        <div class="flex items-center justify-between text-gray-500 mb-3">
+                            <span class="text-xs font-bold uppercase tracking-wider text-gray-400">Active Coupons</span>
+                            <span class="w-9 h-9 rounded-xl bg-rose-50 text-rose-600 flex items-center justify-center text-sm group-hover:scale-110 transition-transform">
+                                <i class="fa-solid fa-ticket"></i>
+                            </span>
+                        </div>
+                        <div>
+                            <h2 class="text-2xl sm:text-3xl font-black text-gray-900"><%= typeof activeCoupons !== 'undefined' ? activeCoupons.toLocaleString('en-IN') : '0' %></h2>
+                            <p class="text-xs text-rose-600 font-semibold mt-1"><%= typeof totalCoupons !== 'undefined' ? totalCoupons : 0 %> total configured</p>
+                        </div>
+                    </a>
+                </section>
+
+                <!-- 2. Order Status Breakdown Grid -->
+                <section class="bg-white p-6 rounded-2xl shadow-xs border border-gray-100">
+                    <h3 class="text-sm font-bold uppercase tracking-wider text-gray-400 mb-4 flex items-center gap-2">
+                        <i class="fa-solid fa-chart-column text-blue-600"></i> Order Fulfillment Overview
+                    </h3>
+                    <div class="grid grid-cols-2 sm:grid-cols-5 gap-3">
+                        <div class="p-3.5 bg-blue-50/50 rounded-xl border border-blue-100/60 text-center">
+                            <span class="text-xs font-semibold text-blue-700 block mb-1">Placed</span>
+                            <span class="text-xl font-black text-blue-950"><%= (orderStatusCounts && orderStatusCounts.Placed) || 0 %></span>
+                        </div>
+                        <div class="p-3.5 bg-amber-50/50 rounded-xl border border-amber-100/60 text-center">
+                            <span class="text-xs font-semibold text-amber-700 block mb-1">Packed</span>
+                            <span class="text-xl font-black text-amber-950"><%= (orderStatusCounts && orderStatusCounts.Packed) || 0 %></span>
+                        </div>
+                        <div class="p-3.5 bg-indigo-50/50 rounded-xl border border-indigo-100/60 text-center">
+                            <span class="text-xs font-semibold text-indigo-700 block mb-1">Shipped</span>
+                            <span class="text-xl font-black text-indigo-950"><%= (orderStatusCounts && orderStatusCounts.Shipped) || 0 %></span>
+                        </div>
+                        <div class="p-3.5 bg-emerald-50/50 rounded-xl border border-emerald-100/60 text-center">
+                            <span class="text-xs font-semibold text-emerald-700 block mb-1">Delivered</span>
+                            <span class="text-xl font-black text-emerald-950"><%= (orderStatusCounts && orderStatusCounts.Delivered) || 0 %></span>
+                        </div>
+                        <div class="p-3.5 bg-rose-50/50 rounded-xl border border-rose-100/60 text-center col-span-2 sm:col-span-1">
+                            <span class="text-xs font-semibold text-rose-700 block mb-1">Cancelled</span>
+                            <span class="text-xl font-black text-rose-950"><%= (orderStatusCounts && orderStatusCounts.Cancelled) || 0 %></span>
+                        </div>
                     </div>
                 </section>
 
-                <!-- Charts Placeholder -->
+                <!-- 3. Top Marketplace Performers (2-Column Grid) -->
                 <section class="grid grid-cols-1 lg:grid-cols-2 gap-6">
-                    <div class="bg-white shadow rounded-lg h-64 flex items-center justify-center w-full">
-                        <canvas id="myChart" class="w-full"></canvas>
+                    <!-- Top Selling Products -->
+                    <div class="bg-white p-6 rounded-2xl shadow-xs border border-gray-100 flex flex-col justify-between">
+                        <div>
+                            <div class="flex items-center justify-between mb-4">
+                                <h3 class="text-sm font-bold uppercase tracking-wider text-gray-400 flex items-center gap-2">
+                                    <i class="fa-solid fa-trophy text-amber-500"></i> Top Selling Products
+                                </h3>
+                                <a href="/api/admin/products?sort=sold" class="text-xs font-bold text-blue-600 hover:text-blue-800 transition">View Catalog &rarr;</a>
+                            </div>
+
+                            <% if (!topProducts || topProducts.length === 0) { %>
+                                <div class="py-12 text-center text-gray-400 text-sm">No sales recorded yet.</div>
+                            <% } else { %>
+                                <div class="divide-y divide-gray-100">
+                                    <% for (let prod of topProducts) { %>
+                                        <div class="py-3 flex items-center justify-between gap-3">
+                                            <div class="flex items-center gap-3 min-w-0">
+                                                <div class="w-10 h-10 rounded-xl bg-gray-50 border border-gray-100 overflow-hidden shrink-0 flex items-center justify-center">
+                                                    <img src="<%= (prod.image && prod.image.length > 0 && prod.image[0].url) ? prod.image[0].url : 'https://ui-avatars.com/api/?name=' + encodeURIComponent(prod.title || 'P') %>" alt="" class="w-full h-full object-cover">
+                                                </div>
+                                                <div class="truncate">
+                                                    <p class="font-bold text-sm text-gray-900 truncate"><%= prod.title %></p>
+                                                    <p class="text-xs text-gray-400">&#8377;<%= prod.price %> • Category: <%= prod.category %></p>
+                                                </div>
+                                            </div>
+                                            <div class="text-right shrink-0">
+                                                <span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-bold bg-emerald-50 text-emerald-700">
+                                                    <%= prod.sold || 0 %> sold
+                                                </span>
+                                            </div>
+                                        </div>
+                                    <% } %>
+                                </div>
+                            <% } %>
+                        </div>
                     </div>
-                    <div class="bg-white shadow rounded-lg h-64 flex items-center justify-center w-full">
-                        <canvas id="myChart2" class="w-full"></canvas>
+
+                    <!-- Top Sellers -->
+                    <div class="bg-white p-6 rounded-2xl shadow-xs border border-gray-100 flex flex-col justify-between">
+                        <div>
+                            <div class="flex items-center justify-between mb-4">
+                                <h3 class="text-sm font-bold uppercase tracking-wider text-gray-400 flex items-center gap-2">
+                                    <i class="fa-solid fa-medal text-indigo-500"></i> Leading Sellers
+                                </h3>
+                                <a href="/api/admin/sellers" class="text-xs font-bold text-blue-600 hover:text-blue-800 transition">All Sellers &rarr;</a>
+                            </div>
+
+                            <% if (!topSellers || topSellers.length === 0) { %>
+                                <div class="py-12 text-center text-gray-400 text-sm">No seller sales recorded yet.</div>
+                            <% } else { %>
+                                <div class="divide-y divide-gray-100">
+                                    <% for (let item of topSellers) { %>
+                                        <div class="py-3 flex items-center justify-between gap-3">
+                                            <div class="flex items-center gap-3 min-w-0">
+                                                <div class="w-10 h-10 rounded-xl bg-purple-50 text-purple-700 font-bold flex items-center justify-center text-sm shrink-0 border border-purple-100">
+                                                    <%= (item.seller.name || item.seller.username || 'S').charAt(0).toUpperCase() %>
+                                                </div>
+                                                <div class="truncate">
+                                                    <p class="font-bold text-sm text-gray-900 truncate"><%= item.seller.name || item.seller.username %></p>
+                                                    <p class="text-xs text-gray-400"><%= item.productCount %> active products</p>
+                                                </div>
+                                            </div>
+                                            <div class="text-right shrink-0">
+                                                <span class="text-xs font-bold text-gray-900 block"><%= item.totalUnitsSold %> units</span>
+                                                <span class="text-[11px] text-gray-400">Total volume</span>
+                                            </div>
+                                        </div>
+                                    <% } %>
+                                </div>
+                            <% } %>
+                        </div>
                     </div>
                 </section>
 
-                <!-- Recent Orders -->
-                <section class="bg-white p-4 sm:p-6 shadow rounded-2xl border border-gray-100">
-                    <div class="flex items-center justify-between mb-4">
-                        <h3 class="text-lg font-bold text-gray-800">Recent Customer Orders</h3>
-                        <a href="/api/admin/orders" class="text-xs font-semibold text-blue-600 hover:text-blue-800 transition">View All Orders &rarr;</a>
+                <!-- 4. Recent Customer Orders -->
+                <section class="bg-white p-6 rounded-2xl shadow-xs border border-gray-100">
+                    <div class="flex items-center justify-between mb-5">
+                        <h3 class="text-sm font-bold uppercase tracking-wider text-gray-400 flex items-center gap-2">
+                            <i class="fa-solid fa-clock-rotate-left text-blue-600"></i> Recent Orders
+                        </h3>
+                        <a href="/api/admin/orders" class="text-xs font-bold text-blue-600 hover:text-blue-800 transition">View All Orders &rarr;</a>
                     </div>
+
                     <% if (!recentOrders || recentOrders.length === 0) { %>
-                        <div class="py-8 text-center text-gray-400 text-sm">
+                        <div class="py-12 text-center text-gray-400 text-sm">
+                            <i class="fa-solid fa-box-open text-3xl text-gray-300 block mb-2"></i>
                             No orders placed yet.
                         </div>
                     <% } else { %>
                         <div class="overflow-x-auto">
-                            <table class="min-w-full table-auto text-sm">
+                            <table class="min-w-full text-sm text-left">
                                 <thead>
-                                    <tr class="bg-gray-50 text-left text-xs font-bold uppercase tracking-wider text-gray-400">
-                                        <th class="p-3">Order ID</th>
-                                        <th class="p-3">Customer</th>
-                                        <th class="p-3">Amount</th>
-                                        <th class="p-3">Payment</th>
-                                        <th class="p-3">Status</th>
-                                        <th class="p-3 text-right">Action</th>
+                                    <tr class="text-xs font-bold text-gray-400 uppercase tracking-wider border-b border-gray-100 pb-3">
+                                        <th class="pb-3 px-3">Order Ref</th>
+                                        <th class="pb-3 px-3">Buyer</th>
+                                        <th class="pb-3 px-3">Date</th>
+                                        <th class="pb-3 px-3">Items</th>
+                                        <th class="pb-3 px-3">Amount</th>
+                                        <th class="pb-3 px-3">Status</th>
+                                        <th class="pb-3 px-3 text-right">Actions</th>
                                     </tr>
                                 </thead>
-                                <tbody class="divide-y divide-gray-100">
-                                    <% for(let order of recentOrders) { %>
-                                        <tr class="hover:bg-gray-50/60 transition">
-                                            <td class="p-3 font-mono text-xs font-semibold text-gray-700"><%= String(order._id).slice(-8) %>...</td>
-                                            <td class="p-3 font-medium text-gray-900"><%= (order.buyer && order.buyer.name) ? order.buyer.name : ((order.buyer && order.buyer.username) ? order.buyer.username : 'Customer') %></td>
-                                            <td class="p-3 font-bold text-gray-900">&#8377;<%= order.totalAmount ? order.totalAmount.toLocaleString('en-IN') : '0' %></td>
-                                            <td class="p-3">
-                                                <span class="text-xs font-bold px-2 py-0.5 rounded-full <%= order.paymentStatus === 'Paid' ? 'bg-green-50 text-green-700' : 'bg-amber-50 text-amber-700' %>">
-                                                    <%= order.paymentStatus %>
-                                                </span>
+                                <tbody class="divide-y divide-gray-50">
+                                    <% for (let order of recentOrders) { %>
+                                        <tr class="hover:bg-gray-50/50 transition">
+                                            <td class="py-3.5 px-3 font-mono text-xs font-bold text-gray-700">#<%= String(order._id).slice(-8) %></td>
+                                            <td class="py-3.5 px-3 font-medium text-gray-900">
+                                                <%= (order.buyer && order.buyer.name) ? order.buyer.name : ((order.buyer && order.buyer.username) ? order.buyer.username : 'Customer') %>
                                             </td>
-                                            <td class="p-3">
-                                                <span class="text-xs font-bold px-2 py-0.5 rounded-full bg-blue-50 text-blue-700">
+                                            <td class="py-3.5 px-3 text-xs text-gray-500">
+                                                <%= new Date(order.createdAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' }) %>
+                                            </td>
+                                            <td class="py-3.5 px-3 text-xs text-gray-600">
+                                                <%= (order.items && order.items.length) || 0 %> items
+                                            </td>
+                                            <td class="py-3.5 px-3 font-bold text-gray-900">
+                                                &#8377;<%= order.totalAmount ? order.totalAmount.toLocaleString('en-IN') : '0' %>
+                                            </td>
+                                            <td class="py-3.5 px-3">
+                                                <span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-bold <%= order.orderStatus === 'Delivered' ? 'bg-emerald-50 text-emerald-700' : (order.orderStatus === 'Cancelled' ? 'bg-rose-50 text-rose-700' : 'bg-blue-50 text-blue-700') %>">
                                                     <%= order.orderStatus || 'Placed' %>
                                                 </span>
                                             </td>
-                                            <td class="p-3 text-right">
-                                                <a href="/api/payment/confirmation/<%= order._id %>" class="text-xs font-bold text-blue-600 hover:text-blue-800 transition">View Receipt</a>
+                                            <td class="py-3.5 px-3 text-right">
+                                                <a href="/api/admin/orders/<%= order._id %>" class="px-2.5 py-1 text-xs font-semibold bg-gray-50 hover:bg-blue-50 text-gray-700 hover:text-blue-700 border border-gray-200 rounded-lg transition inline-flex items-center gap-1">
+                                                    Details &rarr;
+                                                </a>
                                             </td>
                                         </tr>
                                     <% } %>
@@ -122,52 +278,5 @@
             </main>
         </div>
     </div>
-    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 </body>
-
 </html>
-
-<script>
-    const ctx = document.getElementById('myChart');
-    const ctx2 = document.getElementById('myChart2')
-    new Chart(ctx, {
-        type: 'line',
-        data: {
-            labels: ['Red', 'Blue', 'Yellow', 'Green', 'Purple', 'Orange'],
-            datasets: [{
-                label: '# of Votes',
-                data: [12, 19, 3, 5, 2, 3],
-                borderWidth: 1
-            }]
-        },
-        options: {
-            scales: {
-                y: {
-                    beginAtZero: true
-                }
-            }
-        }
-    });
-
-    new Chart(ctx2, {
-        type: 'pie',
-
-        data: {
-            labels: [
-                'Red',
-                'Blue',
-                'Yellow'
-            ],
-            datasets: [{
-                label: 'My First Dataset',
-                data: [300, 50, 100],
-                backgroundColor: [
-                    'rgb(255, 99, 132)',
-                    'rgb(54, 162, 235)',
-                    'rgb(255, 205, 86)'
-                ],
-                hoverOffset: 4
-            }]
-        }
-    });
-</script>

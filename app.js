@@ -8,11 +8,25 @@ const methodOverride = require("method-override")
 const session = require("express-session")
 const flash = require("connect-flash")
 const MongoStore = require("connect-mongo")
-const dbUrl = process.env.MONGODB_ATLAS_URI;
+const isProduction = process.env.NODE_ENV === "production";
+const dbUrl = process.env.MONGODB_ATLAS_URI || (isProduction ? undefined : "mongodb://127.0.0.1:27017/shopkart");
+if (!dbUrl && isProduction) {
+    throw new Error("FATAL: MONGODB_ATLAS_URI environment variable is required in production mode.");
+}
 const ExpressError = require("./utility/ExpressError");
 const { Buyer } = require("./models/User");
 
-const isProduction = process.env.NODE_ENV === "production";
+// Express Hardening: Disable X-Powered-By header
+app.disable("x-powered-by");
+
+// Standard Security Headers
+app.use((req, res, next) => {
+    res.setHeader("X-Content-Type-Options", "nosniff");
+    res.setHeader("X-Frame-Options", "SAMEORIGIN");
+    res.setHeader("Referrer-Policy", "strict-origin-when-cross-origin");
+    res.setHeader("X-XSS-Protection", "0");
+    next();
+});
 
 // Safe session secret handling
 let sessionSecret = process.env.SESSION_SECRET;
@@ -31,7 +45,9 @@ if (isProduction) {
 let sessionOptions = {
     store: MongoStore.create({
         mongoUrl: dbUrl,
+        touchAfter: 24 * 3600 // Lazy session update
     }),
+    name: "shopkart.sid",
     secret: sessionSecret,
     resave: false,
     saveUninitialized: false,
@@ -172,6 +188,9 @@ app.use((err, req, res, next) => {
     let { message = "An error occurred", statusCode = 500 } = err;
     if (statusCode >= 500) {
         console.error("Internal Server Error:", err);
+        if (isProduction) {
+            message = "An unexpected error occurred. Please try again later.";
+        }
     }
     if (!res.locals.error) {
         res.locals.error = (req.flash && typeof req.flash === "function") ? req.flash("error") : [];

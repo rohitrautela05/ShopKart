@@ -24,44 +24,14 @@ console.log("=== PHASE 5: FULL QA + FRONTEND/UX AUDIT TEST SUITE ===");
 console.log("===================================================================\n");
 
 // -------------------------------------------------------------
-// Test 1: Buyer Password Reset & OTP Verification Flow
+// Test 1: Password Reset & OTP Decommissioning
 // -------------------------------------------------------------
-console.log("--- 1. Buyer Password Reset & OTP Verification Flow ---");
+console.log("--- 1. Password Reset & OTP Decommissioning ---");
 
-const { OTP } = require(path.join(projectRoot, "utility/helper.js"));
+assert.strictEqual(fs.existsSync(path.join(projectRoot, "utility/helper.js")), false, "utility/helper.js must be removed");
+assert.strictEqual(fs.existsSync(path.join(projectRoot, "utility/email.js")), false, "utility/email.js must be removed");
 
-// A. Test OTP generation format
-const otpVal = OTP();
-assert.strictEqual(typeof otpVal, "string", "OTP should be a string");
-assert.ok(/^\d{6}$/.test(otpVal), "OTP must be exactly 6 digits");
-
-// B. Session OTP lifecycle simulation
-const session = {
-    otp: String(otpVal),
-    otpExpires: Date.now() + 5 * 60 * 1000,
-    otpAttempts: 0,
-    otpVerified: false
-};
-
-// Timing safe verification test
-const correctInput = String(otpVal);
-const incorrectInput = "999999";
-
-const isMatchCorrect = (correctInput.length === session.otp.length) &&
-    crypto.timingSafeEqual(Buffer.from(correctInput), Buffer.from(session.otp));
-assert.strictEqual(isMatchCorrect, true, "Correct OTP should pass timing-safe comparison");
-
-const isMatchWrong = (incorrectInput.length === session.otp.length) &&
-    crypto.timingSafeEqual(Buffer.from(incorrectInput), Buffer.from(session.otp));
-assert.strictEqual(isMatchWrong, false, "Incorrect OTP should fail comparison");
-
-// Attempt limit exhaustion simulation
-for (let i = 0; i < 6; i++) {
-    session.otpAttempts = (session.otpAttempts || 0) + 1;
-}
-assert.ok(session.otpAttempts > 5, "Session should detect attempt limit exceeded");
-
-console.log("✅ OTP generation, timing-safe validation, and attempt limiting verified");
+console.log("✅ OTP generation and password reset decommissioned per Phase 9 specification");
 
 // -------------------------------------------------------------
 // Test 2: Search Query Sanitization & Category Extraction

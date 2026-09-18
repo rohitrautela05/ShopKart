@@ -36,7 +36,7 @@ function createRateLimiter({ windowMs = 15 * 60 * 1000, max = 10, message, redir
         record.count += 1;
 
         if (record.count > max) {
-            console.warn(`[OTP DEBUG] rate limit exceeded on ${req.method} ${req.originalUrl} (${record.count}/${max})`);
+            console.warn(`[RATE LIMIT] rate limit exceeded on ${req.method} ${req.originalUrl} (${record.count}/${max})`);
             res.status(429);
             const remainingMinutes = Math.max(1, Math.ceil((record.resetTime - now) / 60000));
             const limitMessage = message || `Too many requests. Please try again after ${remainingMinutes} minute(s).`;
@@ -74,16 +74,7 @@ const authLimiter = createRateLimiter({
     redirectUrl: "/api/auth/login"
 });
 
-// 5 attempts per 15 minutes for password resets & OTP requests
-const otpLimiter = createRateLimiter({
-    windowMs: 15 * 60 * 1000,
-    max: 5,
-    message: "Too many password reset or OTP attempts. Please try again after 15 minutes.",
-    redirectUrl: "/api/user/profile/forgot-password"
-});
-
 module.exports = {
     createRateLimiter,
-    authLimiter,
-    otpLimiter
+    authLimiter
 };

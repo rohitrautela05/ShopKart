@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title><%= seller.name || seller.username %> — Seller Details — ShopKart Admin</title>
+    <meta name="csrf-token" content="<%= typeof csrfToken !== 'undefined' ? csrfToken : '' %>">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.7.2/css/all.min.css" crossorigin="anonymous" />
+    <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+</head>
+<body class="bg-gray-50/50 text-gray-900 font-sans antialiased">
+    <div class="flex min-h-screen">
+        <!-- Sidebar Navigation -->
+        <%- include("../partials/sidebar.ejs") %>
+
+        <!-- Main Content Area -->
+        <div class="flex-1 flex flex-col min-w-0">
+            <!-- Header Topbar -->
+            <%- include("../partials/header.ejs", { pageTitle: "Seller Store Profile" }) %>
+
+            <!-- Body Content -->
+            <main class="flex-1 p-4 sm:p-8 space-y-6 max-w-7xl w-full mx-auto">
+                
+                <!-- Breadcrumbs & Header -->
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                    <div>
+                        <nav class="flex items-center gap-2 text-xs font-semibold text-gray-400 mb-1">
+                            <a href="/api/admin/sellers" class="hover:text-blue-600 transition">Sellers</a>
+                            <i class="fa-solid fa-chevron-right text-[10px]"></i>
+                            <span class="text-gray-700 font-bold"><%= seller.name || seller.username %></span>
+                        </nav>
+                        <h2 class="text-2xl font-black text-gray-900 tracking-tight">Seller Store Overview</h2>
+                    </div>
+
+                    <div class="flex items-center gap-2.5">
+                        <a href="/api/admin/sellers" class="inline-flex items-center gap-2 px-3.5 py-2 bg-white border border-gray-200 text-gray-700 text-xs font-bold rounded-xl hover:bg-gray-50 transition shadow-xs">
+                            <i class="fa-solid fa-arrow-left"></i>
+                            <span>All Sellers</span>
+                        </a>
+                        <a href="/api/admin/users/<%= seller._id %>/edit" class="inline-flex items-center gap-2 px-3.5 py-2 bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold rounded-xl transition shadow-xs">
+                            <i class="fa-solid fa-pen-to-square"></i>
+                            <span>Edit Account</span>
+                        </a>
+                    </div>
+                </div>
+
+                <!-- Seller Profile Card -->
+                <div class="bg-white rounded-2xl shadow-xs border border-gray-100 p-6 flex flex-col sm:flex-row items-center sm:items-start gap-6">
+                    <div class="w-20 h-20 sm:w-24 sm:h-24 rounded-2xl overflow-hidden bg-amber-50 border-2 border-amber-200 shrink-0 shadow-xs flex items-center justify-center">
+                        <img
+                            src="<%= (seller.image && seller.image.url) ? seller.image.url : 'https://ui-avatars.com/api/?name=' + encodeURIComponent(seller.name || seller.username || 'Seller') + '&background=fef3c7&color=b45309&size=128' %>"
+                            alt="<%= seller.name || seller.username %>"
+                            class="w-full h-full object-cover"
+                        />
+                    </div>
+                    <div class="flex-1 text-center sm:text-left space-y-1">
+                        <div class="flex flex-col sm:flex-row sm:items-center gap-2">
+                            <h3 class="text-xl font-black text-gray-900"><%= seller.name || seller.username %></h3>
+                            <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold bg-amber-50 text-amber-700 border border-amber-200 self-center sm:self-auto">
+                                <i class="fa-solid fa-store text-[10px]"></i>
+                                <span>Verified Seller</span>
+                            </span>
+                        </div>
+                        <p class="text-xs text-gray-400">@<%= seller.username %> &bull; <span class="select-all text-gray-600"><%= seller.email %></span></p>
+                        <p class="text-xs text-gray-500 pt-1">
+                            <i class="fa-regular fa-calendar text-gray-400 mr-1"></i>
+                            Joined Marketplace on <%= seller.createdAt ? new Date(seller.createdAt).toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' }) : 'Unknown' %>
+                        </p>
+                    </div>
+                </div>
+
+                <!-- Metrics Grid -->
+                <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+                    
+                    <!-- Listed Products -->
+                    <div class="bg-white p-5 rounded-2xl shadow-xs border border-gray-100">
+                        <div class="flex items-center justify-between text-gray-400 mb-2">
+                            <span class="text-xs font-bold uppercase tracking-wider text-gray-400">Listings</span>
+                            <i class="fa-solid fa-boxes-stacked text-blue-500"></i>
+                        </div>
+                        <div class="text-2xl font-black text-gray-900"><%= products ? products.length : 0 %></div>
+                        <span class="text-[11px] text-gray-400">Active catalog products</span>
+                    </div>
+
+                    <!-- Units Sold -->
+                    <div class="bg-white p-5 rounded-2xl shadow-xs border border-gray-100">
+                        <div class="flex items-center justify-between text-gray-400 mb-2">
+                            <span class="text-xs font-bold uppercase tracking-wider text-gray-400">Units Sold</span>
+                            <i class="fa-solid fa-chart-line text-emerald-500"></i>
+                        </div>
+                        <div class="text-2xl font-black text-emerald-600"><%= (totalUnitsSold || 0).toLocaleString() %></div>
+                        <span class="text-[11px] text-gray-400">Lifetime fulfilled units</span>
+                    </div>
+
+                    <!-- Inventory Stock -->
+                    <div class="bg-white p-5 rounded-2xl shadow-xs border border-gray-100">
+                        <div class="flex items-center justify-between text-gray-400 mb-2">
+                            <span class="text-xs font-bold uppercase tracking-wider text-gray-400">Total Stock</span>
+                            <i class="fa-solid fa-warehouse text-purple-500"></i>
+                        </div>
+                        <div class="text-2xl font-black text-gray-900"><%= (totalInventory || 0).toLocaleString() %></div>
+                        <span class="text-[11px] text-gray-400">Units currently on warehouse</span>
+                    </div>
+
+                    <!-- Realized Revenue -->
+                    <div class="bg-white p-5 rounded-2xl shadow-xs border border-gray-100">
+                        <div class="flex items-center justify-between text-gray-400 mb-2">
+                            <span class="text-xs font-bold uppercase tracking-wider text-gray-400">Paid Revenue</span>
+                            <i class="fa-solid fa-indian-rupee-sign text-amber-500"></i>
+                        </div>
+                        <div class="text-2xl font-black text-gray-900">₹<%= (totalRevenue || 0).toLocaleString() %></div>
+                        <span class="text-[11px] text-gray-400">From completed orders</span>
+                    </div>
+
+                </div>
+
+                <!-- Seller's Product Inventory Table -->
+                <div class="bg-white rounded-2xl shadow-xs border border-gray-100 overflow-hidden">
+                    <div class="p-5 border-b border-gray-100 flex items-center justify-between">
+                        <div>
+                            <h3 class="font-bold text-gray-900">Product Inventory</h3>
+                            <p class="text-xs text-gray-400">Catalog items managed by <%= seller.name || seller.username %></p>
+                        </div>
+                        <span class="px-3 py-1 bg-gray-100 text-gray-600 text-xs font-bold rounded-xl">
+                            <%= products ? products.length : 0 %> items
+                        </span>
+                    </div>
+
+                    <% if (!products || products.length === 0) { %>
+                        <div class="py-16 text-center text-gray-400">
+                            <i class="fa-solid fa-box-open text-4xl text-gray-300 block mb-3"></i>
+                            <h4 class="text-base font-bold text-gray-700">No products uploaded yet</h4>
+                            <p class="text-xs text-gray-400 mt-1">This seller has not created any product listings.</p>
+                        </div>
+                    <% } else { %>
+                        <div class="overflow-x-auto">
+                            <table class="w-full text-left border-collapse text-sm">
+                                <thead>
+                                    <tr class="border-b border-gray-100 bg-gray-50/50 text-[11px] font-bold uppercase tracking-wider text-gray-500">
+                                        <th class="py-3 px-4">Product</th>
+                                        <th class="py-3 px-4">Category</th>
+                                        <th class="py-3 px-4 text-right">Price</th>
+                                        <th class="py-3 px-4 text-center">Stock</th>
+                                        <th class="py-3 px-4 text-center">Sold</th>
+                                        <th class="py-3 px-4 text-right">Actions</th>
+                                    </tr>
+                                </thead>
+                                <tbody class="divide-y divide-gray-100">
+                                    <% for (let prod of products) { %>
+                                        <tr class="hover:bg-gray-50/60 transition group">
+                                            
+                                            <!-- Product Title & Thumbnail -->
+                                            <td class="py-3.5 px-4">
+                                                <div class="flex items-center gap-3">
+                                                    <div class="w-12 h-12 rounded-xl overflow-hidden bg-gray-100 border border-gray-200 shrink-0">
+                                                        <img
+                                                            src="<%= (prod.image && prod.image[0] && prod.image[0].url) ? prod.image[0].url : 'https://placehold.co/100x100?text=No+Image' %>"
+                                                            alt="<%= prod.title %>"
+                                                            class="w-full h-full object-cover"
+                                                            loading="lazy"
+                                                        />
+                                                    </div>
+                                                    <div class="min-w-0">
+                                                        <div class="font-bold text-gray-900 truncate">
+                                                            <%= prod.title %>
+                                                        </div>
+                                                        <div class="text-xs text-gray-400 truncate max-w-xs">
+                                                            <%= prod.description ? prod.description.slice(0, 50) + '...' : '' %>
+                                                        </div>
+                                                    </div>
+                                                </div>
+                                            </td>
+
+                                            <!-- Category -->
+                                            <td class="py-3.5 px-4">
+                                                <span class="px-2.5 py-1 rounded-lg text-xs font-medium bg-gray-100 text-gray-700 capitalize">
+                                                    <%= prod.category || 'General' %>
+                                                </span>
+                                            </td>
+
+                                            <!-- Price -->
+                                            <td class="py-3.5 px-4 text-right font-bold text-gray-900">
+                                                ₹<%= (prod.price || 0).toLocaleString() %>
+                                            </td>
+
+                                            <!-- Stock Status -->
+                                            <td class="py-3.5 px-4 text-center">
+                                                <% if (prod.stock > 5) { %>
+                                                    <span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                                                        <%= prod.stock %> in stock
+                                                    </span>
+                                                <% } else if (prod.stock > 0) { %>
+                                                    <span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold bg-amber-50 text-amber-700 border border-amber-200">
+                                                        <%= prod.stock %> left (Low)
+                                                    </span>
+                                                <% } else { %>
+                                                    <span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold bg-rose-50 text-rose-700 border border-rose-200">
+                                                        Out of stock
+                                                    </span>
+                                                <% } %>
+                                            </td>
+
+                                            <!-- Units Sold -->
+                                            <td class="py-3.5 px-4 text-center font-bold text-gray-700">
+                                                <%= prod.sold || 0 %>
+                                            </td>
+
+                                            <!-- Actions -->
+                                            <td class="py-3.5 px-4 text-right whitespace-nowrap">
+                                                <div class="flex items-center justify-end gap-1.5">
+                                                    <a href="/api/products/<%= prod._id %>" target="_blank" class="p-2 text-gray-400 hover:text-blue-600 hover:bg-blue-50 rounded-xl transition" title="View Storefront Page">
+                                                        <i class="fa-solid fa-arrow-up-right-from-square text-xs"></i>
+                                                    </a>
+                                                    <a href="/api/admin/products/<%= prod._id %>/edit" class="p-2 text-gray-400 hover:text-blue-600 hover:bg-blue-50 rounded-xl transition" title="Edit Product">
+                                                        <i class="fa-solid fa-pen-to-square text-xs"></i>
+                                                    </a>
+                                                </div>
+                                            </td>
+                                        </tr>
+                                    <% } %>
+                                </tbody>
+                            </table>
+                        </div>
+                    <% } %>
+                </div>
+
+            </main>
+        </div>
+    </div>
+</body>
+</html>

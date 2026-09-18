@@ -32,20 +32,29 @@ router.post("/", async (req, res) => {
             return res.redirect("/api/user/profile");
         }
 
-        const { name, address, zip_code, city, state, country } = (req.body && req.body.address) ? req.body.address : {};
+        const { name, address, zip_code, city, state, country, mobile_number } = (req.body && req.body.address) ? req.body.address : {};
 
-        if (!name || !address || !zip_code || !city || !state) {
-            req.flash("error", "All address fields are required.");
+        if (!name || !address || !zip_code || !city || !state || !mobile_number) {
+            req.flash("error", "All address fields including mobile number are required.");
+            return res.redirect("/api/addresses");
+        }
+
+        const parsedZip = Number(zip_code);
+        const parsedMobile = Number(mobile_number);
+
+        if (isNaN(parsedZip) || isNaN(parsedMobile)) {
+            req.flash("error", "Zip code and mobile number must be valid numbers.");
             return res.redirect("/api/addresses");
         }
 
         user.addresses.push({
             name: String(name).trim(),
             address: String(address).trim(),
-            zip_code: Number(zip_code),
+            zip_code: parsedZip,
             city: String(city).trim(),
             state: String(state).trim(),
-            country: country ? String(country).trim() : "India"
+            country: country ? String(country).trim() : "India",
+            mobile_number: parsedMobile
         });
 
         await user.save();

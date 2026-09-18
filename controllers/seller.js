@@ -11,6 +11,11 @@ module.exports.sellerProducts = asyncWrapper(async (req, res) => {
         username: req.session.user.username
     });
 
+    if (!user) {
+        req.flash("error", "Seller account not found.");
+        return res.redirect("/api/products");
+    }
+
     // 1. Find all products owned by this seller
     let products = await Product.find({
         owner: user._id
@@ -97,8 +102,10 @@ module.exports.createNewProduct = asyncWrapper(async (req, res) => {
 
     let objectId = productRes._id;
     let seller = await Seller.findById(id);
-    seller.products.push(objectId);
-    await seller.save();
+    if (seller) {
+        seller.products.push(objectId);
+        await seller.save();
+    }
 
     req.flash("success", "Product Created Successfully");
     return res.redirect(`/api/seller/products`);
@@ -199,9 +206,15 @@ module.exports.sellerOrders = asyncWrapper(async (req, res) => {
         );
 
         if (sellerItems.length > 0) {
+            let totalValue = sellerItems.reduce((sum, item) => {
+                let itemPrice = item.price || (item.product && item.product.price) || 0;
+                return sum + (itemPrice * (item.quantity || 1));
+            }, 0);
+
             sellerOrders.push({
                 ...order.toObject(),
-                items: sellerItems
+                items: sellerItems,
+                totalValue: totalValue
             });
         }
     }

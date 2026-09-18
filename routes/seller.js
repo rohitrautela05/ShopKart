@@ -3,11 +3,11 @@ const express = require("express");
 const { isLoggedIn, isSeller, isAdmin, isOwner, validateProduct } = require("../middleware/middleware");
 const router = express.Router();
 const multer = require("multer")
-const { storage } = require("../cloudConfig");
+const { storage, uploadLimits } = require("../cloudConfig");
 const controllers = require("../controllers/seller");
 const { User, Seller } = require("../models/User");
 const ExpressError = require("../utility/ExpressError");
-const upload = multer({ storage });
+const upload = multer({ storage, limits: uploadLimits });
 
 //  Seller’s own products
 router.get("/products", isLoggedIn, isSeller, controllers.sellerProducts)

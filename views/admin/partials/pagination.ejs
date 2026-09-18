@@ -1,0 +1,43 @@
+<!-- Reusable Admin Pagination Partial -->
+<% if (typeof totalPages !== 'undefined' && totalPages > 1) { %>
+    <div class="mt-6 flex flex-col sm:flex-row items-center justify-between gap-4 bg-white p-4 rounded-2xl shadow-xs border border-gray-200 text-xs sm:text-sm">
+        
+        <!-- Counter info -->
+        <div class="text-gray-500 font-medium">
+            Showing <span class="font-bold text-gray-900"><%= (currentPage - 1) * limit + 1 %></span> to <span class="font-bold text-gray-900"><%= Math.min(currentPage * limit, typeof totalItems !== 'undefined' ? totalItems : (typeof totalProducts !== 'undefined' ? totalProducts : (typeof totalOrders !== 'undefined' ? totalOrders : (typeof totalUsers !== 'undefined' ? totalUsers : (typeof totalSellers !== 'undefined' ? totalSellers : (typeof totalReviews !== 'undefined' ? totalReviews : totalPages * limit)))))) %></span>
+            <% if (typeof totalItems !== 'undefined' || typeof totalProducts !== 'undefined' || typeof totalOrders !== 'undefined' || typeof totalUsers !== 'undefined' || typeof totalSellers !== 'undefined' || typeof totalReviews !== 'undefined') { %>
+                of <span class="font-bold text-gray-900"><%= (typeof totalItems !== 'undefined' ? totalItems : (typeof totalProducts !== 'undefined' ? totalProducts : (typeof totalOrders !== 'undefined' ? totalOrders : (typeof totalUsers !== 'undefined' ? totalUsers : (typeof totalSellers !== 'undefined' ? totalSellers : totalReviews))))) %></span> results
+            <% } %>
+        </div>
+
+        <!-- Navigation Buttons -->
+        <div class="flex items-center gap-1.5">
+            <!-- Previous Button -->
+            <% if (currentPage > 1) { %>
+                <a href="<%= paginationBase %>page=<%= currentPage - 1 %>" class="px-3 py-1.5 bg-white border border-gray-200 hover:bg-gray-50 text-gray-700 font-semibold rounded-xl transition shadow-2xs flex items-center gap-1">
+                    <i class="fa-solid fa-chevron-left text-[10px]"></i> Prev
+                </a>
+            <% } else { %>
+                <span class="px-3 py-1.5 bg-gray-50 border border-gray-100 text-gray-300 font-medium rounded-xl cursor-not-allowed flex items-center gap-1">
+                    <i class="fa-solid fa-chevron-left text-[10px]"></i> Prev
+                </span>
+            <% } %>
+
+            <!-- Page Indicator -->
+            <span class="px-3 py-1.5 bg-blue-50 text-blue-700 font-bold rounded-xl text-xs">
+                Page <%= currentPage %> of <%= totalPages %>
+            </span>
+
+            <!-- Next Button -->
+            <% if (currentPage < totalPages) { %>
+                <a href="<%= paginationBase %>page=<%= currentPage + 1 %>" class="px-3 py-1.5 bg-white border border-gray-200 hover:bg-gray-50 text-gray-700 font-semibold rounded-xl transition shadow-2xs flex items-center gap-1">
+                    Next <i class="fa-solid fa-chevron-right text-[10px]"></i>
+                </a>
+            <% } else { %>
+                <span class="px-3 py-1.5 bg-gray-50 border border-gray-100 text-gray-300 font-medium rounded-xl cursor-not-allowed flex items-center gap-1">
+                    Next <i class="fa-solid fa-chevron-right text-[10px]"></i>
+                </span>
+            <% } %>
+        </div>
+    </div>
+<% } %>

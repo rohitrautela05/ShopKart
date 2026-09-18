@@ -245,7 +245,27 @@ router.post("/:itemId/quantity", isLoggedIn, isBuyer, async (req, res) => {
     }
 });
 
-// 4. Delete One Item from Cart
+// 4. Clear Entire Cart (Declared before /:itemId to prevent route shadowing)
+router.delete("/clear", isLoggedIn, isBuyer, async (req, res) => {
+    try {
+        let currUser = await User.findById(req.session.user._id);
+        if (currUser && currUser.cart) {
+            let cart = await Cart.findById(currUser.cart);
+            if (cart && cart.items) {
+                cart.items = [];
+                await cart.save();
+            }
+        }
+        req.flash("success", "Cart cleared successfully");
+        return res.redirect("/api/cart");
+    } catch (err) {
+        console.error("Clear cart error:", err);
+        req.flash("error", "Failed to clear cart");
+        return res.redirect("/api/cart");
+    }
+});
+
+// 5. Delete One Item from Cart
 router.delete("/:itemId", isLoggedIn, isBuyer, async (req, res) => {
     try {
         let { itemId } = req.params;
@@ -284,26 +304,6 @@ router.delete("/:itemId", isLoggedIn, isBuyer, async (req, res) => {
     } catch (err) {
         console.error("Delete cart item error:", err);
         req.flash("error", "Failed to delete item from cart");
-        return res.redirect("/api/cart");
-    }
-});
-
-// 5. Clear Entire Cart
-router.delete("/clear", isLoggedIn, isBuyer, async (req, res) => {
-    try {
-        let currUser = await User.findById(req.session.user._id);
-        if (currUser && currUser.cart) {
-            let cart = await Cart.findById(currUser.cart);
-            if (cart && cart.items) {
-                cart.items = [];
-                await cart.save();
-            }
-        }
-        req.flash("success", "Cart cleared successfully");
-        return res.redirect("/api/cart");
-    } catch (err) {
-        console.error("Clear cart error:", err);
-        req.flash("error", "Failed to clear cart");
         return res.redirect("/api/cart");
     }
 });
