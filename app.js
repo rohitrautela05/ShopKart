@@ -77,9 +77,19 @@ app.use(async (req, res, next) => {
     res.locals.success = (req.flash && typeof req.flash === "function") ? req.flash("success") : [];
     res.locals.cartItems = 0;
     res.locals.wishlistItems = 0;
+    res.locals.compareCount = (req.session && Array.isArray(req.session.comparison)) ? req.session.comparison.length : 0;
+    res.locals.unreadNotificationCount = 0;
 
     // Performance optimization: Only lookup badge counts for GET requests rendering pages
     // Mutating requests (POST, PUT, DELETE) immediately redirect, so fetching counts is wasted overhead
+    if (req.method === "GET" && res.locals.currUser) {
+        try {
+            const notifService = require("./utility/notifications");
+            res.locals.unreadNotificationCount = await notifService.getUnreadCount(res.locals.currUser._id);
+        } catch {
+            res.locals.unreadNotificationCount = 0;
+        }
+    }
     if (req.method === "GET" && res.locals.currUser && res.locals.currUser.role === "buyer") {
         try {
             const buyer = await Buyer.findById(req.session.user._id)
@@ -117,6 +127,7 @@ const reviewRoutes = require("./routes/review");
 const addressRoutes = require("./routes/address");
 const adminRoutes = require("./routes/admin");
 const paymentRoutes = require("./routes/payment");  
+const notificationRoutes = require("./routes/notification");  
 
 // use ejs-locals for all ejs templates:
 app.engine('ejs', ejsMate);
@@ -164,6 +175,10 @@ app.use("/api/addresses/", addressRoutes);
 app.use("/api/wishlist/", wishlistRoutes);
 app.use("/api/cart/", cartRoutes);
 
+// Notifications Route (Activity Center)
+app.use("/api/notifications", notificationRoutes);
+app.get("/notifications", (req, res) => res.redirect("/api/notifications"));
+
 // --- NEW SUPPORT ROUTE (Placed BEFORE 404 handler) ---
 app.get("/api/support", (req, res) => {
     res.render("support", { 
@@ -206,9 +221,13 @@ app.use((err, req, res, next) => {
 
 
 const PORT = process.env.PORT || 8080;
-app.listen(PORT, () => {
-    console.log(`Server is listening on PORT ${PORT}`);
-});
+if (require.main === module) {
+    app.listen(PORT, () => {
+        console.log(`Server is listening on PORT ${PORT}`);
+    });
+}
+
+module.exports = app;
 
 
 

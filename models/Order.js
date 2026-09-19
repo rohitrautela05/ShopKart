@@ -100,6 +100,56 @@ const orderSchema = new Schema({
     },
     emiMonthlyAmount: {
         type: Number
+    },
+
+    // Cancellation Lifecycle & Idempotency Metadata
+    cancelledAt: {
+        type: Date
+    },
+    cancellationReason: {
+        type: String,
+        trim: true
+    },
+    cancellationInitiator: {
+        type: String,
+        enum: ["buyer", "seller", "admin"],
+        default: "buyer"
+    },
+
+    // Return Lifecycle Metadata
+    returnStatus: {
+        type: String,
+        enum: ["None", "Return Requested", "Return Approved", "Return Rejected"],
+        default: "None"
+    },
+    returnReason: {
+        type: String,
+        trim: true
+    },
+    returnAdminComment: {
+        type: String,
+        trim: true
+    },
+    returnedAt: {
+        type: Date
+    },
+
+    // Simulated Refund Metadata
+    refundTransactionId: {
+        type: String
+    },
+    refundedAt: {
+        type: Date
+    },
+
+    // Idempotency Guards (Prevents multi-restoration race conditions)
+    isInventoryRestored: {
+        type: Boolean,
+        default: false
+    },
+    isCouponRestored: {
+        type: Boolean,
+        default: false
     }
 
 }, { timestamps: true });
@@ -110,8 +160,12 @@ orderSchema.index({ buyer: 1, createdAt: -1 });
 
 // 2. Accelerates seller order queries: Order.find({ "items.product": { $in: sellerProductIds } })
 orderSchema.index({ "items.product": 1 });
+orderSchema.index({ "items.product": 1, createdAt: -1 });
 
 // 3. Accelerates order status filtering
 orderSchema.index({ orderStatus: 1 });
+
+// 4. Accelerates return request queue filtering
+orderSchema.index({ returnStatus: 1 });
 
 module.exports = mongoose.model("Order", orderSchema);

@@ -25,7 +25,7 @@ const mongoose = require("mongoose");
 
 const Coupon = require("../models/Coupon");
 const Order = require("../models/Order");
-const { Product } = require("../models/Product");
+const Product = require("../models/Product");
 const { User } = require("../models/User");
 const { calculateOrderPricing } = require("../utility/pricing");
 
@@ -465,10 +465,11 @@ async function runTests() {
         const origCartFindByIdAndUpdate = Cart.findByIdAndUpdate;
         const origUserFindById = User.findById;
         const origProductFindById = Product.findById;
+        const origProductFindOneAndUpdate = Product.findOneAndUpdate;
         const origCouponFindOne = Coupon.findOne;
         const origCouponFindOneAndUpdate = Coupon.findOneAndUpdate;
         const origCouponUpdateOne = Coupon.updateOne;
-        const origOrderCreate = Order.create;
+        const origOrderSave = Order.prototype.save;
 
         const pId = new mongoose.Types.ObjectId();
         const buyerId = new mongoose.Types.ObjectId();
@@ -537,6 +538,7 @@ async function runTests() {
             ...fakeProduct,
             save: () => Promise.resolve()
         });
+        Product.findOneAndUpdate = () => Promise.resolve(fakeProduct);
 
         Coupon.findOne = (query) => {
             if (query.code === "PROMO200") return Promise.resolve(fakeCoupon);
@@ -551,12 +553,12 @@ async function runTests() {
             });
         };
 
-        Order.create = (orderDocs) => {
-            createdOrderData = orderDocs[0];
-            return Promise.resolve([{
-                ...createdOrderData,
-                _id: new mongoose.Types.ObjectId()
-            }]);
+        Coupon.updateOne = () => Promise.resolve({ modifiedCount: 1 });
+        Buyer.findByIdAndUpdate = () => Promise.resolve(fakeBuyer);
+
+        Order.prototype.save = function() {
+            createdOrderData = this;
+            return Promise.resolve(this);
         };
 
         const token = "order-token-12345";
@@ -577,7 +579,7 @@ async function runTests() {
                 shippingState: "Delhi",
                 shippingZip: "110001",
                 shippingCountry: "India",
-                shippingPhone: "9876543210",
+                paymentMethod: "Cash on Delivery",
                 clientTotal: 10, // Attempted tamper!
                 clientDiscount: 9999 // Attempted tamper!
             },
@@ -585,6 +587,8 @@ async function runTests() {
         };
 
         const resCheckout = {
+            status: (code) => resCheckout,
+            render: (view, data) => {},
             redirect: (url) => { redirectTarget = url; }
         };
 
@@ -615,10 +619,11 @@ async function runTests() {
         Cart.findByIdAndUpdate = origCartFindByIdAndUpdate;
         User.findById = origUserFindById;
         Product.findById = origProductFindById;
+        Product.findOneAndUpdate = origProductFindOneAndUpdate;
         Coupon.findOne = origCouponFindOne;
         Coupon.findOneAndUpdate = origCouponFindOneAndUpdate;
         Coupon.updateOne = origCouponUpdateOne;
-        Order.create = origOrderCreate;
+        Order.prototype.save = origOrderSave;
     }
 
     // -------------------------------------------------------------
@@ -661,7 +666,7 @@ async function runTests() {
             save: () => Promise.resolve()
         };
 
-        Order.findById = () => ({
+        Order.findById = () => Object.assign(Promise.resolve(mockCancelledOrder), {
             populate: () => Promise.resolve(mockCancelledOrder)
         });
 
@@ -739,7 +744,7 @@ async function runTests() {
             user: { role: "admin", name: "Admin" },
             csrfToken: "mock-csrf"
         }, { filename: couponsNewPath });
-        assert(newHtml.includes("Create New Coupon"), "Coupons new must render title");
+        assert(newHtml.includes("Create Promotional Code"), "Coupons new must render title");
         console.log("  • views/admin/coupons/new.ejs renders successfully");
 
         // 3. views/admin/coupons/edit.ejs
@@ -773,20 +778,23 @@ async function runTests() {
         const checkoutPath = path.join(__dirname, "../views/payment/checkout.ejs");
         assert(fs.existsSync(checkoutPath), "views/payment/checkout.ejs must exist");
         const checkoutHtml = ejs.render(fs.readFileSync(checkoutPath, "utf8"), {
+            layout: () => "",
             user: { name: "Buyer User", email: "buyer@example.com" },
-            addresses: [{
+            buyer: { name: "Buyer User", email: "buyer@example.com", addresses: [] },
+            savedAddresses: [{
                 _id: new mongoose.Types.ObjectId(),
-                fullName: "Buyer User",
-                street: "456 Test Ave",
+                name: "Buyer User",
+                address: "456 Test Ave",
                 city: "Mumbai",
                 state: "MH",
-                postalCode: "400001",
+                zip_code: 400001,
                 country: "India",
-                phone: "9123456780",
+                mobile_number: 9123456780,
                 isDefault: true
             }],
-            checkoutItems: [{
+            items: [{
                 product: {
+                    _id: new mongoose.Types.ObjectId(),
                     title: "Cool Gadget",
                     price: 1500,
                     discountPercentage: 10,
@@ -796,22 +804,22 @@ async function runTests() {
                 quantity: 1,
                 effectivePrice: 1350,
                 originalPrice: 1500,
-                itemSubtotal: 1350
+                itemEffectiveTotal: 1350
             }],
-            pricing: {
-                originalAmount: 1500,
-                productDiscountAmount: 150,
-                subtotalAmount: 1350,
-                couponDiscountAmount: 100,
-                finalTotal: 1250,
-                appliedCoupon: {
-                    code: "COOL100",
-                    discountType: "FIXED",
-                    discountValue: 100
-                }
+            originalTotal: 1500,
+            productDiscount: 150,
+            totalDiscount: 150,
+            subtotal: 1350,
+            appliedCoupon: {
+                code: "COOL100",
+                discountType: "FIXED",
+                discountValue: 100,
+                discountAmount: 100
             },
-            appliedCouponCode: "COOL100",
-            source: "cart",
+            couponDiscount: 100,
+            finalTotal: 1250,
+            isBuyNow: false,
+            orderToken: "demo-order-token",
             error: "",
             success: "",
             csrfToken: "mock-csrf"

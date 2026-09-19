@@ -4,6 +4,9 @@ const Order = require("../models/Order");
 const mongoose = require("mongoose");
 const { asyncWrapper } = require("../utility/wrapAsync.js");
 const cloudinary = require("cloudinary").v2;
+const { performOrderCancellation } = require("../utility/orderLifecycle");
+const notificationService = require("../utility/notifications");
+const sellerAnalytics = require("../utility/sellerAnalytics");
 
 // Show Seller's Products with Total Sold & Historical Revenue Calculation
 module.exports.sellerProducts = asyncWrapper(async (req, res) => {
@@ -315,12 +318,66 @@ module.exports.updateOrderStatus = asyncWrapper(async (req, res) => {
         return res.redirect("/api/seller/customers");
     }
 
-    order.orderStatus = orderStatus;
-    if (orderStatus === 'Cancelled') {
-        order.paymentStatus = 'Refund Received';
+    if (order.orderStatus === "Cancelled") {
+        req.flash("error", "Cannot modify an order that has already been cancelled.");
+        return res.redirect("/api/seller/customers");
     }
 
-    await order.save();
+    if (order.returnStatus === "Return Approved") {
+        req.flash("error", "Cannot modify an order that has been returned and refunded.");
+        return res.redirect("/api/seller/customers");
+    }
+
+    const prevStatus = order.orderStatus;
+
+    if (orderStatus === "Cancelled") {
+        const reason = req.body.cancellationReason || "Cancelled by seller";
+        await performOrderCancellation(order, { initiator: "seller", reason });
+    } else {
+        if (prevStatus !== orderStatus) {
+            order.orderStatus = orderStatus;
+            await order.save();
+
+            // Phase 10: In-App Notification on status transition
+            try {
+                if (order.buyer) {
+                    const shortId = String(order._id).slice(-8);
+                    const buyerId = order.buyer._id || order.buyer;
+
+                    let notifType = null;
+                    let notifTitle = "";
+                    let notifMsg = "";
+
+                    if (orderStatus === "Packed") {
+                        notifType = "ORDER_PACKED";
+                        notifTitle = `Order Packed (#${shortId})`;
+                        notifMsg = `Your Order #${shortId} has been packed and is ready for dispatch.`;
+                    } else if (orderStatus === "Shipped") {
+                        notifType = "ORDER_SHIPPED";
+                        notifTitle = `Order Shipped (#${shortId})`;
+                        notifMsg = `Great news! Your Order #${shortId} has been shipped and is on its way.`;
+                    } else if (orderStatus === "Delivered") {
+                        notifType = "ORDER_DELIVERED";
+                        notifTitle = `Order Delivered (#${shortId})`;
+                        notifMsg = `Your Order #${shortId} has been delivered. Thank you for shopping with us!`;
+                    }
+
+                    if (notifType) {
+                        await notificationService.createNotification({
+                            recipient: buyerId,
+                            type: notifType,
+                            title: notifTitle,
+                            message: notifMsg,
+                            link: "/api/user/orders",
+                            relatedOrder: order._id
+                        });
+                    }
+                }
+            } catch (notifErr) {
+                console.error("[NOTIFICATION FAILURE] Seller status update notification error:", notifErr.message);
+            }
+        }
+    }
     
     req.flash("success", `Order status updated to ${orderStatus}`);
     res.redirect("/api/seller/customers");
@@ -395,4 +452,81 @@ module.exports.updateProductDiscount = asyncWrapper(async (req, res) => {
     await product.save();
     req.flash("success", "Discount updated successfully!");
     return res.redirect("/api/seller/discount");
+});
+
+// =============================================================
+// PHASE 11: SELLER INTELLIGENCE & ANALYTICS
+// =============================================================
+
+// 1. Render Main Seller Intelligence Dashboard
+module.exports.renderSellerDashboard = asyncWrapper(async (req, res) => {
+    const sellerId = req.session.user._id;
+    const { range, startDate, endDate } = req.query;
+
+    const dateRange = sellerAnalytics.getDateRangeBoundaries(range, startDate, endDate);
+
+    const [kpis, salesTrend, topProducts, inventoryStats] = await Promise.all([
+        sellerAnalytics.getSellerKPIs(sellerId, dateRange),
+        sellerAnalytics.getSellerSalesTrend(sellerId, dateRange),
+        sellerAnalytics.getSellerTopProducts(sellerId, dateRange, 5),
+        sellerAnalytics.getSellerInventoryStats(sellerId)
+    ]);
+
+    res.render("seller/dashboard.ejs", {
+        kpis,
+        salesTrend,
+        topProducts,
+        inventoryStats,
+        dateRange,
+        currUser: req.session.user
+    });
+});
+
+// 2. Render Dedicated Product Performance Analytics View
+module.exports.renderProductPerformancePage = asyncWrapper(async (req, res) => {
+    const sellerId = req.session.user._id;
+    const { range, startDate, endDate, page, limit, sort, search, stockStatus } = req.query;
+
+    const dateRange = sellerAnalytics.getDateRangeBoundaries(range, startDate, endDate);
+
+    const performanceData = await sellerAnalytics.getSellerProductPerformance(sellerId, dateRange, {
+        page,
+        limit,
+        sort,
+        search,
+        stockStatus
+    });
+
+    res.render("seller/productPerformance.ejs", {
+        products: performanceData.products,
+        totalCount: performanceData.totalCount,
+        totalPages: performanceData.totalPages,
+        currentPage: performanceData.currentPage,
+        limit: performanceData.limit,
+        dateRange,
+        currentSort: sort || "revenue",
+        searchQuery: search || "",
+        stockStatus: stockStatus || "all",
+        currUser: req.session.user
+    });
+});
+
+// 3. Render Seller Sales Report
+module.exports.renderSellerSalesReport = asyncWrapper(async (req, res) => {
+    const sellerId = req.session.user._id;
+    const { range, startDate, endDate } = req.query;
+
+    const dateRange = sellerAnalytics.getDateRangeBoundaries(range, startDate, endDate);
+
+    const [kpis, topProducts] = await Promise.all([
+        sellerAnalytics.getSellerKPIs(sellerId, dateRange),
+        sellerAnalytics.getSellerTopProducts(sellerId, dateRange, 10)
+    ]);
+
+    res.render("seller/salesReport.ejs", {
+        kpis,
+        topProducts,
+        dateRange,
+        currUser: req.session.user
+    });
 });

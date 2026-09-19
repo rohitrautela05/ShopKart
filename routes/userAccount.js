@@ -7,7 +7,11 @@ const cloudinary = require("cloudinary").v2;
 const { storage, uploadLimits } = require("../cloudConfig");
 const upload = multer({ storage, limits: uploadLimits });
 const crypto = require("crypto");
+const mongoose = require("mongoose");
 const { isLoggedIn } = require("../middleware/middleware");
+const { canCancelOrder, canReturnOrder, performOrderCancellation } = require("../utility/orderLifecycle");
+const Product = require("../models/Product");
+const notificationService = require("../utility/notifications");
 
 // GET /api/user/profile - Get user profile
 router.get("/profile", isLoggedIn, async (req, res, next) => {
@@ -158,6 +162,158 @@ router.get("/orders", isLoggedIn, async (req, res) => {
         console.error(err);
         req.flash("error", "Failed to load orders");
         res.redirect("/api/user/profile");
+    }
+});
+
+// Buyer Order Cancellation
+router.post("/orders/:id/cancel", isLoggedIn, async (req, res) => {
+    const isJson = req.xhr || (req.headers.accept && req.headers.accept.includes("json"));
+    try {
+        const { id } = req.params;
+        if (!id || !mongoose.Types.ObjectId.isValid(id)) {
+            if (isJson) return res.status(400).json({ success: false, message: "Invalid order ID." });
+            req.flash("error", "Invalid order ID.");
+            return res.redirect("/api/user/orders");
+        }
+
+        const order = await Order.findById(id);
+        if (!order) {
+            if (isJson) return res.status(404).json({ success: false, message: "Order not found." });
+            req.flash("error", "Order not found.");
+            return res.redirect("/api/user/orders");
+        }
+
+        const buyerId = req.session.user._id.toString();
+        if (order.buyer.toString() !== buyerId) {
+            if (isJson) return res.status(403).json({ success: false, message: "Unauthorized: You can only cancel your own orders." });
+            req.flash("error", "Unauthorized: You can only cancel your own orders.");
+            return res.redirect("/api/user/orders");
+        }
+
+        const check = canCancelOrder(order);
+        if (!check.allowed) {
+            if (isJson) return res.status(400).json({ success: false, message: check.reason });
+            req.flash("error", check.reason);
+            return res.redirect("/api/user/orders");
+        }
+
+        const reason = (req.body.cancellationReason || req.body.reason)
+            ? String(req.body.cancellationReason || req.body.reason).trim()
+            : "Cancelled by buyer";
+
+        await performOrderCancellation(order, { initiator: "buyer", reason });
+
+        const shortId = String(order._id).slice(-8);
+        const msg = `Order #${shortId} has been successfully cancelled.`;
+        if (isJson) {
+            return res.json({ success: true, message: msg, order });
+        }
+        req.flash("success", msg);
+        return res.redirect("/api/user/orders");
+    } catch (err) {
+        console.error("Order Cancellation Error:", err);
+        const msg = err.message || "Failed to cancel order.";
+        if (isJson) return res.status(500).json({ success: false, message: msg });
+        req.flash("error", msg);
+        return res.redirect("/api/user/orders");
+    }
+});
+
+// Buyer Return Request
+router.post("/orders/:id/return", isLoggedIn, async (req, res) => {
+    const isJson = req.xhr || (req.headers.accept && req.headers.accept.includes("json"));
+    try {
+        const { id } = req.params;
+        if (!id || !mongoose.Types.ObjectId.isValid(id)) {
+            if (isJson) return res.status(400).json({ success: false, message: "Invalid order ID." });
+            req.flash("error", "Invalid order ID.");
+            return res.redirect("/api/user/orders");
+        }
+
+        const order = await Order.findById(id);
+        if (!order) {
+            if (isJson) return res.status(404).json({ success: false, message: "Order not found." });
+            req.flash("error", "Order not found.");
+            return res.redirect("/api/user/orders");
+        }
+
+        const buyerId = req.session.user._id.toString();
+        if (order.buyer.toString() !== buyerId) {
+            if (isJson) return res.status(403).json({ success: false, message: "Unauthorized: You can only request returns for your own orders." });
+            req.flash("error", "Unauthorized: You can only request returns for your own orders.");
+            return res.redirect("/api/user/orders");
+        }
+
+        const check = canReturnOrder(order);
+        if (!check.allowed) {
+            if (isJson) return res.status(400).json({ success: false, message: check.reason });
+            req.flash("error", check.reason);
+            return res.redirect("/api/user/orders");
+        }
+
+        const reason = (req.body.returnReason || req.body.reason)
+            ? String(req.body.returnReason || req.body.reason).trim()
+            : "Product return requested by customer";
+
+        order.returnStatus = "Return Requested";
+        order.returnReason = reason;
+        await order.save();
+
+        const shortId = String(order._id).slice(-8);
+
+        // Phase 10: In-App Notifications for Return Request
+        try {
+            // 1. Notify Buyer
+            await notificationService.createNotification({
+                recipient: buyerId,
+                type: "RETURN_REQUESTED",
+                title: `Return Requested (#${shortId})`,
+                message: `Your return request for Order #${shortId} has been submitted and is currently being reviewed.`,
+                link: "/api/user/orders",
+                relatedOrder: order._id
+            });
+
+            // 2. Notify Admins
+            await notificationService.notifyAdmins({
+                type: "RETURN_REQUESTED",
+                title: `New Return Request (#${shortId})`,
+                message: `Customer requested a return for Order #${shortId}. Reason: "${reason}".`,
+                link: `/api/admin/orders/${order._id}`,
+                relatedOrder: order._id
+            });
+
+            // 3. Notify Sellers
+            if (Array.isArray(order.items) && order.items.length > 0) {
+                const productIds = order.items.map(it => it.product ? (it.product._id || it.product) : null).filter(Boolean);
+                const prods = await Product.find({ _id: { $in: productIds } }).select("owner").lean();
+                const sellerIds = Array.from(new Set(prods.map(p => p.owner ? p.owner.toString() : null).filter(Boolean)));
+
+                for (const sId of sellerIds) {
+                    await notificationService.createNotification({
+                        recipient: sId,
+                        type: "RETURN_REQUESTED",
+                        title: `Return Requested (#${shortId})`,
+                        message: `Customer requested a return for Order #${shortId} containing items from your store.`,
+                        link: "/api/seller/customers",
+                        relatedOrder: order._id
+                    });
+                }
+            }
+        } catch (notifErr) {
+            console.error("[NOTIFICATION FAILURE] Return request notification error:", notifErr.message);
+        }
+        const msg = `Return request for Order #${shortId} has been submitted for review.`;
+        if (isJson) {
+            return res.json({ success: true, message: msg, order });
+        }
+        req.flash("success", msg);
+        return res.redirect("/api/user/orders");
+    } catch (err) {
+        console.error("Order Return Request Error:", err);
+        const msg = err.message || "Failed to submit return request.";
+        if (isJson) return res.status(500).json({ success: false, message: msg });
+        req.flash("error", msg);
+        return res.redirect("/api/user/orders");
     }
 });
 

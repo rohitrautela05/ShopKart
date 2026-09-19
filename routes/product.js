@@ -46,12 +46,16 @@ router.get("/categories/:category", async (req, res) => {
 
 router.get("/search", controllers.searchProducts);
 
+// Product Comparison Routes (Must be mounted before /:id to prevent routing collision)
+router.get("/compare", controllers.renderComparePage);
+router.post("/compare/clear", controllers.clearCompareProducts);
+router.post("/compare/:id/remove", controllers.removeCompareProduct);
+router.post("/compare/:id", controllers.addCompareProduct);
+
 // Product Show Page
 router.get("/:id", controllers.showProduct);
 
-
-
 // Delete Product and Cloudinary Images
-router.delete("/:id", isLoggedIn, isSeller, isOwner, controllers.destroyProduct)
+router.delete("/:id", isLoggedIn, isSeller, isOwner, controllers.destroyProduct);
 
 module.exports = router;

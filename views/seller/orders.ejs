@@ -20,7 +20,7 @@
         </div>
         
         <!-- Back Button -->
-        <a href="/api/user/profile" class="inline-flex items-center justify-center gap-2 bg-gray-50 hover:bg-gray-100 text-gray-700 font-semibold px-4 py-2.5 rounded-xl border border-gray-200 transition-all shadow-2xs w-full sm:w-fit text-xs sm:text-sm">
+        <a href="/api/seller/dashboard" class="inline-flex items-center justify-center gap-2 bg-gray-50 hover:bg-gray-100 text-gray-700 font-semibold px-4 py-2.5 rounded-xl border border-gray-200 transition-all shadow-2xs w-full sm:w-fit text-xs sm:text-sm">
             <i class="fa-solid fa-arrow-left text-xs"></i> Back to Dashboard
         </a>
     </div>
@@ -50,7 +50,7 @@
         <div class="block md:hidden space-y-4">
             <% for (let order of orders) { 
                 const currentIndex = flow.indexOf(order.orderStatus);
-                const isLocked = order.orderStatus === 'Cancelled' || order.orderStatus === 'Delivered';
+                const isLocked = order.orderStatus === 'Cancelled' || order.orderStatus === 'Delivered' || (order.returnStatus && order.returnStatus === 'Return Approved');
             %>
                 <div class="bg-white rounded-2xl p-4 border border-gray-200 shadow-2xs space-y-4">
                     
@@ -106,7 +106,8 @@
                     <div class="pt-2 border-t border-gray-100 flex items-center justify-between gap-3">
                         <span class="text-xs font-semibold text-gray-500">Status:</span>
                         <form action="/api/seller/orders/<%= order._id %>/status?_method=PUT" method="POST" class="relative flex-1">
-                            <select name="orderStatus" onchange="this.form.submit()" 
+                            <input type="hidden" name="_csrf" value="<%= typeof csrfToken !== 'undefined' ? csrfToken : '' %>">
+                            <select name="orderStatus" aria-label="Update order status" onchange="this.form.submit()" 
                                     class="bg-gray-50 border border-gray-200 text-gray-700 text-xs font-bold rounded-lg focus:ring-blue-500 focus:border-blue-500 block w-full py-2 pl-3 pr-8 appearance-none <%= isLocked ? 'opacity-60 cursor-not-allowed bg-gray-100' : 'cursor-pointer' %>"
                                     <%= isLocked ? 'disabled' : '' %>>
                                 
@@ -146,7 +147,7 @@
                     <tbody class="text-gray-700 divide-y divide-gray-100 text-sm">
                         <% for (let order of orders) { 
                             const currentIndex = flow.indexOf(order.orderStatus);
-                            const isLocked = order.orderStatus === 'Cancelled' || order.orderStatus === 'Delivered';
+                            const isLocked = order.orderStatus === 'Cancelled' || order.orderStatus === 'Delivered' || (order.returnStatus && order.returnStatus === 'Return Approved');
                         %>
                             <tr class="hover:bg-blue-50/30 transition-colors group">
                                 <!-- Date & Time -->
@@ -197,7 +198,8 @@
                                 <!-- Order Status Dropdown -->
                                 <td class="px-6 py-4">
                                     <form action="/api/seller/orders/<%= order._id %>/status?_method=PUT" method="POST" class="relative inline-block w-32">
-                                        <select name="orderStatus" onchange="this.form.submit()" 
+                                        <input type="hidden" name="_csrf" value="<%= typeof csrfToken !== 'undefined' ? csrfToken : '' %>">
+                                        <select name="orderStatus" aria-label="Update order status" onchange="this.form.submit()" 
                                                 class="bg-gray-50 border border-gray-200 text-gray-700 text-xs font-bold rounded-lg focus:ring-blue-500 focus:border-blue-500 block w-full py-2 pl-3 pr-8 shadow-2xs transition-colors appearance-none <%= isLocked ? 'opacity-60 cursor-not-allowed bg-gray-100' : 'cursor-pointer hover:bg-gray-100' %>"
                                                 <%= isLocked ? 'disabled' : '' %>>
                                             

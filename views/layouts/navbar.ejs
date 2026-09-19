@@ -13,7 +13,7 @@
         </a>
 
         <!-- Mobile Menu Hamburger Button -->
-        <button aria-label="Toggle Menu" id="menu-toggle" class="p-2.5 sm:hidden text-gray-700 hover:text-blue-600 hover:bg-gray-100 rounded-xl transition-colors focus:outline-none">
+        <button aria-label="Toggle navigation menu" aria-expanded="false" aria-controls="mobile-menu" id="menu-toggle" class="p-2.5 sm:hidden text-gray-700 hover:text-blue-600 hover:bg-gray-100 rounded-xl transition-colors focus:outline-none">
             <svg class="pointer-events-none" width="22" height="16" viewBox="0 0 21 15" fill="none" xmlns="http://www.w3.org/2000/svg">
                 <rect width="21" height="2" rx="1" fill="currentColor" />
                 <rect x="6" y="6" width="15" height="2" rx="1" fill="currentColor" />
@@ -26,6 +26,7 @@
             
             <!-- Navigation Links -->
             <% if (typeof currUser !== "undefined" && currUser && currUser.role === "seller") { %>
+                <a href="/api/seller/dashboard" class="text-sm font-bold text-blue-600 hover:text-blue-800 transition-colors flex items-center gap-1.5"><i class="fa-solid fa-chart-line text-xs"></i> Analytics</a>
                 <a href="/api/seller/products" class="text-sm font-semibold text-gray-600 hover:text-blue-600 transition-colors">Your Products</a>
                 <a href="/api/seller/customers" class="text-sm font-semibold text-gray-600 hover:text-blue-600 transition-colors">Orders</a>
             <% } else if (typeof currUser !== "undefined" && currUser && currUser.role === "admin") { %>
@@ -36,12 +37,20 @@
             <% } else { %>
                 <a href="/api/products" class="text-sm font-semibold text-gray-600 hover:text-blue-600 transition-colors">Products</a>
                 <a href="/api/products/categories" class="text-sm font-semibold text-gray-600 hover:text-blue-600 transition-colors">Categories</a>
+                <a href="/api/products/compare" class="text-sm font-semibold text-gray-600 hover:text-blue-600 transition-colors inline-flex items-center gap-1.5" title="Compare Products">
+                    <span>Compare</span>
+                    <% if (typeof compareCount !== 'undefined' && compareCount > 0) { %>
+                        <span class="text-[10px] font-black bg-blue-100 text-blue-700 px-1.5 py-0.5 rounded-full">
+                            <%= compareCount %>
+                        </span>
+                    <% } %>
+                </a>
             <% } %>
 
             <!-- Desktop Dynamic Search Bar -->
             <form action="/api/products/search" method="GET" class="hidden lg:flex items-center text-sm gap-2 border border-gray-200 px-4 py-2 rounded-full bg-gray-50/50 focus-within:bg-white focus-within:ring-2 focus-within:ring-blue-500 focus-within:border-transparent transition-all shadow-inner w-44 xl:w-60 m-0">
-                <input class="w-full bg-transparent outline-none placeholder-gray-400 text-xs sm:text-sm live-search-input" type="text" name="q" autocomplete="off" placeholder="Search products" />
-                <button type="submit" class="text-gray-400 hover:text-blue-600 transition-colors p-0 bg-transparent border-0 cursor-pointer" title="Search">
+                <input class="w-full bg-transparent outline-none placeholder-gray-400 text-xs sm:text-sm live-search-input" type="text" name="q" autocomplete="off" placeholder="Search products" aria-label="Search products" />
+                <button type="submit" class="text-gray-400 hover:text-blue-600 transition-colors p-0 bg-transparent border-0 cursor-pointer" title="Search" aria-label="Submit search">
                     <i class="fa-solid fa-magnifying-glass text-xs"></i>
                 </button>
             </form>
@@ -86,9 +95,24 @@
                 </a>
             <% } %>
 
+            <!-- Notifications Bell (All Authenticated Users) -->
+            <% if (typeof currUser !== "undefined" && currUser) { %>
+                <a href="/api/notifications" class="relative p-2.5 rounded-full hover:bg-gray-100 text-gray-600 hover:text-blue-600 transition-all" title="Notifications">
+                    <i class="fa-regular fa-bell text-xl"></i>
+                    <% if (typeof unreadNotificationCount !== 'undefined' && unreadNotificationCount > 0) { %>
+                        <span class="absolute top-1 right-1 text-[10px] font-extrabold text-white bg-red-500 min-w-[16px] h-4 px-1 rounded-full flex items-center justify-center shadow-xs">
+                            <%= unreadNotificationCount > 99 ? '99+' : unreadNotificationCount %>
+                        </span>
+                    <% } %>
+                </a>
+            <% } %>
+
             <!-- Account Dropdown Button -->
             <div class="relative">
                 <button id="dropdownInformationButton" 
+                    aria-haspopup="true"
+                    aria-expanded="false"
+                    aria-label="User account menu"
                     class="text-white bg-blue-600 hover:bg-blue-700 focus:ring-4 focus:outline-none focus:ring-blue-200 font-bold rounded-2xl text-xs sm:text-sm px-4 py-2.5 text-center inline-flex items-center gap-2.5 transition-all shadow-sm cursor-pointer"
                     type="button">
                     <span class="max-w-[100px] truncate"><%= (typeof currUser !== "undefined" && currUser) ? (currUser.username || currUser.name) : 'Account' %></span>
@@ -112,6 +136,21 @@
                                     </a>
                                 </li>
                             <% } %>
+                            <% if (currUser.role === 'seller') { %>
+                                <li>
+                                    <a href="/api/seller/dashboard" class="flex items-center gap-2 px-4 py-2.5 text-blue-600 font-bold hover:bg-blue-50 transition-colors">
+                                        <i class="fa-solid fa-chart-line text-blue-500"></i> Seller Dashboard
+                                    </a>
+                                </li>
+                            <% } %>
+                            <li>
+                                <a href="/api/notifications" class="flex items-center justify-between px-4 py-2.5 hover:bg-blue-50 hover:text-blue-600 transition-colors">
+                                    <span class="flex items-center gap-2"><i class="fa-regular fa-bell text-gray-400"></i> Notifications</span>
+                                    <% if (typeof unreadNotificationCount !== 'undefined' && unreadNotificationCount > 0) { %>
+                                        <span class="bg-red-500 text-white text-[10px] font-bold px-1.5 py-0.5 rounded-full"><%= unreadNotificationCount %></span>
+                                    <% } %>
+                                </a>
+                            </li>
                             <li>
                                 <a href="/api/user/profile" class="flex items-center gap-2 px-4 py-2.5 hover:bg-blue-50 hover:text-blue-600 transition-colors">
                                     <i class="fa-regular fa-user text-gray-400"></i> Profile Settings
@@ -149,13 +188,14 @@
         
         <!-- Mobile Search -->
         <form action="/api/products/search" method="GET" class="flex items-center gap-2 border border-gray-200 px-4 py-2 rounded-2xl bg-gray-50 focus-within:ring-2 focus-within:ring-blue-500 transition-all shadow-inner shrink-0 m-0">
-            <input class="w-full bg-transparent outline-none placeholder-gray-400 text-sm live-search-input" type="text" name="q" autocomplete="off" placeholder="Search products" />
-            <button type="submit" class="text-gray-400 hover:text-blue-600 transition-colors p-0 bg-transparent border-0 cursor-pointer" title="Search">
+            <input class="w-full bg-transparent outline-none placeholder-gray-400 text-sm live-search-input" type="text" name="q" autocomplete="off" placeholder="Search products" aria-label="Search products" />
+            <button type="submit" class="text-gray-400 hover:text-blue-600 transition-colors p-0 bg-transparent border-0 cursor-pointer" title="Search" aria-label="Submit search">
                 <i class="fa-solid fa-magnifying-glass text-xs"></i>
             </button>
         </form>
 
         <% if (typeof currUser !== "undefined" && currUser && currUser.role === "seller") { %>
+            <a href="/api/seller/dashboard" class="font-bold text-blue-600 hover:text-blue-700 py-1 transition-colors flex items-center gap-2"><i class="fa-solid fa-chart-line"></i> Analytics Dashboard</a>
             <a href="/api/seller/products" class="font-semibold text-gray-700 hover:text-blue-600 py-1 transition-colors">Your Products</a>
             <a href="/api/seller/customers" class="font-semibold text-gray-700 hover:text-blue-600 py-1 transition-colors">Orders</a>
             <a href="/api/seller/products/add" class="font-semibold text-blue-600 hover:text-blue-700 py-1 transition-colors flex items-center gap-2"><i class="fa-solid fa-plus-circle"></i> Add Product</a>
@@ -170,6 +210,12 @@
         <% } else { %>
             <a href="/api/products" class="font-semibold text-gray-700 hover:text-blue-600 py-1 transition-colors">Products</a>
             <a href="/api/products/categories" class="font-semibold text-gray-700 hover:text-blue-600 py-1 transition-colors">Categories</a>
+            <a href="/api/products/compare" class="font-semibold text-gray-700 hover:text-blue-600 py-1 flex items-center justify-between transition-colors">
+                <span>Compare Products</span>
+                <% if (typeof compareCount !== 'undefined' && compareCount > 0) { %>
+                    <span class="bg-blue-100 text-blue-700 text-xs px-2 py-0.5 rounded-full font-bold"><%= compareCount %></span>
+                <% } %>
+            </a>
             
             <% if (typeof currUser !== "undefined" && currUser && currUser.role === "buyer") { %>
                 <a href="/api/wishlist" class="font-semibold text-gray-700 hover:text-blue-600 py-1 flex items-center justify-between transition-colors">
@@ -197,6 +243,12 @@
             </div>
             
             <!-- ADDED: The missing account links for mobile -->
+            <a href="/api/notifications" class="flex items-center justify-between font-semibold text-gray-700 hover:text-blue-600 py-1 transition-colors">
+                <span class="flex items-center gap-2"><i class="fa-regular fa-bell text-gray-400 w-5"></i> Notifications</span>
+                <% if (typeof unreadNotificationCount !== 'undefined' && unreadNotificationCount > 0) { %>
+                    <span class="bg-red-500 text-white text-xs px-2 py-0.5 rounded-full font-bold"><%= unreadNotificationCount %></span>
+                <% } %>
+            </a>
             <a href="/api/user/profile" class="flex items-center gap-2 font-semibold text-gray-700 hover:text-blue-600 py-1 transition-colors">
                 <i class="fa-regular fa-user text-gray-400 w-5"></i> Profile Settings
             </a>
@@ -229,6 +281,8 @@
                 event.stopPropagation();
                 mobileMenu.classList.toggle("hidden");
                 mobileMenu.classList.toggle("flex");
+                const isExpanded = !mobileMenu.classList.contains("hidden");
+                menuToggle.setAttribute("aria-expanded", isExpanded ? "true" : "false");
             });
         }
 
@@ -241,6 +295,8 @@
             dropdownBtn.addEventListener("click", function (event) {
                 event.stopPropagation();
                 dropdownMenu.classList.toggle("hidden");
+                const isExpanded = !dropdownMenu.classList.contains("hidden");
+                dropdownBtn.setAttribute("aria-expanded", isExpanded ? "true" : "false");
                 
                 if(dropdownIcon) {
                     dropdownIcon.classList.toggle("rotate-180");
@@ -254,6 +310,7 @@
             if (dropdownMenu && dropdownBtn) {
                 if (!dropdownMenu.contains(event.target) && !dropdownBtn.contains(event.target)) {
                     dropdownMenu.classList.add("hidden");
+                    dropdownBtn.setAttribute("aria-expanded", "false");
                     if(dropdownIcon) dropdownIcon.classList.remove("rotate-180");
                 }
             }
@@ -263,6 +320,7 @@
                 if (!mobileMenu.contains(event.target) && !menuToggle.contains(event.target)) {
                     mobileMenu.classList.add("hidden");
                     mobileMenu.classList.remove("flex");
+                    menuToggle.setAttribute("aria-expanded", "false");
                 }
             }
         });

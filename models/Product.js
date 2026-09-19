@@ -53,6 +53,17 @@ const productSchema = new Schema({
     reviews: [
         { type: Schema.Types.ObjectId, ref: "Review" }
     ],
+    averageRating: {
+        type: Number,
+        default: 0,
+        min: 0,
+        max: 5
+    },
+    reviewCount: {
+        type: Number,
+        default: 0,
+        min: 0
+    },
     owner: {
         type: Schema.Types.ObjectId,
         ref: "User",
@@ -76,12 +87,20 @@ productSchema.pre("save", function (next) {
 // Database Indexes
 // 1. Speeds up seller queries: Product.find({ owner: sellerId })
 productSchema.index({ owner: 1 });
+productSchema.index({ owner: 1, stock: 1 });
 
 // 2. Speeds up category browsing: Product.find({ category })
 productSchema.index({ category: 1 });
 
 // 3. Powers text searches on title and category
 productSchema.index({ title: "text", category: "text" });
+
+// 4. Discovery & Filtering Performance Indexes
+productSchema.index({ category: 1, price: 1 });
+productSchema.index({ price: 1 });
+productSchema.index({ averageRating: -1 });
+productSchema.index({ createdAt: -1 });
+productSchema.index({ sold: -1 });
 
 const Product = model("Product", productSchema);
 

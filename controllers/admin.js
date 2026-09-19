@@ -8,6 +8,8 @@ const Wishlist = require("../models/Wishlist");
 const Coupon = require("../models/Coupon");
 const cloudinary = require("cloudinary").v2;
 const { asyncWrapper } = require("../utility/wrapAsync");
+const { performOrderCancellation, performReturnApproval, performReturnRejection } = require("../utility/orderLifecycle");
+const notificationService = require("../utility/notifications");
 
 // Helper: Escape special regex characters to prevent ReDoS
 function escapeRegex(text) {
@@ -466,27 +468,51 @@ module.exports.updateOrderStatus = asyncWrapper(async (req, res) => {
     const oldOrderStatus = order.orderStatus;
 
     if (orderStatus && validOrderStatuses.includes(orderStatus)) {
-        order.orderStatus = orderStatus;
-
-        // If newly cancelled from an active state, restore product stock
         if (orderStatus === "Cancelled" && oldOrderStatus !== "Cancelled") {
-            for (const item of order.items) {
-                if (item.product) {
-                    await Product.findByIdAndUpdate(item.product, {
-                        $inc: { stock: item.quantity, sold: -item.quantity }
-                    }).catch(() => {});
-                }
-            }
+            const reason = req.body.cancellationReason || req.body.reason || "Cancelled by administrator";
+            await performOrderCancellation(order, { initiator: "admin", reason });
+        } else {
+            order.orderStatus = orderStatus;
 
-            // Restore coupon usage if coupon was applied
-            if (order.coupon && order.coupon.code) {
-                await Coupon.updateOne(
-                    { code: order.coupon.code },
-                    {
-                        $inc: { usedCount: -1 },
-                        $pull: { usedBy: { order: order._id } }
+            // Phase 10: In-App Notification on status transition
+            if (oldOrderStatus !== orderStatus) {
+                try {
+                    if (order.buyer) {
+                        const shortId = String(order._id).slice(-8);
+                        const buyerId = order.buyer._id || order.buyer;
+
+                        let notifType = null;
+                        let notifTitle = "";
+                        let notifMsg = "";
+
+                        if (orderStatus === "Packed") {
+                            notifType = "ORDER_PACKED";
+                            notifTitle = `Order Packed (#${shortId})`;
+                            notifMsg = `Your Order #${shortId} has been packed and is ready for dispatch.`;
+                        } else if (orderStatus === "Shipped") {
+                            notifType = "ORDER_SHIPPED";
+                            notifTitle = `Order Shipped (#${shortId})`;
+                            notifMsg = `Great news! Your Order #${shortId} has been shipped and is on its way.`;
+                        } else if (orderStatus === "Delivered") {
+                            notifType = "ORDER_DELIVERED";
+                            notifTitle = `Order Delivered (#${shortId})`;
+                            notifMsg = `Your Order #${shortId} has been delivered. Thank you for shopping with us!`;
+                        }
+
+                        if (notifType) {
+                            await notificationService.createNotification({
+                                recipient: buyerId,
+                                type: notifType,
+                                title: notifTitle,
+                                message: notifMsg,
+                                link: "/api/user/orders",
+                                relatedOrder: order._id
+                            });
+                        }
                     }
-                ).catch(() => {});
+                } catch (notifErr) {
+                    console.error("[NOTIFICATION FAILURE] Admin status update notification error:", notifErr.message);
+                }
             }
         }
     }
@@ -497,6 +523,50 @@ module.exports.updateOrderStatus = asyncWrapper(async (req, res) => {
 
     await order.save();
     req.flash("success", `Order #${String(order._id).slice(-8)} status updated.`);
+    return res.redirect(`/api/admin/orders/${order._id}`);
+});
+
+module.exports.reviewOrderReturn = asyncWrapper(async (req, res) => {
+    const { id } = req.params;
+    const { action, adminComment } = req.body;
+    const isJson = req.xhr || (req.headers.accept && req.headers.accept.includes("json"));
+
+    if (!id || !mongoose.Types.ObjectId.isValid(id)) {
+        if (isJson) return res.status(400).json({ success: false, message: "Invalid order reference." });
+        req.flash("error", "Invalid order reference.");
+        return res.redirect("/api/admin/orders");
+    }
+
+    const order = await Order.findById(id);
+    if (!order) {
+        if (isJson) return res.status(404).json({ success: false, message: "Order not found." });
+        req.flash("error", "Order not found.");
+        return res.redirect("/api/admin/orders");
+    }
+
+    if (order.returnStatus !== "Return Requested") {
+        const msg = `Order cannot be reviewed for return (current return status: '${order.returnStatus}').`;
+        if (isJson) return res.status(400).json({ success: false, message: msg });
+        req.flash("error", msg);
+        return res.redirect(`/api/admin/orders/${order._id}`);
+    }
+
+    if (action === "approve") {
+        await performReturnApproval(order, { adminComment });
+        const msg = `Return request for Order #${String(order._id).slice(-8)} approved. Inventory restored and refund initiated.`;
+        if (isJson) return res.status(200).json({ success: true, message: msg, order });
+        req.flash("success", msg);
+    } else if (action === "reject") {
+        await performReturnRejection(order, { adminComment });
+        const msg = `Return request for Order #${String(order._id).slice(-8)} declined.`;
+        if (isJson) return res.status(200).json({ success: true, message: msg, order });
+        req.flash("info", msg);
+    } else {
+        const msg = "Invalid return review action. Must be 'approve' or 'reject'.";
+        if (isJson) return res.status(400).json({ success: false, message: msg });
+        req.flash("error", msg);
+    }
+
     return res.redirect(`/api/admin/orders/${order._id}`);
 });
 

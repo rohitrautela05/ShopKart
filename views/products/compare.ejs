@@ -1,0 +1,266 @@
+<% layout("./boilerplate/boilerplate.ejs") -%>
+
+<div class="bg-gray-50 min-h-screen py-10 font-sans">
+    <div class="container mx-auto px-4 sm:px-6 lg:px-8 max-w-7xl">
+
+        <!-- Header & Breadcrumbs -->
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-8 pb-6 border-b border-gray-200">
+            <div>
+                <div class="flex items-center gap-2 text-xs font-semibold text-gray-400 mb-1">
+                    <a href="/api/products" class="hover:text-blue-600 transition">Products</a>
+                    <span>/</span>
+                    <span class="text-gray-700">Compare</span>
+                </div>
+                <h1 class="text-2xl sm:text-3xl font-extrabold text-gray-900 tracking-tight flex items-center gap-3">
+                    <span class="w-10 h-10 rounded-xl bg-purple-600 text-white flex items-center justify-center text-base shadow-sm">
+                        <i class="fa-solid fa-code-compare"></i>
+                    </span>
+                    Product Comparison
+                    <span class="text-sm font-bold text-gray-500 bg-gray-200/80 px-2.5 py-1 rounded-full">
+                        <%= (products || []).length %>/4
+                    </span>
+                </h1>
+                <p class="text-xs sm:text-sm text-gray-500 mt-1">
+                    Compare features, pricing, ratings, and availability side by side.
+                </p>
+            </div>
+
+            <div class="flex items-center gap-3">
+                <% if (products && products.length > 0) { %>
+                    <form action="/api/products/compare/clear" method="POST" class="m-0" onsubmit="return confirm('Clear all products from comparison?');">
+                        <button type="submit" class="inline-flex items-center gap-2 px-4 py-2.5 bg-red-50 hover:bg-red-100 text-red-600 text-xs sm:text-sm font-bold rounded-xl border border-red-200 transition cursor-pointer shadow-xs">
+                            <i class="fa-solid fa-trash-can"></i> Clear All
+                        </button>
+                    </form>
+                <% } %>
+                <a href="/api/products" class="inline-flex items-center gap-2 px-4 py-2.5 bg-white hover:bg-gray-100 text-gray-700 text-xs sm:text-sm font-bold rounded-xl border border-gray-200 transition shadow-xs">
+                    <i class="fa-solid fa-plus"></i> Add More Products
+                </a>
+            </div>
+        </div>
+
+        <% if (!products || products.length === 0) { %>
+            <!-- Empty Comparison State -->
+            <div class="py-20 text-center bg-white rounded-3xl border border-gray-100 p-8 shadow-xs max-w-2xl mx-auto my-8">
+                <div class="inline-flex items-center justify-center w-20 h-20 rounded-2xl bg-purple-50 text-purple-600 mb-5">
+                    <i class="fa-solid fa-code-compare text-3xl"></i>
+                </div>
+                <h3 class="text-xl font-bold text-gray-900">No products in comparison</h3>
+                <p class="text-sm text-gray-500 mt-2 max-w-md mx-auto">
+                    You haven't added any products to compare yet. Browse the catalog and click the compare icon on any product to compare up to 4 items side-by-side.
+                </p>
+                <div class="mt-6 flex justify-center gap-3">
+                    <a href="/api/products" class="px-6 py-3 bg-blue-600 hover:bg-blue-700 text-white text-sm font-bold rounded-xl transition shadow-sm inline-flex items-center gap-2">
+                        <i class="fa-solid fa-magnifying-glass"></i> Explore Products
+                    </a>
+                </div>
+            </div>
+        <% } else { %>
+            <!-- Comparison Grid / Table -->
+            <div class="bg-white rounded-3xl shadow-sm border border-gray-200 overflow-hidden">
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left border-collapse min-w-[700px]">
+                        <thead>
+                            <tr class="border-b border-gray-100 bg-gray-50/50">
+                                <th class="w-48 p-5 text-xs font-bold uppercase tracking-wider text-gray-400 align-top">
+                                    Attributes
+                                </th>
+                                <% for (let p of products) { %>
+                                    <th class="p-5 w-64 align-top">
+                                        <div class="flex flex-col h-full justify-between">
+                                            <div class="flex justify-end mb-2">
+                                                <form action="/api/products/compare/<%= p._id %>/remove" method="POST" class="m-0">
+                                                    <button type="submit" class="text-gray-400 hover:text-red-500 p-1 rounded-lg hover:bg-red-50 transition cursor-pointer" title="Remove from comparison" aria-label="Remove <%= p.title %> from comparison">
+                                                        <i class="fa-solid fa-xmark text-sm"></i>
+                                                    </button>
+                                                </form>
+                                            </div>
+
+                                            <div class="aspect-square w-full bg-white rounded-2xl p-4 border border-gray-100 flex items-center justify-center mb-3">
+                                                <img src="<%= (p.image && p.image.length > 0 && p.image[0].url) ? p.image[0].url : 'https://ui-avatars.com/api/?name=' + encodeURIComponent(p.title) + '&background=random&color=fff&size=512' %>" 
+                                                     alt="<%= p.title %>" 
+                                                     class="max-h-36 max-w-full object-contain mix-blend-multiply">
+                                            </div>
+
+                                            <a href="/api/products/<%= p._id %>" class="text-sm font-bold text-gray-900 hover:text-blue-600 line-clamp-2 transition leading-tight mb-2">
+                                                <%= p.title %>
+                                            </a>
+
+                                            <div class="flex flex-col gap-1">
+                                                <% if (p.discountPercentage > 0 && p.discountPrice) { %>
+                                                    <div class="flex items-center gap-1.5">
+                                                        <span class="text-xl font-black text-emerald-600">
+                                                            &#8377;<%= p.discountPrice.toLocaleString('en-IN') %>
+                                                        </span>
+                                                        <span class="bg-red-100 text-red-600 text-[10px] font-bold px-1.5 py-0.5 rounded">
+                                                            <%= p.discountPercentage %>% OFF
+                                                        </span>
+                                                    </div>
+                                                    <span class="text-xs text-gray-400 line-through">
+                                                        &#8377;<%= p.price ? p.price.toLocaleString('en-IN') : '0' %>
+                                                    </span>
+                                                <% } else { %>
+                                                    <span class="text-xl font-black text-gray-900">
+                                                        &#8377;<%= p.price ? p.price.toLocaleString('en-IN') : '0' %>
+                                                    </span>
+                                                <% } %>
+                                            </div>
+                                        </div>
+                                    </th>
+                                <% } %>
+
+                                <!-- Empty placeholder slots if fewer than 4 items -->
+                                <% for (let i = products.length; i < 4; i++) { %>
+                                    <th class="p-5 w-64 align-middle text-center bg-gray-50/30 border-l border-dashed border-gray-200">
+                                        <div class="flex flex-col items-center justify-center py-10">
+                                            <div class="w-12 h-12 rounded-2xl bg-gray-100 text-gray-400 flex items-center justify-center mb-3">
+                                                <i class="fa-solid fa-plus text-base"></i>
+                                            </div>
+                                            <span class="text-xs font-bold text-gray-500">Slot Available</span>
+                                            <a href="/api/products" class="mt-2 text-xs font-bold text-blue-600 hover:text-blue-700">Add Product</a>
+                                        </div>
+                                    </th>
+                                <% } %>
+                            </tr>
+                        </thead>
+
+                        <tbody class="divide-y divide-gray-100 text-sm">
+                            
+                            <!-- Category Row -->
+                            <tr>
+                                <td class="p-5 font-bold text-gray-500 bg-gray-50/30 text-xs uppercase tracking-wider">
+                                    Category
+                                </td>
+                                <% for (let p of products) { %>
+                                    <td class="p-5 text-gray-800 font-semibold">
+                                        <span class="bg-blue-50 text-blue-700 text-xs px-2.5 py-1 rounded-lg font-bold">
+                                            <%= p.category || 'General' %>
+                                        </span>
+                                    </td>
+                                <% } %>
+                                <% for (let i = products.length; i < 4; i++) { %>
+                                    <td class="p-5 text-gray-400 bg-gray-50/30 border-l border-dashed border-gray-200 text-center">-</td>
+                                <% } %>
+                            </tr>
+
+                            <!-- Rating Row -->
+                            <tr>
+                                <td class="p-5 font-bold text-gray-500 bg-gray-50/30 text-xs uppercase tracking-wider">
+                                    Customer Rating
+                                </td>
+                                <% for (let p of products) { %>
+                                    <td class="p-5">
+                                        <% if (p.averageRating > 0) { %>
+                                            <div class="flex items-center gap-2">
+                                                <div class="flex items-center bg-amber-50 border border-amber-200 text-amber-700 text-xs font-bold px-2 py-0.5 rounded-md">
+                                                    <i class="fa-solid fa-star text-amber-500 mr-1 text-[10px]"></i>
+                                                    <%= p.averageRating.toFixed(1) %>
+                                                </div>
+                                                <span class="text-xs text-gray-500">
+                                                    (<%= p.reviewCount || 0 %> reviews)
+                                                </span>
+                                            </div>
+                                        <% } else { %>
+                                            <span class="text-xs text-gray-400 italic">No reviews yet</span>
+                                        <% } %>
+                                    </td>
+                                <% } %>
+                                <% for (let i = products.length; i < 4; i++) { %>
+                                    <td class="p-5 text-gray-400 bg-gray-50/30 border-l border-dashed border-gray-200 text-center">-</td>
+                                <% } %>
+                            </tr>
+
+                            <!-- Stock Status Row -->
+                            <tr>
+                                <td class="p-5 font-bold text-gray-500 bg-gray-50/30 text-xs uppercase tracking-wider">
+                                    Availability
+                                </td>
+                                <% for (let p of products) { %>
+                                    <td class="p-5">
+                                        <% if (p.stock > 10) { %>
+                                            <span class="inline-flex items-center gap-1.5 text-xs font-bold text-green-700 bg-green-50 px-2.5 py-1 rounded-lg border border-green-200">
+                                                <i class="fa-solid fa-circle-check text-[10px]"></i> In Stock (<%= p.stock %>)
+                                            </span>
+                                        <% } else if (p.stock > 0) { %>
+                                            <span class="inline-flex items-center gap-1.5 text-xs font-bold text-orange-700 bg-orange-50 px-2.5 py-1 rounded-lg border border-orange-200">
+                                                <i class="fa-solid fa-triangle-exclamation text-[10px]"></i> Low Stock (<%= p.stock %> left)
+                                            </span>
+                                        <% } else { %>
+                                            <span class="inline-flex items-center gap-1.5 text-xs font-bold text-red-700 bg-red-50 px-2.5 py-1 rounded-lg border border-red-200">
+                                                <i class="fa-solid fa-circle-xmark text-[10px]"></i> Out of Stock
+                                            </span>
+                                        <% } %>
+                                    </td>
+                                <% } %>
+                                <% for (let i = products.length; i < 4; i++) { %>
+                                    <td class="p-5 text-gray-400 bg-gray-50/30 border-l border-dashed border-gray-200 text-center">-</td>
+                                <% } %>
+                            </tr>
+
+                            <!-- Total Sold Row -->
+                            <tr>
+                                <td class="p-5 font-bold text-gray-500 bg-gray-50/30 text-xs uppercase tracking-wider">
+                                    Popularity
+                                </td>
+                                <% for (let p of products) { %>
+                                    <td class="p-5 text-sm text-gray-700 font-medium">
+                                        <%= p.sold || 0 %> units sold
+                                    </td>
+                                <% } %>
+                                <% for (let i = products.length; i < 4; i++) { %>
+                                    <td class="p-5 text-gray-400 bg-gray-50/30 border-l border-dashed border-gray-200 text-center">-</td>
+                                <% } %>
+                            </tr>
+
+                            <!-- Description Row -->
+                            <tr>
+                                <td class="p-5 font-bold text-gray-500 bg-gray-50/30 text-xs uppercase tracking-wider">
+                                    Description
+                                </td>
+                                <% for (let p of products) { %>
+                                    <td class="p-5 text-xs text-gray-600 leading-relaxed">
+                                        <p class="line-clamp-4">
+                                            <%= p.description || 'No description available.' %>
+                                        </p>
+                                    </td>
+                                <% } %>
+                                <% for (let i = products.length; i < 4; i++) { %>
+                                    <td class="p-5 text-gray-400 bg-gray-50/30 border-l border-dashed border-gray-200 text-center">-</td>
+                                <% } %>
+                            </tr>
+
+                            <!-- Action Row (Add to Cart / Buy Now) -->
+                            <tr class="bg-gray-50/50">
+                                <td class="p-5 font-bold text-gray-500 bg-gray-50/30 text-xs uppercase tracking-wider">
+                                    Actions
+                                </td>
+                                <% for (let p of products) { %>
+                                    <td class="p-5">
+                                        <div class="flex flex-col gap-2">
+                                            <a href="/api/products/<%= p._id %>" class="w-full py-2 px-3 bg-gray-900 hover:bg-blue-600 text-white font-bold text-xs rounded-xl text-center transition shadow-xs">
+                                                View Details
+                                            </a>
+                                            <% if (currUser && currUser.role === 'buyer' && p.stock > 0) { %>
+                                                <form action="/api/cart/<%= p._id %>" method="POST" class="m-0">
+                                                    <input type="hidden" name="quantity" value="1">
+                                                    <button type="submit" class="w-full py-2 px-3 bg-green-600 hover:bg-green-700 text-white font-bold text-xs rounded-xl transition cursor-pointer">
+                                                        <i class="fa-solid fa-cart-plus mr-1"></i> Add to Cart
+                                                    </button>
+                                                </form>
+                                            <% } %>
+                                        </div>
+                                    </td>
+                                <% } %>
+                                <% for (let i = products.length; i < 4; i++) { %>
+                                    <td class="p-5 text-gray-400 bg-gray-50/30 border-l border-dashed border-gray-200 text-center">-</td>
+                                <% } %>
+                            </tr>
+
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        <% } %>
+
+    </div>
+</div>

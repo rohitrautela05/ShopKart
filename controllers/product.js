@@ -6,6 +6,7 @@ const Wishlist = require("../models/Wishlist");
 const Review = require("../models/Reviews");
 const { Seller } = require("../models/User");
 const { asyncWrapper } = require("../utility/wrapAsync.js");
+const recommendations = require("../utility/recommendations");
 
 // Helper to escape regex special characters to prevent ReDoS and query injection
 function escapeRegex(text) {
@@ -55,22 +56,32 @@ function buildProductFilterAndSort(query) {
         filter.discountPercentage = { $gt: 0 };
     }
 
-    // 6. Sorting
-    let sortOption = { createdAt: -1 }; // default newest
-    const sort = query.sort;
+    // 6. Rating Filter
+    const minRating = parseFloat(query.minRating);
+    if (!isNaN(minRating) && minRating >= 1 && minRating <= 5) {
+        filter.averageRating = { $gte: minRating };
+    }
+
+    // 7. Strict Whitelist Sorting (Prevents arbitrary Mongo operator or field injection)
+    const allowedSorts = ["newest", "price_asc", "price_desc", "rating", "discount", "popular"];
+    const sort = allowedSorts.includes(query.sort) ? query.sort : "newest";
+    let sortOption = { createdAt: -1 };
+
     if (sort === "price_asc") {
-        sortOption = { price: 1 };
+        sortOption = { price: 1, _id: 1 };
     } else if (sort === "price_desc") {
-        sortOption = { price: -1 };
+        sortOption = { price: -1, _id: -1 };
+    } else if (sort === "rating") {
+        sortOption = { averageRating: -1, reviewCount: -1, createdAt: -1 };
     } else if (sort === "discount") {
-        sortOption = { discountPercentage: -1 };
+        sortOption = { discountPercentage: -1, createdAt: -1 };
     } else if (sort === "popular") {
         sortOption = { sold: -1, createdAt: -1 };
-    } else if (sort === "newest") {
+    } else {
         sortOption = { createdAt: -1 };
     }
 
-    return { filter, sortOption, sanitizedQuery };
+    return { filter, sortOption, sanitizedQuery, sort };
 }
 
 // 1. All Products with Server-Side Pagination, Filtering & Sorting
@@ -79,9 +90,9 @@ module.exports.allProducts = asyncWrapper(async (req, res) => {
     const limit = Math.min(48, Math.max(1, parseInt(req.query.limit, 10) || 12));
     const skip = (page - 1) * limit;
 
-    const { filter, sortOption, sanitizedQuery } = buildProductFilterAndSort(req.query);
+    const { filter, sortOption, sanitizedQuery, sort } = buildProductFilterAndSort(req.query);
 
-    const [totalProducts, products, availableCategories] = await Promise.all([
+    const [totalProducts, products, availableCategories, recommendedProducts] = await Promise.all([
         Product.countDocuments(filter),
         Product.find(filter)
             .populate("owner", "name username")
@@ -89,7 +100,8 @@ module.exports.allProducts = asyncWrapper(async (req, res) => {
             .skip(skip)
             .limit(limit)
             .lean(),
-        Product.distinct("category")
+        Product.distinct("category"),
+        recommendations.getPersonalizedRecommendations(req, { limit: 4 })
     ]);
 
     const totalPages = Math.ceil(totalProducts / limit) || 1;
@@ -117,13 +129,15 @@ module.exports.allProducts = asyncWrapper(async (req, res) => {
         currentFilters: {
             q: sanitizedQuery || req.query.q || "",
             category: req.query.category || "",
-            sort: req.query.sort || "newest",
+            sort: sort || "newest",
             minPrice: req.query.minPrice || "",
             maxPrice: req.query.maxPrice || "",
+            minRating: req.query.minRating || "",
             inStock: req.query.inStock === "true" || req.query.inStock === "1" || req.query.inStock === "on",
             hasDiscount: req.query.hasDiscount === "true" || req.query.hasDiscount === "1" || req.query.hasDiscount === "on"
         },
         availableCategories: (availableCategories || []).filter(c => c && typeof c === 'string').sort(),
+        recommendedProducts: recommendedProducts || [],
         paginationBase
     });
 });
@@ -150,21 +164,35 @@ module.exports.showProduct = asyncWrapper(async (req, res) => {
         return res.redirect("/api/products");
     }
 
-    // Check if the logged-in user actually bought this product
-    let hasPurchased = false;
-    
-    if (req.session.user && req.session.user.role === 'buyer') {
-        const order = await Order.findOne({
-            buyer: req.session.user._id,
-            'items.product': product._id,
-        }).select("_id").lean();
+    // Record product to user's recently viewed session history
+    recommendations.recordRecentlyViewed(req, product._id);
 
-        if (order) {
-            hasPurchased = true;
-        }
+    // Fetch related products and recently viewed products in parallel
+    const [relatedProducts, recentlyViewedProducts] = await Promise.all([
+        recommendations.getRelatedProducts(product._id, { category: product.category, limit: 4 }),
+        recommendations.getRecentlyViewedProducts(req, { excludeId: product._id, limit: 6 })
+    ]);
+
+    // Check if current product is already in comparison
+    const isInComparison = Array.isArray(req.session.comparison) && req.session.comparison.includes(product._id.toString());
+
+    // Check if current buyer has purchased this product
+    let hasPurchased = false;
+    if (req.session && req.session.user && req.session.user.role === "buyer") {
+        const orderCount = await Order.countDocuments({
+            buyer: req.session.user._id,
+            "items.product": product._id
+        });
+        hasPurchased = orderCount > 0;
     }
 
-    res.render("products/show.ejs", { product, hasPurchased });
+    res.render("products/show.ejs", {
+        product,
+        hasPurchased,
+        relatedProducts: relatedProducts || [],
+        recentlyViewedProducts: recentlyViewedProducts || [],
+        isInComparison
+    });
 });
 
 // 3. Safe Regex Product Search with Server-Side Pagination
@@ -224,3 +252,62 @@ module.exports.destroyProduct = asyncWrapper(async (req, res) => {
     req.flash("success", "Product Deleted successfully");
     res.redirect("/api/seller/products");
 });
+
+// 5. Product Comparison Controllers
+module.exports.renderComparePage = asyncWrapper(async (req, res) => {
+    const comparisonProducts = await recommendations.getComparisonProducts(req);
+    res.render("products/compare.ejs", {
+        products: comparisonProducts || [],
+        comparisonProducts: comparisonProducts || []
+    });
+});
+
+module.exports.addCompareProduct = asyncWrapper(async (req, res) => {
+    const { id } = req.params;
+    const isJson = req.xhr || (req.headers.accept && req.headers.accept.includes("json"));
+
+    const result = await recommendations.addToComparison(req, id);
+
+    if (isJson) {
+        return res.status(result.success ? 200 : 400).json(result);
+    }
+
+    if (!result.success) {
+        req.flash("error", result.message);
+    } else {
+        req.flash("success", result.message);
+    }
+
+    const backUrl = req.headers.referer || "/api/products/compare";
+    return res.redirect(backUrl);
+});
+
+module.exports.removeCompareProduct = asyncWrapper(async (req, res) => {
+    const { id } = req.params;
+    const isJson = req.xhr || (req.headers.accept && req.headers.accept.includes("json"));
+
+    const result = recommendations.removeFromComparison(req, id);
+
+    if (isJson) {
+        return res.status(200).json(result);
+    }
+
+    req.flash("success", result.message);
+    return res.redirect("/api/products/compare");
+});
+
+module.exports.clearCompareProducts = asyncWrapper(async (req, res) => {
+    const isJson = req.xhr || (req.headers.accept && req.headers.accept.includes("json"));
+
+    const result = recommendations.clearComparison(req);
+
+    if (isJson) {
+        return res.status(200).json(result);
+    }
+
+    req.flash("info", result.message);
+    return res.redirect("/api/products/compare");
+});
+
+module.exports.buildProductFilterAndSort = buildProductFilterAndSort;
+module.exports.escapeRegex = escapeRegex;

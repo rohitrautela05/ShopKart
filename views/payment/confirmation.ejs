@@ -11,7 +11,11 @@
 
       <div class="relative z-10 flex flex-col items-center">
         <div class="w-20 h-20 bg-white/20 backdrop-blur-md rounded-full flex items-center justify-center mb-4 shadow-inner">
-          <% if (order.paymentStatus === "Paid") { %>
+          <% if (order.orderStatus === "Cancelled") { %>
+            <i class="fa-solid fa-ban text-4xl text-rose-200"></i>
+          <% } else if (order.returnStatus === "Return Approved") { %>
+            <i class="fa-solid fa-rotate-left text-4xl text-white"></i>
+          <% } else if (order.paymentStatus === "Paid") { %>
             <i class="fa-solid fa-check text-4xl text-white"></i>
           <% } else { %>
             <i class="fa-solid fa-truck-fast text-4xl text-white"></i>
@@ -19,16 +23,36 @@
         </div>
 
         <h1 class="text-2xl sm:text-4xl font-extrabold tracking-tight">
-          <%= order.paymentStatus === "Paid" ? "Payment Successful & Order Confirmed!" : "Order Placed Successfully!" %>
+          <% if (order.orderStatus === "Cancelled") { %>
+            Order Cancelled
+          <% } else if (order.returnStatus === "Return Approved") { %>
+            Return Approved & Refunded
+          <% } else if (order.paymentStatus === "Paid") { %>
+            Payment Successful & Order Confirmed!
+          <% } else { %>
+            Order Placed Successfully!
+          <% } %>
         </h1>
 
         <div class="inline-flex items-center gap-2 mt-3 px-4 py-1.5 rounded-full bg-white/20 backdrop-blur-md text-xs sm:text-sm font-semibold text-emerald-50">
           <i class="fa-solid fa-shield-halved"></i>
-          <%= order.paymentStatus === "Paid" ? "Demo Payment Successful — Simulated Transaction" : "Cash on Delivery: Payment Pending Upon Delivery" %>
+          <% if (order.orderStatus === "Cancelled") { %>
+            Cancellation Processed — <%= order.paymentStatus === "Refunded" ? "Simulated Refund Issued" : "Order Terminated" %>
+          <% } else if (order.returnStatus === "Return Approved") { %>
+            Return Processed — Simulated Refund Issued
+          <% } else if (order.paymentStatus === "Paid") { %>
+            Demo Payment Successful — Simulated Transaction
+          <% } else { %>
+            Cash on Delivery: Payment Pending Upon Delivery
+          <% } %>
         </div>
 
         <p class="text-emerald-100 text-xs sm:text-sm mt-3 max-w-lg">
-          Thank you for your order. A confirmation snapshot has been recorded for your account.
+          <% if (order.orderStatus === "Cancelled") { %>
+            This order has been cancelled<%= order.cancellationReason ? ` (${order.cancellationReason})` : '' %>. Any inventory items have been restored.
+          <% } else { %>
+            Thank you for your order. A confirmation snapshot has been recorded for your account.
+          <% } %>
         </p>
       </div>
     </div>
@@ -187,6 +211,10 @@
               <span class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800">
                 Paid
               </span>
+            <% } else if (order.paymentStatus === "Refunded") { %>
+              <span class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-purple-100 text-purple-800">
+                Refunded
+              </span>
             <% } else { %>
               <span class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-amber-100 text-amber-800">
                 <%= order.paymentStatus %>
@@ -196,10 +224,26 @@
 
           <div class="flex justify-between items-center py-1 border-b border-gray-100">
             <span class="text-gray-500">Order Status</span>
-            <span class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-blue-100 text-blue-800">
+            <span class="px-2.5 py-0.5 rounded-full text-xs font-bold <%= order.orderStatus === 'Cancelled' ? 'bg-rose-100 text-rose-800' : (order.orderStatus === 'Delivered' ? 'bg-emerald-100 text-emerald-800' : 'bg-blue-100 text-blue-800') %>">
               <%= order.orderStatus || 'Placed' %>
             </span>
           </div>
+
+          <% if (order.returnStatus && order.returnStatus !== 'None') { %>
+            <div class="flex justify-between items-center py-1 border-b border-gray-100">
+              <span class="text-gray-500">Return Status</span>
+              <span class="px-2.5 py-0.5 rounded-full text-xs font-bold <%= order.returnStatus === 'Return Approved' ? 'bg-emerald-100 text-emerald-800' : (order.returnStatus === 'Return Rejected' ? 'bg-rose-100 text-rose-800' : 'bg-amber-100 text-amber-800') %>">
+                <%= order.returnStatus %>
+              </span>
+            </div>
+          <% } %>
+
+          <% if (order.refundTransactionId) { %>
+            <div class="py-1 border-b border-gray-100">
+              <span class="text-gray-500 block text-xs">Simulated Refund ID</span>
+              <span class="font-mono text-xs font-bold text-emerald-700 break-all"><%= order.refundTransactionId %></span>
+            </div>
+          <% } %>
 
           <% if (order.transactionId) { %>
             <div class="py-1 border-b border-gray-100">
@@ -238,6 +282,11 @@
 
       <!-- Action Navigation Buttons -->
       <div class="space-y-3 pt-2">
+        <% if (['Placed', 'Packed'].includes(order.orderStatus)) { %>
+          <a href="/api/user/orders" class="w-full flex items-center justify-center gap-2 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 font-bold py-2.5 px-4 rounded-xl transition-all shadow-xs text-xs">
+            <i class="fa-solid fa-ban"></i> Cancel or Manage Order in My Orders &rarr;
+          </a>
+        <% } %>
         <a href="/api/user/orders" class="w-full flex items-center justify-center gap-2 bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-3 px-4 rounded-xl transition-all shadow-sm">
           <i class="fa-solid fa-list-check"></i> View My Orders
         </a>

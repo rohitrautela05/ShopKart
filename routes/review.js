@@ -5,6 +5,25 @@ const { isLoggedIn } = require("../middleware/middleware");
 const mongoose = require("mongoose");
 const router = express.Router({ mergeParams: true });
 
+// Helper to keep Product averageRating and reviewCount in sync
+async function syncProductRatings(productId) {
+    try {
+        const prod = await Product.findById(productId).populate("reviews", "rating");
+        if (!prod) return;
+        const count = Array.isArray(prod.reviews) ? prod.reviews.length : 0;
+        let avg = 0;
+        if (count > 0) {
+            const sum = prod.reviews.reduce((acc, r) => acc + (Number(r.rating) || 0), 0);
+            avg = Math.round((sum / count) * 10) / 10;
+        }
+        prod.averageRating = avg;
+        prod.reviewCount = count;
+        await prod.save();
+    } catch (e) {
+        console.error("Failed to sync product ratings:", e);
+    }
+}
+
 // Add review (Authenticated users only)
 router.post("/", isLoggedIn, async (req, res) => {
     try {
@@ -43,6 +62,7 @@ router.post("/", isLoggedIn, async (req, res) => {
         let savedReview = await review.save();
         product.reviews.push(savedReview._id);
         await product.save();
+        await syncProductRatings(id);
 
         req.flash("success", "Review Successfully Added");
         return res.redirect(`/api/products/${id}`);
@@ -88,6 +108,7 @@ router.delete("/:reviewId", isLoggedIn, async (req, res) => {
         await Review.findByIdAndDelete(reviewId);
         // Atomically pull reviewId from product.reviews array
         await Product.findByIdAndUpdate(id, { $pull: { reviews: reviewId } });
+        await syncProductRatings(id);
 
         req.flash("success", "Review Successfully Deleted");
         return res.redirect(`/api/products/${id}`);

@@ -39,4 +39,21 @@ router.get("/discount", isLoggedIn, isSeller, controllers.renderDiscountPage);
 // Save/Update Product Discounts
 router.post("/discount/:id", isLoggedIn, isSeller, isOwner, controllers.updateProductDiscount);
 
+// =============================================================
+// PHASE 11: SELLER INTELLIGENCE & ANALYTICS ROUTES
+// =============================================================
+
+// Main Seller Intelligence Dashboard
+router.get("/dashboard", isLoggedIn, isSeller, controllers.renderSellerDashboard);
+router.get("/analytics", isLoggedIn, isSeller, (req, res) => res.redirect("/api/seller/dashboard"));
+
+// Dedicated Product Performance View
+router.get("/analytics/products", isLoggedIn, isSeller, controllers.renderProductPerformancePage);
+
+// Detailed Seller Sales Report
+router.get("/reports", isLoggedIn, isSeller, controllers.renderSellerSalesReport);
+
+// Seller Root Redirect
+router.get("/", isLoggedIn, isSeller, (req, res) => res.redirect("/api/seller/dashboard"));
+
 module.exports = router; 

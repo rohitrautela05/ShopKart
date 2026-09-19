@@ -15,7 +15,7 @@
         </div>
 
         <!-- Form (Using relative path so it works in production) -->
-        <form action="/api/auth/login" method="post" class="space-y-6">
+        <form action="/api/auth/login" method="post" class="space-y-6" onsubmit="const btn = this.querySelector('button[type=submit]'); if (btn) { btn.disabled = true; btn.textContent = 'Signing in...'; }">
             
             <!-- Username -->
             <div class="relative z-0 w-full mb-2 group">

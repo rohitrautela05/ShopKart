@@ -99,9 +99,12 @@ const sellerSchema = new Schema({
 
 const Seller = User.discriminator('seller', sellerSchema);
 
+const adminSchema = new Schema({});
+const Admin = User.discriminator('admin', adminSchema);
 
 module.exports = {
     User,
     Buyer,
-    Seller
+    Seller,
+    Admin
 };

@@ -163,6 +163,11 @@
                                                 <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold <%= order.orderStatus === 'Delivered' ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : (order.orderStatus === 'Cancelled' ? 'bg-rose-50 text-rose-700 border border-rose-200' : (order.orderStatus === 'Shipped' ? 'bg-indigo-50 text-indigo-700 border border-indigo-200' : 'bg-blue-50 text-blue-700 border border-blue-200')) %>">
                                                     <%= order.orderStatus || 'Placed' %>
                                                 </span>
+                                                <% if (order.returnStatus && order.returnStatus !== 'None') { %>
+                                                    <span class="block mt-1 text-[10px] font-black uppercase px-2 py-0.5 rounded text-center <%= order.returnStatus === 'Return Requested' ? 'bg-amber-100 text-amber-800' : (order.returnStatus === 'Return Approved' ? 'bg-emerald-100 text-emerald-800' : 'bg-rose-100 text-rose-800') %>">
+                                                        <%= order.returnStatus %>
+                                                    </span>
+                                                <% } %>
                                             </td>
 
                                             <!-- Action -->

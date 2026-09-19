@@ -33,6 +33,7 @@ router.delete("/products/:id", controllers.deleteProduct);
 router.get("/orders", controllers.renderOrders);
 router.get("/orders/:id", controllers.renderOrderDetail);
 router.put("/orders/:id/status", controllers.updateOrderStatus);
+router.post("/orders/:id/return-review", controllers.reviewOrderReturn);
 
 // --- 4. User Management Routes ---
 router.get("/users", controllers.renderUsers);
