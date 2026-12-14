@@ -40,10 +40,17 @@ router.post("/", isLoggedIn, async (req, res) => {
             return res.redirect("/api/products");
         }
 
+        const delivered = await require("../models/Order").exists({
+            buyer: req.session.user._id, orderStatus:"Delivered", "items.product":id
+        });
+        if (!delivered) {
+            req.flash("error", "You can review this product after delivery.");
+            return res.redirect("/api/products/" + id);
+        }
         const { rating, comment } = (req.body && req.body.review) ? req.body.review : {};
         const parsedRating = Number(rating);
 
-        if (isNaN(parsedRating) || parsedRating < 1 || parsedRating > 5) {
+        if (!Number.isInteger(parsedRating) || parsedRating < 1 || parsedRating > 5) {
             req.flash("error", "Rating must be between 1 and 5");
             return res.redirect(`/api/products/${id}`);
         }

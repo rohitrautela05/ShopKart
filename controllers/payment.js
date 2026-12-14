@@ -28,8 +28,9 @@ function extractShippingAddress(req, buyer) {
         }
     }
 
+    if (addressId) return null;
     // 2. Otherwise use entered manual fields
-    if (shippingName && shippingAddress && shippingCity && shippingState && shippingZip) {
+    if (shippingName && shippingAddress && shippingCity && shippingState && /^[1-9][0-9]{5}$/.test(String(shippingZip)) && (!shippingPhone || /^[0-9]{10}$/.test(String(shippingPhone)))) {
         return {
             name: String(shippingName).trim(),
             address: String(shippingAddress).trim(),
@@ -41,20 +42,7 @@ function extractShippingAddress(req, buyer) {
         };
     }
 
-    // 3. Fallback to buyer's first saved address if available
-    if (buyer.addresses && buyer.addresses.length > 0) {
-        const first = buyer.addresses[0];
-        return {
-            name: first.name,
-            address: first.address,
-            city: first.city,
-            state: first.state,
-            zip_code: first.zip_code,
-            country: first.country || "India",
-            mobile_number: first.mobile_number
-        };
-    }
-
+    // Never substitute another address for an incomplete selection.
     return null;
 }
 

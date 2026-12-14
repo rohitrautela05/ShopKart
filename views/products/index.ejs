@@ -1,359 +1,95 @@
 <% layout("./boilerplate/boilerplate.ejs") -%>
-
-<div class="bg-gray-50 min-h-screen pb-16 font-sans">
-    
-    <!-- Hero/Header Section -->
-    <div class="bg-white shadow-sm border-b border-gray-200 py-12 mb-10 relative overflow-hidden">
-        <div class="container mx-auto px-4 flex flex-col items-center relative z-10">
-            <h2 class="font-extrabold text-4xl md:text-5xl text-center text-gray-900 tracking-tight">
-                Discover Our 
-                <span class="text-transparent bg-clip-text bg-gradient-to-r from-blue-600 to-orange-500">
-                    Latest Collection
-                </span>
-            </h2>
-            <a class="mt-3 text-blue-700 underline" href="/api/products/recent">Recently viewed</a>
-            <p class="mt-4 text-gray-500 max-w-2xl text-center text-sm md:text-base font-medium">
-                Browse through our wide range of premium products on ShopKart.
-            </p>
-            <div class="w-24 h-1.5 bg-gradient-to-r from-blue-500 to-orange-500 mt-6 rounded-full shadow-sm"></div>
-        </div>
+<%
+const f = currentFilters;
+const buyer = currUser?.role === "buyer";
+const refinements = [f.inStock, f.hasDiscount, Number(f.minRating)>0, f.minPrice!=="", f.maxPrice!==""].filter(Boolean).length;
+const activeCategory = f.category && f.category !== "all" ? f.category : "";
+const params = new URLSearchParams(paginationBase.split("?")[1]);
+function browse(key,value) {
+    const query = new URLSearchParams(params);
+    query.set(key,value);
+    query.set("limit",limit);
+    return "/api/products?" + query;
+}
+const shown = new Set(products.map(p => String(p._id)));
+const picks = recommendedProducts.filter(p => !shown.has(String(p._id)));
+%>
+<main class="catalog">
+  <header class="catalog-heading">
+    <div>
+      <h1><%= f.q ? "Results for “" + f.q + "”" : activeCategory || "All products" %></h1>
+      <p><%= totalProducts.toLocaleString("en-IN") %> <%= totalProducts === 1 ? "product" : "products" %><% if (activeCategory && f.q) { %> in <%= activeCategory %><% } %></p>
     </div>
-
-    <!-- Filter & Sort Toolbar Section -->
-    <div class="container mx-auto px-4 sm:px-6 lg:px-8 max-w-7xl mb-8">
-        <form action="/api/products" method="GET" class="bg-white rounded-2xl shadow-sm border border-gray-200 p-4 sm:p-6 transition-all">
-            <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-7 gap-4 items-end">
-                
-                <!-- 1. Search Query -->
-                <div class="space-y-1 sm:col-span-2">
-                    <label class="block text-xs font-bold text-gray-700 uppercase tracking-wider">Search</label>
-                    <div class="relative">
-                        <span class="absolute inset-y-0 left-0 flex items-center pl-3 pointer-events-none text-gray-400">
-                            <i class="fa-solid fa-search text-xs"></i>
-                        </span>
-                        <datalist id="suggestions"></datalist>
-                        <input type="text" list="suggestions" name="q" value="<%= (typeof currentFilters !== 'undefined' && currentFilters.q) ? currentFilters.q : '' %>" placeholder="Title, category, keyword..." aria-label="Search catalog products" class="w-full pl-9 pr-3 py-2 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:bg-white transition" />
-                    </div>
-                </div>
-
-                <!-- 2. Category Filter -->
-                <div class="space-y-1">
-                    <label class="block text-xs font-bold text-gray-700 uppercase tracking-wider">Category</label>
-                    <select name="category" aria-label="Filter products by category" class="w-full px-3 py-2 bg-gray-50 border border-gray-200 rounded-xl text-sm text-gray-700 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:bg-white transition cursor-pointer">
-                        <option value="all">All Categories</option>
-                        <% if (typeof availableCategories !== 'undefined' && availableCategories.length > 0) { %>
-                            <% availableCategories.forEach(cat => { %>
-                                <option value="<%= cat %>" <%= (typeof currentFilters !== 'undefined' && currentFilters.category === cat) ? 'selected' : '' %>><%= cat %></option>
-                            <% }) %>
-                        <% } %>
-                    </select>
-                </div>
-
-                <!-- 3. Rating Filter -->
-                <div class="space-y-1">
-                    <label class="block text-xs font-bold text-gray-700 uppercase tracking-wider">Min Rating</label>
-                    <select name="minRating" aria-label="Filter products by minimum rating" class="w-full px-3 py-2 bg-gray-50 border border-gray-200 rounded-xl text-sm text-gray-700 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:bg-white transition cursor-pointer">
-                        <option value="0">All Ratings</option>
-                        <option value="4" <%= (typeof currentFilters !== 'undefined' && String(currentFilters.minRating) === '4') ? 'selected' : '' %>>4★ & above</option>
-                        <option value="3" <%= (typeof currentFilters !== 'undefined' && String(currentFilters.minRating) === '3') ? 'selected' : '' %>>3★ & above</option>
-                        <option value="2" <%= (typeof currentFilters !== 'undefined' && String(currentFilters.minRating) === '2') ? 'selected' : '' %>>2★ & above</option>
-                        <option value="1" <%= (typeof currentFilters !== 'undefined' && String(currentFilters.minRating) === '1') ? 'selected' : '' %>>1★ & above</option>
-                    </select>
-                </div>
-
-                <!-- 4. Sort By -->
-                <div class="space-y-1">
-                    <label class="block text-xs font-bold text-gray-700 uppercase tracking-wider">Sort By</label>
-                    <select name="sort" aria-label="Sort catalog products" class="w-full px-3 py-2 bg-gray-50 border border-gray-200 rounded-xl text-sm text-gray-700 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:bg-white transition cursor-pointer">
-                        <option value="newest" <%= (typeof currentFilters !== 'undefined' && currentFilters.sort === 'newest') ? 'selected' : '' %>>Newest First</option>
-                        <option value="price_asc" <%= (typeof currentFilters !== 'undefined' && currentFilters.sort === 'price_asc') ? 'selected' : '' %>>Price: Low to High</option>
-                        <option value="price_desc" <%= (typeof currentFilters !== 'undefined' && currentFilters.sort === 'price_desc') ? 'selected' : '' %>>Price: High to Low</option>
-                        <option value="rating" <%= (typeof currentFilters !== 'undefined' && currentFilters.sort === 'rating') ? 'selected' : '' %>>Highest Rated</option>
-                        <option value="discount" <%= (typeof currentFilters !== 'undefined' && currentFilters.sort === 'discount') ? 'selected' : '' %>>Top Discounts</option>
-                        <option value="popular" <%= (typeof currentFilters !== 'undefined' && currentFilters.sort === 'popular') ? 'selected' : '' %>>Best Selling</option>
-                    </select>
-                </div>
-
-                <!-- 5. Price Range (Min & Max) -->
-                <div class="space-y-1">
-                    <label class="block text-xs font-bold text-gray-700 uppercase tracking-wider">Price Range (₹)</label>
-                    <div class="flex items-center gap-1.5">
-                        <input type="number" name="minPrice" min="0" placeholder="Min" aria-label="Minimum price in Rupees" value="<%= (typeof currentFilters !== 'undefined' && currentFilters.minPrice) ? currentFilters.minPrice : '' %>" class="w-1/2 px-2.5 py-2 bg-gray-50 border border-gray-200 rounded-xl text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:bg-white transition" />
-                        <span class="text-gray-400">-</span>
-                        <input type="number" name="maxPrice" min="0" placeholder="Max" aria-label="Maximum price in Rupees" value="<%= (typeof currentFilters !== 'undefined' && currentFilters.maxPrice) ? currentFilters.maxPrice : '' %>" class="w-1/2 px-2.5 py-2 bg-gray-50 border border-gray-200 rounded-xl text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:bg-white transition" />
-                    </div>
-                </div>
-
-                <!-- 6. Action Buttons -->
-                <div class="flex items-center gap-2">
-                    <button type="submit" class="flex-1 py-2 px-4 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-xl text-sm transition shadow-sm cursor-pointer flex items-center justify-center gap-1.5">
-                        <i class="fa-solid fa-filter text-xs"></i> Apply
-                    </button>
-                    <% 
-                        const hasActiveFilters = typeof currentFilters !== 'undefined' && (
-                            currentFilters.q || 
-                            (currentFilters.category && currentFilters.category !== 'all') || 
-                            currentFilters.minPrice || 
-                            currentFilters.maxPrice || 
-                            currentFilters.inStock || 
-                            currentFilters.hasDiscount || 
-                            (currentFilters.minRating && Number(currentFilters.minRating) > 0) ||
-                            (currentFilters.sort && currentFilters.sort !== 'newest')
-                        );
-                    %>
-                    <% if (hasActiveFilters) { %>
-                        <a href="/api/products" class="py-2 px-3 bg-gray-100 hover:bg-gray-200 text-gray-600 font-bold rounded-xl text-sm transition text-center" title="Reset Filters">
-                            <i class="fa-solid fa-rotate-left text-xs"></i>
-                        </a>
-                    <% } %>
-                </div>
-
-            </div>
-
-            <!-- Quick Filter Checkboxes & Active Counter -->
-            <div class="mt-4 pt-3 border-t border-gray-100 flex flex-wrap items-center justify-between gap-3 text-xs">
-                <div class="flex items-center gap-5">
-                    <label class="inline-flex items-center gap-2 text-gray-700 font-medium cursor-pointer">
-                        <input type="checkbox" name="inStock" value="true" <%= (typeof currentFilters !== 'undefined' && currentFilters.inStock) ? 'checked' : '' %> class="w-4 h-4 text-blue-600 rounded border-gray-300 focus:ring-blue-500" />
-                        <span>In Stock Only</span>
-                    </label>
-
-                    <label class="inline-flex items-center gap-2 text-gray-700 font-medium cursor-pointer">
-                        <input type="checkbox" name="hasDiscount" value="true" <%= (typeof currentFilters !== 'undefined' && currentFilters.hasDiscount) ? 'checked' : '' %> class="w-4 h-4 text-blue-600 rounded border-gray-300 focus:ring-blue-500" />
-                        <span>Discounted Only</span>
-                    </label>
-                </div>
-
-                <div class="text-gray-500 font-medium">
-                    Showing <strong class="text-gray-800"><%= (products || []).length %></strong> of <strong class="text-gray-800"><%= typeof totalProducts !== 'undefined' ? totalProducts : (products || []).length %></strong> products
-                </div>
-            </div>
-        </form>
-    </div>
-
-    <!-- Personalized Recommendations Section -->
-    <% if (typeof recommendedProducts !== 'undefined' && recommendedProducts && recommendedProducts.length > 0) { %>
-        <div class="container mx-auto px-4 sm:px-6 lg:px-8 max-w-7xl mb-12">
-            <div class="bg-gradient-to-r from-blue-50/70 via-indigo-50/50 to-purple-50/70 border border-blue-100 rounded-3xl p-6 sm:p-8">
-                <div class="flex items-center justify-between mb-6">
-                    <div class="flex items-center gap-3">
-                        <div class="w-10 h-10 rounded-xl bg-blue-600 text-white flex items-center justify-center shadow-sm">
-                            <i class="fa-solid fa-sparkles text-sm"></i>
-                        </div>
-                        <div>
-                            <h3 class="text-xl font-extrabold text-gray-900 tracking-tight">Recommended For You</h3>
-                            <p class="text-xs sm:text-sm text-gray-500">Curated based on your browsing & shopping activity</p>
-                        </div>
-                    </div>
-                </div>
-
-                <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-6">
-                    <% for (let recProduct of recommendedProducts) { %>
-                        <div class="group bg-white rounded-2xl p-4 shadow-xs hover:shadow-lg transition-all border border-gray-100 flex flex-col justify-between">
-                            <a href="/api/products/<%= recProduct._id %>" class="block aspect-square w-full bg-gray-50 rounded-xl overflow-hidden mb-3 p-3 flex items-center justify-center">
-                                <img loading="lazy" decoding="async" onload="this.classList.remove('animate-pulse','bg-gray-100')" src="<%= (recProduct.image && recProduct.image.length > 0 && recProduct.image[0].url) ? recProduct.image[0].url : 'https://ui-avatars.com/api/?name=' + encodeURIComponent(recProduct.title) + '&background=random&color=fff&size=512' %>"
-                                     alt="<%= recProduct.title %>"
-                                     class="animate-pulse bg-gray-100 max-w-full max-h-full object-contain mix-blend-multiply group-hover:scale-105 transition-transform duration-300">
-                            </a>
-                            <div>
-                                <span class="text-[10px] font-bold tracking-wider text-blue-600 uppercase"><%= recProduct.category || 'General' %></span>
-                                <a href="/api/products/<%= recProduct._id %>" class="block">
-                                    <h4 class="text-sm font-bold text-gray-900 line-clamp-1 group-hover:text-blue-600 transition-colors mt-0.5"><%= recProduct.title %></h4>
-                                </a>
-                                <% if (recProduct.averageRating > 0) { %>
-                                    <div class="flex items-center gap-1 my-1 text-xs text-amber-500 font-bold">
-                                        <i class="fa-solid fa-star text-[10px]"></i>
-                                        <span><%= recProduct.averageRating.toFixed(1) %></span>
-                                        <span class="text-gray-400 font-normal">(<%= recProduct.reviewCount || 0 %>)</span>
-                                    </div>
-                                <% } %>
-                                <div class="mt-2 flex items-center justify-between">
-                                    <span class="text-sm font-black text-gray-900">&#8377;<%= (recProduct.discountPrice ?? recProduct.price ?? 0).toLocaleString('en-IN') %></span>
-                                    <a href="/api/products/<%= recProduct._id %>" class="text-xs font-bold text-blue-600 hover:text-blue-700">View &rarr;</a>
-                                </div>
-                            </div>
-                        </div>
-                    <% } %>
-                </div>
-            </div>
-        </div>
-    <% } %>
-
-    <!-- Product Grid Section -->
-    <div class="container mx-auto px-4 sm:px-6 lg:px-8 max-w-7xl">
-        <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-4 gap-8">
-            <% if (!products || products.length === 0) { %>
-                <div class="col-span-full py-16 text-center bg-white rounded-2xl border border-gray-100 p-8 shadow-xs">
-                    <div class="inline-flex items-center justify-center w-16 h-16 rounded-full bg-blue-50 text-blue-500 mb-4">
-                        <i class="fa-solid fa-box-open text-2xl"></i>
-                    </div>
-                    <h3 class="text-lg font-bold text-gray-800">No matching products found</h3>
-                    <p class="text-sm text-gray-500 mt-1">Try adjusting your filters, price range, or search terms.</p>
-                    <a href="/api/products" class="inline-block mt-5 px-5 py-2.5 bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold rounded-xl transition shadow-sm">Clear All Filters</a>
-                </div>
-            <% } %>
-            <% for(let product of (products || [])) { %>
-                <!-- Product Card -->
-                <div class="group flex flex-col bg-white rounded-2xl shadow-sm hover:shadow-xl hover:-translate-y-1.5 transition-all duration-300 overflow-hidden border border-gray-100">
-                    
-                    <!-- Image Section -->
-                    <div class="relative h-64 w-full bg-white overflow-hidden p-5">
-                        
-                        <!-- Wishlist Form (Only visible if logged in AND user is a buyer) -->
-                        <% if (currUser && currUser.role === 'buyer') { %>
-                            <form action="/api/wishlist/<%= product._id %>" method="POST" class="absolute top-3 right-3 z-20 m-0">
-                                <button type="submit" class="p-2.5 rounded-full bg-white shadow-md text-gray-400 hover:text-red-500 hover:bg-red-50 transition-all opacity-0 group-hover:opacity-100 translate-y-2 group-hover:translate-y-0 duration-300 cursor-pointer" title="Add to Wishlist">
-                                    <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z" />
-                                    </svg>
-                                </button>
-                            </form>
-                        <% } %>
-
-                        <a href="/api/products/<%= product._id %>" class="block w-full h-full flex items-center justify-center">
-                            <!-- Safe Image Fallback Logic -->
-                            <img loading="lazy" decoding="async" onload="this.classList.remove('animate-pulse','bg-gray-100')"
-                                src="<%= (product.image && product.image.length > 0 && product.image[0].url) ? product.image[0].url : 'https://ui-avatars.com/api/?name=' + encodeURIComponent(product.title) + '&background=random&color=fff&size=512' %>" 
-                                alt="<%= product.title %>" 
-                                class="max-w-full max-h-full object-contain mix-blend-multiply group-hover:scale-110 transition-transform duration-700 ease-out"
-                            />
-                        </a>
-                        
-                        <!-- Floating Stock Badge -->
-                        <% if(product.stock > 0 && product.stock < 10) { %>
-                            <span class="absolute top-3 left-3 z-10 bg-orange-50 text-orange-700 text-xs font-bold px-3 py-1.5 rounded-lg border border-orange-200 flex items-center gap-1.5 shadow-sm">
-                                <span class="w-2 h-2 rounded-full bg-orange-500 animate-pulse"></span>
-                                Only <%= product.stock %> left
-                            </span>
-                        <% } else if(product.stock === 0) { %>
-                            <span class="absolute top-3 left-3 z-10 bg-red-50 text-red-700 text-xs font-bold px-3 py-1.5 rounded-lg border border-red-200 shadow-sm">
-                                Out of Stock
-                            </span>
-                        <% } %>
-                    </div>
-
-                    <!-- Details Section -->
-                    <div class="p-6 flex flex-col flex-grow border-t border-gray-50">
-                        
-                        <!-- Category Tag -->
-                        <span class="text-[11px] font-bold tracking-widest text-blue-600 uppercase mb-2">
-                            <%= product.category ? product.category : 'General' %>
-                        </span>
-
-                        <!-- Title -->
-                        <a href="/api/products/<%= product._id %>" class="block mb-2 flex-grow">
-                            <h3 class="text-base font-bold text-gray-900 line-clamp-2 leading-snug group-hover:text-blue-600 transition-colors">
-                                <%= product.title %>
-                            </h3>
-                        </a>
-
-                        <!-- Rating Badge if available -->
-                        <% if (product.averageRating > 0) { %>
-                            <div class="flex items-center gap-1.5 mb-3 text-xs text-amber-500 font-bold">
-                                <i class="fa-solid fa-star text-[10px]"></i>
-                                <span><%= product.averageRating.toFixed(1) %></span>
-                                <span class="text-gray-400 font-normal">(<%= product.reviewCount || 0 %>)</span>
-                            </div>
-                        <% } %>
-                        
-                        <!-- Price and Action Button -->
-                        <div class="mt-auto flex items-end justify-between pt-4 border-t border-gray-100">
-                            <div class="flex flex-col">
-                                <% if (product.discountPercentage > 0 && product.discountPrice != null) { %>
-                                    <!-- Discounted Price Display -->
-                                    <div class="flex items-center gap-2">
-                                        <span class="text-2xl font-black text-emerald-600">
-                                            &#8377;<%= product.discountPrice.toLocaleString("en-IN") %>
-                                        </span>
-                                        <span class="bg-red-100 text-red-600 font-bold text-[10px] px-1.5 py-0.5 rounded">
-                                            <%= Number(product.discountPercentage.toFixed(2)) %>% OFF
-                                        </span>
-                                    </div>
-                                    <span class="text-xs text-gray-400 line-through">
-                                        &#8377;<%= product.price ? product.price.toLocaleString("en-IN") : '0' %>
-                                    </span>
-                                <% } else { %>
-                                    <!-- Standard Price Display -->
-                                    <span class="text-2xl font-black text-gray-900">
-                                        &#8377;<%= product.price ? product.price.toLocaleString("en-IN") : '0' %>
-                                    </span> 
-                                <% } %>
-                            </div>
-                            
-                            <!-- Action Buttons: Compare + Forward Arrow -->
-                            <div class="flex items-center gap-2">
-                                <form action="/api/products/compare/<%= product._id %>" method="POST" class="m-0">
-                                    <button type="submit" class="bg-gray-100 hover:bg-purple-100 text-gray-600 hover:text-purple-700 w-10 h-10 rounded-xl transition-all duration-300 shadow-xs flex items-center justify-center cursor-pointer" title="Compare product">
-                                        <i class="fa-solid fa-code-compare text-xs"></i>
-                                    </button>
-                                </form>
-                                <a href="/api/products/<%= product._id %>" class="bg-gray-900 hover:bg-blue-600 text-white w-10 h-10 rounded-xl transition-all duration-300 shadow-md hover:shadow-lg active:scale-95 flex items-center justify-center cursor-pointer group/btn">
-                                    <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 group-hover/btn:translate-x-1 transition-transform duration-300" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M14 5l7 7m0 0l-7 7m7-7H3" />
-                                    </svg>
-                                </a>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            <% } %>
-
-        </div>
-
-        <!-- Pagination Controls -->
-        <% if (typeof totalPages !== 'undefined' && totalPages > 1) { %>
-            <% const basePath = typeof paginationBase !== 'undefined' ? paginationBase : (typeof searchQuery !== 'undefined' && searchQuery ? `/api/products/search?q=${encodeURIComponent(searchQuery)}&` : '/api/products?'); %>
-            <div class="mt-12 flex flex-col sm:flex-row items-center justify-between gap-4 bg-white p-4 sm:p-6 rounded-2xl shadow-sm border border-gray-100 text-sm">
-                <span class="text-gray-500 font-medium">
-                    Showing page <strong class="text-gray-900"><%= currentPage %></strong> of <strong class="text-gray-900"><%= totalPages %></strong> (<%= totalProducts %> products total)
-                </span>
-                <div class="flex items-center gap-2">
-                    <% if (currentPage > 1) { %>
-                        <a href="<%= basePath %>page=<%= currentPage - 1 %>&limit=<%= limit %>" class="px-4 py-2 bg-white border border-gray-200 text-gray-700 font-semibold rounded-xl hover:bg-gray-50 transition shadow-xs">
-                            &larr; Previous
-                        </a>
-                    <% } else { %>
-                        <span class="px-4 py-2 border border-gray-200 text-gray-300 font-semibold rounded-xl cursor-not-allowed">
-                            &larr; Previous
-                        </span>
-                    <% } %>
-
-                    <span class="px-4 py-2 bg-blue-50 text-blue-700 font-extrabold rounded-xl border border-blue-200">
-                        <%= currentPage %>
-                    </span>
-
-                    <% if (currentPage < totalPages) { %>
-                        <a href="<%= basePath %>page=<%= currentPage + 1 %>&limit=<%= limit %>" class="px-4 py-2 bg-white border border-gray-200 text-gray-700 font-semibold rounded-xl hover:bg-gray-50 transition shadow-xs">
-                            Next &rarr;
-                        </a>
-                    <% } else { %>
-                        <span class="px-4 py-2 border border-gray-200 text-gray-300 font-semibold rounded-xl cursor-not-allowed">
-                            Next &rarr;
-                        </span>
-                    <% } %>
-                </div>
-            </div>
+    <a href="/api/products/recent"><i class="fa-solid fa-clock-rotate-left"></i> Recently viewed</a>
+  </header>
+  <form method="get" action="/api/products" class="catalog-form">
+    <input type="hidden" name="limit" value="<%= limit %>">
+    <input type="hidden" name="category" value="<%= activeCategory %>">
+    <div class="catalog-tools">
+      <div class="catalog-search">
+        <input type="search" name="q" value="<%= f.q %>" maxlength="100" list="suggestions" placeholder="Search products and categories" aria-label="Search catalog">
+        <datalist id="suggestions"></datalist>
+        <button aria-label="Search" type="submit"><i class="fa-solid fa-magnifying-glass"></i></button>
+      </div>
+      <button type="button" aria-controls="refine" aria-expanded="false" id="refine-toggle">
+        <i class="fa-solid fa-sliders"></i> Filters<%= refinements ? " (" + refinements + ")" : "" %>
+      </button>
+      <select name="sort" aria-label="Sort products">
+        <% for (const [key,name] of Object.entries({newest:"Newest first",popular:"Best sellers",price_asc:"Price: low to high",price_desc:"Price: high to low",rating:"Top rated",discount:"Biggest discount"})) { %>
+          <option value="<%= key %>" <%= f.sort===key ? "selected" : "" %>><%= name %></option>
         <% } %>
-
+      </select>
     </div>
-</div>
-<script>
-(() => {
-    const field = document.querySelector('input[list="suggestions"]');
-    const suggestions = document.getElementById("suggestions");
-    let timer;
-    field.addEventListener("input", () => {
-        clearTimeout(timer);
-        suggestions.replaceChildren();
-        const term = field.value;
-        if (term.trim().length < 2) return;
-        timer = setTimeout(async () => {
-            try {
-                const response = await fetch("/api/products/suggestions?q=" + encodeURIComponent(term));
-                const titles = await response.json();
-                if (field.value === term) suggestions.replaceChildren(...titles.map(t => new Option(t,t)));
-            } catch { /* The standard search form works without suggestions. */ }
-        }, 300);
-    });
-})();
-</script>
+    <div id="refine">
+      <label>Min price (₹)<input type="number" min="0" step="0.01" name="minPrice" placeholder="0" value="<%= f.minPrice %>"></label>
+      <label>Max price (₹)<input type="number" min="0" step="0.01" name="maxPrice" placeholder="Any" value="<%= f.maxPrice %>"></label>
+      <label>Rating<select name="minRating">
+        <option value="">Any rating</option>
+        <% for (const rating of [4,3,2,1]) { %><option value="<%= rating %>" <%= Number(f.minRating)===rating?"selected":"" %>><%= rating %> ★ & up</option><% } %>
+      </select></label>
+      <label><input type="checkbox" name="inStock" value="true" <%= f.inStock?"checked":"" %>> In stock</label>
+      <label><input type="checkbox" name="hasDiscount" value="true" <%= f.hasDiscount?"checked":"" %>> On sale</label>
+      <button type="submit" class="primary">Apply filters</button>
+    </div>
+    <noscript><button type="submit">Apply changes</button></noscript>
+  </form>
+  <nav class="catalog-tabs" aria-label="Categories">
+    <a href="<%= browse('category','') %>" <%= !activeCategory?'aria-current=page':'' %>>All</a>
+    <% for (const category of availableCategories) { %>
+      <a href="<%= browse('category',category) %>" <%= activeCategory===category?'aria-current=page':'' %>><%= category %></a>
+    <% } %>
+  </nav>
+  <% if (refinements || activeCategory || f.q) { %>
+    <div class="catalog-summary">
+      <%= [f.inStock && "In stock", f.hasDiscount && "On sale", Number(f.minRating)>0 && f.minRating+"★ & up", f.minPrice!=="" && "From ₹"+f.minPrice, f.maxPrice!=="" && "Up to ₹"+f.maxPrice].filter(Boolean).join(" · ") %>
+      <a href="/api/products">Clear all</a>
+    </div>
+  <% } %>
+  <% if (!products.length) { %>
+    <section class="catalog-empty">
+      <i class="fa-solid fa-magnifying-glass"></i>
+      <h2>No matching products</h2>
+      <p>Try a shorter search or remove a filter.</p>
+      <a href="/api/products" class="primary">Browse all products</a>
+    </section>
+  <% } %>
+  <div class="product-grid">
+    <% for (const [index, product] of products.entries()) { %>
+      <%- include("tile", { product, buyer, eager:index < 4 }) %>
+    <% } %>
+  </div>
+  <% if (totalPages > 1) { %>
+    <nav class="pager" aria-label="Product pages">
+      <% if(currentPage>1){ %><a rel="prev" href="<%= browse('page',currentPage-1) %>">← Previous</a><% } %>
+      <span>Page <%= currentPage %> of <%= totalPages %></span>
+      <% if(currentPage<totalPages){ %><a rel="next" href="<%= browse('page',currentPage+1) %>">Next →</a><% } %>
+    </nav>
+  <% } %>
+  <% if (picks.length && !refinements && !activeCategory && !f.q) { %>
+    <h2 class="recommendations-title">Recommended for you</h2>
+    <div class="product-grid">
+      <% for(const product of picks){ %><%- include("tile",{product,buyer,eager:false}) %><% } %>
+    </div>
+  <% } %>
+</main>
+<script src="/js/catalog.js" defer></script>

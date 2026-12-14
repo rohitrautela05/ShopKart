@@ -74,7 +74,7 @@ test("checkout on an isolated replica set", async t => {
         assert.equal((await Product.findById(b)).stock,1);
         assert.equal((await Cart.findById(cart)).items[0].quantity,1);
     });
-    await t.test("storefront routes render and submit a checkout with a PDF invoice", async () => {
+    await t.test("storefront routes render and submit a checkout with a PDF invoice", async t => {
         const express = require("express");
         const app = express();
         app.engine("ejs",require("ejs-mate"));
@@ -90,6 +90,7 @@ test("checkout on an isolated replica set", async t => {
         for(const [name,route] of Object.entries({payment:"payment",cart:"cart",user:"userAccount",products:"product",seller:"seller",admin:"admin"})){
             app.use("/api/"+name,require("../routes/"+route));
         }
+        app.use("/api/products/:id/review", require("../routes/review"));
         const server = app.listen(0,"127.0.0.1");
         await require("node:events").once(server,"listening");
         const request = async (url,body,expected=200)=>{
@@ -100,10 +101,36 @@ test("checkout on an isolated replica set", async t => {
         };
         try {
             for(const url of ["products/suggestions?q=test","products/categories","products","products/"+a._id,"products/recent","cart","user/orders"]) await request(url);
+            await t.test("catalog filters use sale prices and keep one limit across pages", async () => {
+                const extra = await Product.create({owner,title:"Regular",price:900,stock:1});
+                const sale = await request("products?minPrice=850&maxPrice=800&sort=price_asc");
+                assert.match(sale, /View A"/);
+                assert.doesNotMatch(sale, /View Regular"/);
+                const sorted = await request("products?sort=price_desc&limit=1&page=99");
+                assert.match(sorted,/Page 3 of 3/);
+                const prev = sorted.match(/rel="prev" href="([^"]+)"/)[1];
+                assert.equal(prev.match(/limit=/g).length,1);
+                const first = await request("products?sort=price_desc&limit=1");
+                assert.match(first, /View Regular"/);
+                assert.match(await request("products?q=missing-product"),/No matching products/);
+                await Product.deleteOne({_id:extra._id});
+            });
+            await t.test("cancelled orders cannot be reviewed before delivery",async () => {
+                assert.ok(!(await request("products/"+a._id)).includes('action="/api/products/'+a._id+'/review"'));
+                assert.ok((await request("products/"+b._id)).includes('action="/api/products/'+b._id+'/review"'));
+                await request("products/"+a._id+"/review",{"review[rating]":"5","review[comment]":"Fixture"},302);
+                assert.equal((await Product.findById(a)).reviews.length,0);
+            });
+            await Buyer.updateOne({_id:buyerId},{$push:{addresses:details.shippingAddress}});
             const page = await request("payment");
             const orderToken = page.match(/name="orderToken" value="([^"]+)"/)[1];
             await request("payment");
             const shipping = {orderToken,shippingName:"Buyer",shippingCity:"City",shippingState:"State",shippingAddress:"Address",shippingZip:"123456"};
+            await t.test("incomplete address never falls back to the first saved address",async () => {
+                await request("payment/process",{orderToken,shippingName:"Incomplete",paymentMethod:"COD"},302);
+                assert.equal(await Order.countDocuments({orderStatus:"Placed"}),0);
+                assert.ok(await Attempt.exists({_id:orderToken}));
+            });
             await request("payment/process",{...shipping,paymentMethod:"Card"},400);
             assert.equal((await Product.findById(a)).stock,3);
             await request("payment/process",{...shipping,paymentMethod:"COD"},302);

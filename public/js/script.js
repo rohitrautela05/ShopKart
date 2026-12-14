@@ -12,27 +12,6 @@ document.addEventListener("DOMContentLoaded", function () {
         });
     }
 
-    const shippingDate = document.querySelectorAll(".shippingDate");
-    if (shippingDate && shippingDate.length > 0) {
-        function getRandomDateNext2Months() {
-            const today = new Date();
-            const randomMonthOffset = Math.floor(Math.random() * 3);
-            const targetDate = new Date(today);
-            targetDate.setMonth(today.getMonth() + randomMonthOffset);
-
-            const randomDay = Math.floor(Math.random() * 28) + 1;
-            targetDate.setDate(randomDay);
-
-            const day = targetDate.getDate();
-            const monthName = targetDate.toLocaleString('default', { month: 'short' });
-
-            return `${day} ${monthName}`;
-        }
-        for (let shippingDateProduct of shippingDate) {
-            shippingDateProduct.innerText += `Get it by ${getRandomDateNext2Months()}`;
-        }
-    }
-
     const categories = document.querySelectorAll(".category");
     const getBackgroundImg = (text, category) => {
         // Curated gradient styling to prevent leaking third-party API credentials in frontend bundles

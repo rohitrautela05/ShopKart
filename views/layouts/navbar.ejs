@@ -4,16 +4,17 @@
         
         <!-- Brand Logo -->
         <a href="/api/products" class="flex items-center gap-2 group">
-            <div class="w-10 h-10 rounded-xl bg-blue-50 flex items-center justify-center text-blue-600 transition-transform group-hover:scale-105 shadow-xs">
+            <div class="w-10 h-10 rounded-xl bg-blue-600 flex items-center justify-center text-white transition-transform group-hover:scale-105 shadow-xs">
                 <i class="fa-solid fa-cart-shopping text-xl"></i>
             </div>
-            <h1 class="italic text-2xl sm:text-3xl text-orange-600 font-medium tracking-tight">
-                <span class="font-black text-blue-600">S</span>hopkart
-            </h1>
+            <span class="text-2xl font-black tracking-tight text-slate-900">Shop<span class="text-blue-600">Kart</span></span>
         </a>
 
+        <% if (typeof currUser !== "undefined" && currUser?.role === "buyer") { %>
+        <a class="xl:hidden ml-auto mr-3 font-semibold text-sm p-2 text-blue-700" href="/api/cart">Cart <%= typeof cartItems !== 'undefined' && cartItems ? '(' + cartItems + ')' : '' %></a>
+        <% } %>
         <!-- Mobile Menu Hamburger Button -->
-        <button aria-label="Toggle navigation menu" aria-expanded="false" aria-controls="mobile-menu" id="menu-toggle" class="p-2.5 sm:hidden text-gray-700 hover:text-blue-600 hover:bg-gray-100 rounded-xl transition-colors focus:outline-none">
+        <button aria-label="Toggle navigation menu" aria-expanded="false" aria-controls="mobile-menu" id="menu-toggle" class="p-2.5 xl:hidden text-gray-700 hover:text-blue-600 hover:bg-gray-100 rounded-xl transition-colors focus:outline-none">
             <svg class="pointer-events-none" width="22" height="16" viewBox="0 0 21 15" fill="none" xmlns="http://www.w3.org/2000/svg">
                 <rect width="21" height="2" rx="1" fill="currentColor" />
                 <rect x="6" y="6" width="15" height="2" rx="1" fill="currentColor" />
@@ -22,7 +23,7 @@
         </button>
 
         <!-- Desktop Nav Items -->
-        <div class="hidden sm:flex items-center gap-6 lg:gap-8">
+        <div class="hidden xl:flex items-center gap-4">
             
             <!-- Navigation Links -->
             <% if (typeof currUser !== "undefined" && currUser && currUser.role === "seller") { %>
@@ -47,7 +48,7 @@
                 </a>
             <% } %>
 
-            <!-- Desktop Dynamic Search Bar -->
+            <% if (typeof catalogPage === "undefined" || !catalogPage) { %>
             <form action="/api/products/search" method="GET" class="hidden lg:flex items-center text-sm gap-2 border border-gray-200 px-4 py-2 rounded-full bg-gray-50/50 focus-within:bg-white focus-within:ring-2 focus-within:ring-blue-500 focus-within:border-transparent transition-all shadow-inner w-44 xl:w-60 m-0">
                 <input class="w-full bg-transparent outline-none placeholder-gray-400 text-xs sm:text-sm live-search-input" type="text" name="q" autocomplete="off" placeholder="Search products" aria-label="Search products" />
                 <button type="submit" class="text-gray-400 hover:text-blue-600 transition-colors p-0 bg-transparent border-0 cursor-pointer" title="Search" aria-label="Submit search">
@@ -55,6 +56,7 @@
                 </button>
             </form>
 
+            <% } %>
             <!-- Buyer Quick Icons -->
             <% if (typeof currUser !== "undefined" && currUser && currUser.role === "buyer") { %>
                 <!-- Wishlist -->
@@ -184,7 +186,7 @@
     </div>
 
     <!-- Mobile Drawer Menu (MOVED OUTSIDE the inner div to span full width, added scrollbar safety) -->
-    <div id="mobile-menu" class="hidden absolute top-[100%] left-0 w-full max-h-[85vh] overflow-y-auto bg-white/95 backdrop-blur-md border-b border-gray-200 shadow-2xl py-6 px-6 flex-col gap-4 text-sm sm:hidden transition-all duration-300">
+    <div id="mobile-menu" class="hidden absolute top-[100%] left-0 w-full max-h-[85vh] overflow-y-auto bg-white/95 backdrop-blur-md border-b border-gray-200 shadow-2xl py-6 px-6 flex-col gap-4 text-sm xl:hidden transition-all duration-300">
         
         <!-- Mobile Search -->
         <form action="/api/products/search" method="GET" class="flex items-center gap-2 border border-gray-200 px-4 py-2 rounded-2xl bg-gray-50 focus-within:ring-2 focus-within:ring-blue-500 transition-all shadow-inner shrink-0 m-0">
@@ -325,27 +327,14 @@
             }
         });
 
-        // --- Real-time Dynamic Live Search Script ---
-        const searchInputs = document.querySelectorAll('.live-search-input');
-        searchInputs.forEach(input => {
-            input.addEventListener('input', function(e) {
-                const term = e.target.value.toLowerCase().trim();
-                const productCards = document.querySelectorAll('.group.flex.flex-col.bg-white');
-                
-                if(productCards.length === 0) return;
-
-                productCards.forEach(card => {
-                    const titleElement = card.querySelector('h3');
-                    if (titleElement) {
-                        const titleText = titleElement.textContent.toLowerCase();
-                        if (titleText.includes(term)) {
-                            card.style.display = '';
-                        } else {
-                            card.style.display = 'none';
-                        }
-                    }
-                });
-            });
+        document.addEventListener("keydown", event => {
+            if (event.key !== "Escape") return;
+            for (const button of [menuToggle, dropdownBtn]) {
+                if (button?.getAttribute("aria-expanded") === "true") {
+                    button.click();
+                    button.focus();
+                }
+            }
         });
     });
 </script>

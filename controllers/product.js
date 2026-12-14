@@ -36,14 +36,13 @@ function buildProductFilterAndSort(query) {
     }
 
     // 3. Price Filter (minPrice and maxPrice)
-    const minPrice = parseFloat(query.minPrice);
-    const maxPrice = parseFloat(query.maxPrice);
-    if (!isNaN(minPrice) && minPrice >= 0 && !isNaN(maxPrice) && maxPrice >= minPrice) {
-        filter.price = { $gte: minPrice, $lte: maxPrice };
-    } else if (!isNaN(minPrice) && minPrice >= 0) {
-        filter.price = { $gte: minPrice };
-    } else if (!isNaN(maxPrice) && maxPrice >= 0) {
-        filter.price = { $lte: maxPrice };
+    const bound = v => typeof v === "string" && v.trim() && Number.isFinite(+v) && +v >= 0 ? +v : null;
+    let low = bound(query.minPrice), high = bound(query.maxPrice);
+    if (low != null && high != null && low > high) [low, high] = [high, low];
+    if (low != null || high != null) {
+        filter.salePrice = {};
+        if (low != null) filter.salePrice.$gte = low;
+        if (high != null) filter.salePrice.$lte = high;
     }
 
     // 4. Stock Availability Filter
@@ -68,9 +67,9 @@ function buildProductFilterAndSort(query) {
     let sortOption = { createdAt: -1 };
 
     if (sort === "price_asc") {
-        sortOption = { price: 1, _id: 1 };
+        sortOption = { salePrice: 1, _id: 1 };
     } else if (sort === "price_desc") {
-        sortOption = { price: -1, _id: -1 };
+        sortOption = { salePrice: -1, _id: -1 };
     } else if (sort === "rating") {
         sortOption = { averageRating: -1, reviewCount: -1, createdAt: -1 };
     } else if (sort === "discount") {
@@ -81,34 +80,39 @@ function buildProductFilterAndSort(query) {
         sortOption = { createdAt: -1 };
     }
 
-    return { filter, sortOption, sanitizedQuery, sort };
+    return { filter, sortOption, sanitizedQuery, sort, low, high };
 }
 
 // 1. All Products with Server-Side Pagination, Filtering & Sorting
 module.exports.allProducts = asyncWrapper(async (req, res) => {
     const page = Math.max(1, parseInt(req.query.page, 10) || 1);
     const limit = Math.min(48, Math.max(1, parseInt(req.query.limit, 10) || 12));
-    const skip = (page - 1) * limit;
-
-    const { filter, sortOption, sanitizedQuery, sort } = buildProductFilterAndSort(req.query);
-
-    const [totalProducts, products, availableCategories, recommendedProducts] = await Promise.all([
-        Product.countDocuments(filter),
-        Product.find(filter)
-            .populate("owner", "name username")
-            .sort(sortOption)
-            .skip(skip)
-            .limit(limit)
-            .lean(),
-        require("../services/catalog").listCategories(),
-        recommendations.getPersonalizedRecommendations(req, { limit: 4 })
+    const { filter, sortOption, sanitizedQuery, sort, low, high } = buildProductFilterAndSort(req.query);
+    const { salePrice, ...criteria } = filter;
+    const stages = [{ $match: criteria }];
+    if (salePrice || sortOption.salePrice) {
+        stages.push({ $set: { salePrice: { $ifNull: ["$discountPrice", "$price"] } } });
+        if (salePrice) stages.push({ $match: { salePrice } });
+    }
+    const [counts, availableCategories] = await Promise.all([
+        Product.aggregate([...stages, { $count: "total" }]),
+        require("../services/catalog").listCategories()
     ]);
-
+    const totalProducts = counts[0]?.total || 0;
     const totalPages = Math.ceil(totalProducts / limit) || 1;
+    const currentPage = Math.min(page, totalPages);
+    const [products, recommendedProducts] = await Promise.all([
+        Product.aggregate([...stages, { $sort: { ...sortOption, _id: sortOption._id || 1 } },
+            { $skip: (currentPage - 1) * limit }, { $limit: limit },
+            { $project: { title:1, image:1, category:1, price:1, discountPrice:1, discountPercentage:1,
+                averageRating:1, reviewCount:1, stock:1 } }]),
+        totalProducts && !sanitizedQuery && currentPage === 1 ? recommendations.getPersonalizedRecommendations(req, { limit: 4 }) : []
+    ]);
 
     // Construct URL query parameters string excluding 'page' to preserve all filters during pagination
     const queryParams = { ...req.query };
     delete queryParams.page;
+    delete queryParams.limit;
 
     const searchParams = new URLSearchParams();
     for (const [key, val] of Object.entries(queryParams)) {
@@ -126,18 +130,19 @@ module.exports.allProducts = asyncWrapper(async (req, res) => {
         }
     }
     res.render("products/index.ejs", {
+        catalogPage: true,
         products,
-        currentPage: page,
+        currentPage,
         totalPages,
         totalProducts,
         limit,
-        searchQuery: sanitizedQuery || req.query.q || "",
+        searchQuery: sanitizedQuery,
         currentFilters: {
-            q: sanitizedQuery || req.query.q || "",
+            q: sanitizedQuery,
             category: req.query.category || "",
             sort: sort || "newest",
-            minPrice: req.query.minPrice || "",
-            maxPrice: req.query.maxPrice || "",
+            minPrice: low ?? "",
+            maxPrice: high ?? "",
             minRating: req.query.minRating || "",
             inStock: req.query.inStock === "true" || req.query.inStock === "1" || req.query.inStock === "on",
             hasDiscount: req.query.hasDiscount === "true" || req.query.hasDiscount === "1" || req.query.hasDiscount === "on"
@@ -187,11 +192,12 @@ module.exports.showProduct = asyncWrapper(async (req, res) => {
     // Check if current buyer has purchased this product
     let hasPurchased = false;
     if (req.session && req.session.user && req.session.user.role === "buyer") {
-        const orderCount = await Order.countDocuments({
+        const delivered = await Order.exists({
+            orderStatus: "Delivered",
             buyer: req.session.user._id,
             "items.product": product._id
         });
-        hasPurchased = orderCount > 0;
+        hasPurchased = Boolean(delivered);
     }
 
     res.render("products/show.ejs", {

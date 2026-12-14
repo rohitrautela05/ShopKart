@@ -1,0 +1,40 @@
+<%
+const link="/api/products/"+product._id;
+const price=product.discountPrice ?? product.price;
+const sale=price<product.price;
+const src=product.image?.[0]?.url;
+%>
+<article class="product-tile">
+  <div class="tile-media">
+    <a href="<%= link %>" aria-label="View <%= product.title %>">
+      <span class="tile-fallback" aria-hidden="true"><i class="fa-solid fa-box-open"></i>Image unavailable</span>
+      <% if(src){ %><img src="<%= src %>" loading="<%= eager?'eager':'lazy' %>" decoding="async" alt="<%= product.title %>" onerror="this.hidden=true"><% } %>
+    </a>
+    <% if (!product.stock){ %><span class="sold-out">Sold out</span>
+    <% } else if(sale){ %><span class="deal"><%= Number(product.discountPercentage.toFixed(2)) %>% off</span><% } %>
+    <% if (buyer) { %>
+      <form method="post" action="/api/wishlist/<%= product._id %>">
+        <button aria-label="Save <%= product.title %> to wishlist" title="Save to wishlist"><i class="fa-regular fa-heart"></i></button>
+      </form>
+    <% } %>
+  </div>
+  <div class="tile-info">
+    <div class="tile-meta"><span><%= product.category %></span>
+      <% if(product.averageRating>0){ %><span aria-label="<%= product.averageRating %> out of 5"><b>★</b> <%= product.averageRating.toFixed(1) %></span><% } %>
+    </div>
+    <h2><a href="<%= link %>"><%= product.title %></a></h2>
+    <div class="tile-price">₹<%= price.toLocaleString('en-IN') %> <% if(sale){ %><del>₹<%= product.price.toLocaleString('en-IN') %></del><% } %></div>
+    <% if(product.stock>0 && product.stock<6){ %><small>Only <%= product.stock %> left</small><% } %>
+    <div class="tile-actions">
+      <% if(buyer && product.stock>0){ %>
+        <form method="post" action="/api/cart/<%= product._id %>">
+          <input name="quantity" type="hidden" value="1">
+          <button type="submit" class="primary">Add to cart</button>
+        </form>
+      <% } else { %><a class="primary" href="<%= link %>">View details</a><% } %>
+      <form method="post" action="/api/products/compare/<%= product._id %>">
+        <button title="Compare" aria-label="Compare <%= product.title %>"><i class="fa-solid fa-scale-balanced"></i></button>
+      </form>
+    </div>
+  </div>
+</article>

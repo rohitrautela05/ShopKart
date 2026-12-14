@@ -8,7 +8,7 @@
         <!-- Left: Image Viewers -->
         <div class="flex flex-col gap-4">
             <!-- Main Hero Image -->
-            <div class="w-full h-[24rem] sm:h-[30rem] border border-gray-200 rounded-2xl overflow-hidden bg-white flex items-center justify-center p-2 shadow-sm">
+            <div class="w-full h-[min(76vw,21rem)] sm:h-[30rem] border border-gray-200 rounded-2xl overflow-hidden bg-white flex items-center justify-center p-2 shadow-sm">
                 <img id="mainProductImg" 
                      src="<%= (product.image && product.image.length > 0 && product.image[0].url) ? product.image[0].url : 'https://ui-avatars.com/api/?name=' + encodeURIComponent(product.title) + '&background=random&color=fff&size=512' %>" 
                      alt="<%= product.title %>"
@@ -197,13 +197,13 @@
                     
                     <% if (product.stock > 0) { %>
                         <!-- Quantity Selector Component -->
-                        <div class="flex items-center gap-4 bg-gray-50/80 p-3 rounded-2xl border border-gray-200">
+                        <div class="flex flex-wrap items-center gap-3 bg-gray-50/80 p-3 rounded-2xl border border-gray-200">
                             <span class="text-sm font-bold text-gray-700">Quantity:</span>
                             <div class="inline-flex items-center border border-gray-300 rounded-xl bg-white shadow-2xs">
                                 <button type="button" id="qtyMinusBtn" onclick="updateDetailQty(-1)" aria-label="Decrease quantity" class="w-9 h-9 flex items-center justify-center text-gray-600 hover:bg-gray-100 transition-colors cursor-pointer" title="Decrease quantity">
                                     <i class="fa-solid fa-minus text-xs"></i>
                                 </button>
-                                <span id="qtyDisplay" class="w-10 text-center font-bold text-sm text-gray-800 select-none">1</span>
+                                <span id="qtyDisplay" aria-live="polite" class="w-10 text-center font-bold text-sm text-gray-800 select-none">1</span>
                                 <button type="button" id="qtyPlusBtn" onclick="updateDetailQty(1)" aria-label="Increase quantity" class="w-9 h-9 flex items-center justify-center text-gray-600 hover:bg-gray-100 transition-colors cursor-pointer" title="Increase quantity">
                                     <i class="fa-solid fa-plus text-xs"></i>
                                 </button>
@@ -315,7 +315,7 @@
                 </div>
             <% } else { %>
                 <!-- Message shown to buyers who haven't bought this item yet -->
-                <div class="bg-gray-50 rounded-2xl border border-gray-200 p-6 shadow-sm flex items-center justify-between gap-4">
+                <div class="bg-gray-50 rounded-2xl border border-gray-200 p-6 shadow-sm flex flex-wrap items-center justify-between gap-4">
                     <div>
                         <h3 class="text-lg font-bold text-gray-800">Want to share your experience?</h3>
                         <p class="text-gray-600 text-sm">You can only review products you have purchased and received.</p>
@@ -491,8 +491,13 @@
       const display = document.getElementById("qtyDisplay");
       const cartInput = document.getElementById("cartFormQty");
       const buyNowInput = document.getElementById("buyNowFormQty");
+      for (const [id, disabled] of [["qtyMinusBtn", currentQty <= 1], ["qtyPlusBtn", currentQty >= maxStock]]) {
+          const button = document.getElementById(id);
+          if (button) button.disabled = disabled;
+      }
       if (display) display.textContent = currentQty;
       if (cartInput) cartInput.value = currentQty;
       if (buyNowInput) buyNowInput.value = currentQty;
   }
+  updateDetailQty(0);
 </script>

@@ -60,6 +60,7 @@ let sessionOptions = {
 };
 
 // Serve static files
+app.use("/icons", express.static(path.join(__dirname, "node_modules/@fortawesome/fontawesome-free")));
 app.use(express.static(path.join(__dirname, "public")));
 
 // Body Parsers & Method Override (Must precede session, CSRF, and routes)

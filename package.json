@@ -8,6 +8,7 @@
   "main": "app.js",
   "scripts": {
     "start": "node app.js",
+    "build:css": "tailwindcss -i public/css/style.css -o public/css/store.min.css --minify",
     "test": "node --test tests/shop.test.js",
     "test:integration": "node --test tests/checkout.integration.js",
     "db:check": "node test.js"
@@ -15,6 +16,7 @@
   "author": "Rohit Rautela",
   "license": "ISC",
   "dependencies": {
+    "@fortawesome/fontawesome-free": "^6.7.2",
     "@tailwindcss/cli": "^4.1.7",
     "bcrypt": "^6.0.0",
     "cloudinary": "^2.10.0",

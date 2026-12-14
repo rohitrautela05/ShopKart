@@ -1,23 +1,23 @@
 <% layout("./boilerplate/boilerplate.ejs") -%>
 
-<div class="container mx-auto px-4 sm:p-6 max-w-6xl min-h-screen pb-16">
+<div class="container mx-auto px-4 pt-6 sm:p-6 max-w-6xl min-h-screen pb-16">
   <!-- Header -->
-  <div class="mb-8">
+  <div class="mb-5">
     <h1 class="text-2xl sm:text-3xl font-bold text-gray-800 flex items-center gap-3">
-      <i class="fa-solid fa-lock text-indigo-600"></i> Checkout & Payment
+      <i class="fa-solid fa-lock text-indigo-600"></i> Checkout
     </h1>
-    <p class="text-gray-500 text-sm mt-1">Review your order, select shipping address, and choose a payment method.</p>
+    <p class="text-gray-500 text-sm mt-1">Confirm your address, payment method and total.</p>
   </div>
 
   <!-- Simulated Notice Banner -->
-  <div class="mb-8 p-4 bg-indigo-50 border border-indigo-200 rounded-2xl flex items-start gap-3 shadow-2xs">
+  <div class="mb-5 p-3 bg-indigo-50 border border-indigo-200 rounded-2xl flex items-start gap-3 shadow-2xs">
     <div class="w-8 h-8 rounded-full bg-indigo-100 text-indigo-700 flex items-center justify-center shrink-0 mt-0.5">
       <i class="fa-solid fa-circle-info text-sm"></i>
     </div>
     <div class="text-sm">
-      <h4 class="font-bold text-indigo-900">Demo Payment Gateway — Simulation Only</h4>
+      <h4 class="font-bold text-indigo-900">Demo checkout</h4>
       <p class="text-indigo-700 mt-0.5">
-        No real money will be charged. Do not enter real credit card numbers or banking passwords.
+        No charges will be made. Use test payment details only.
       </p>
     </div>
   </div>
@@ -73,7 +73,7 @@
                 onclick="toggleNewAddressFields(true)" 
                 class="text-xs text-blue-600 hover:text-blue-800 font-semibold inline-flex items-center gap-1.5 cursor-pointer"
               >
-                <i class="fa-solid fa-plus text-xs"></i> Or Enter a Different Shipping Address
+                <i class="fa-solid fa-plus text-xs"></i> Use a different address
               </button>
             </div>
           <% } %>
@@ -83,31 +83,31 @@
             <h3 class="text-sm font-bold text-gray-800 mb-3">Recipient Details</h3>
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
-                <label class="block text-xs font-medium text-gray-700 mb-1">Full Name *</label>
+                <label for="shippingName" class="block text-xs font-medium text-gray-700 mb-1">Full Name *</label>
                 <input type="text" name="shippingName" id="shippingName" value="<%= buyer.name || '' %>" placeholder="John Doe" class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none">
               </div>
               <div>
-                <label class="block text-xs font-medium text-gray-700 mb-1">Mobile Number</label>
-                <input type="tel" name="shippingPhone" id="shippingPhone" placeholder="9876543210" class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none">
+                <label for="shippingPhone" class="block text-xs font-medium text-gray-700 mb-1">Mobile Number</label>
+                <input type="tel" pattern="[0-9]{10}" title="Enter ten digits" autocomplete="tel-national" name="shippingPhone" id="shippingPhone" placeholder="9876543210" class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none">
               </div>
               <div class="sm:col-span-2">
-                <label class="block text-xs font-medium text-gray-700 mb-1">Street Address *</label>
+                <label for="shippingAddress" class="block text-xs font-medium text-gray-700 mb-1">Street Address *</label>
                 <input type="text" name="shippingAddress" id="shippingAddress" placeholder="Flat, House no., Building, Street" class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none">
               </div>
               <div>
-                <label class="block text-xs font-medium text-gray-700 mb-1">City *</label>
+                <label for="shippingCity" class="block text-xs font-medium text-gray-700 mb-1">City *</label>
                 <input type="text" name="shippingCity" id="shippingCity" autocomplete="address-level2" placeholder="Mumbai" class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none">
               </div>
               <div>
-                <label class="block text-xs font-medium text-gray-700 mb-1">State *</label>
+                <label for="shippingState" class="block text-xs font-medium text-gray-700 mb-1">State *</label>
                 <input type="text" name="shippingState" id="shippingState" autocomplete="address-level1" placeholder="Maharashtra" class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none">
               </div>
               <div>
-                <label class="block text-xs font-medium text-gray-700 mb-1">PIN / Postal Code *</label>
-                <input type="number" name="shippingZip" id="shippingZip" inputmode="numeric" autocomplete="postal-code" placeholder="400001" class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none">
+                <label for="shippingZip" class="block text-xs font-medium text-gray-700 mb-1">PIN / Postal Code *</label>
+                <input type="text" maxlength="6" pattern="[1-9][0-9]{5}" title="Enter a six-digit PIN code" name="shippingZip" id="shippingZip" inputmode="numeric" autocomplete="postal-code" placeholder="400001" class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none">
               </div>
               <div>
-                <label class="block text-xs font-medium text-gray-700 mb-1">Country</label>
+                <label for="shippingCountry" class="block text-xs font-medium text-gray-700 mb-1">Country</label>
                 <input type="text" name="shippingCountry" id="shippingCountry" value="India" class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none bg-gray-50">
               </div>
             </div>
@@ -184,23 +184,23 @@
             </div>
 
             <div>
-              <label class="block text-xs font-medium text-gray-700 mb-1">Card Number (16 Digits)</label>
+              <label for="cardNumber" class="block text-xs font-medium text-gray-700 mb-1">Card Number (16 Digits)</label>
               <input type="text" name="cardNumber" id="cardNumber" maxlength="19" placeholder="4532 0000 0000 1234" class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none bg-white font-mono">
               <p class="text-[11px] text-gray-400 mt-1">Demo Tip: Use any 16 digits. Card ending in <strong>0000</strong> simulates decline.</p>
             </div>
 
             <div>
-              <label class="block text-xs font-medium text-gray-700 mb-1">Cardholder Name</label>
+              <label for="cardHolder" class="block text-xs font-medium text-gray-700 mb-1">Cardholder Name</label>
               <input type="text" name="cardHolder" id="cardHolder" placeholder="John Doe" value="<%= buyer.name || '' %>" class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none bg-white">
             </div>
 
             <div class="grid grid-cols-2 gap-4">
               <div>
-                <label class="block text-xs font-medium text-gray-700 mb-1">Expiry Date (MM/YY)</label>
+                <label for="cardExpiry" class="block text-xs font-medium text-gray-700 mb-1">Expiry Date (MM/YY)</label>
                 <input type="text" name="cardExpiry" id="cardExpiry" maxlength="5" placeholder="12/28" class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none bg-white font-mono">
               </div>
               <div>
-                <label class="block text-xs font-medium text-gray-700 mb-1">CVV</label>
+                <label for="cardCvv" class="block text-xs font-medium text-gray-700 mb-1">CVV</label>
                 <input type="password" name="cardCvv" id="cardCvv" maxlength="4" placeholder="123" class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none bg-white font-mono">
               </div>
             </div>
@@ -449,6 +449,10 @@
     const container = document.getElementById('newAddressContainer');
     if (!container) return;
 
+    for (const input of container.querySelectorAll("input")) {
+      input.disabled = !showNew;
+      input.required = showNew && ["shippingName","shippingAddress","shippingCity","shippingState","shippingZip"].includes(input.name);
+    }
     if (showNew) {
       container.classList.remove('hidden');
       document.querySelectorAll('input[name="addressId"]').forEach(r => r.checked = false);
@@ -457,6 +461,7 @@
     }
   }
 
+  toggleNewAddressFields(!document.querySelector('input[name="addressId"]:checked'));
   function highlightEmi(radio) {
     document.querySelectorAll('#emiOptionList label').forEach(lbl => {
       lbl.classList.remove('border-blue-600', 'ring-1', 'ring-blue-600');
@@ -492,6 +497,9 @@
   const checkoutForm = document.getElementById('checkoutForm');
   if (checkoutForm) {
     let isSubmitting = false;
+    window.addEventListener("pageshow", event => {
+      if (event.persisted && isSubmitting) location.reload();
+    });
     checkoutForm.addEventListener('submit', function(e) {
       if (isSubmitting) {
         e.preventDefault();

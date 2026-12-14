@@ -66,3 +66,7 @@ Trail Tee,Red cotton tee,499,4,Clothing,TEE-RD-M,Trail Tee,Red M
 
 - Seller product totals use delivered items before coupons and exclude refunds. Return rates count returned units against delivered units. Sales reports allocate coupons proportionally. Gross profit uses cost at purchase and remains unavailable when historical costs are missing. Inventory history retains the latest 50 movements per product. Restocking via a seller or admin edit notifies buyers who saved the item.
 - The category filter caches names for up to 30 seconds. Admin activity lists the last 20 category changes, seller approvals and order status edits.
+
+## Storefront styling
+
+Run `npm run build:css` after changing Tailwind classes in templates. Commit the generated `public/css/store.min.css` so the storefront can serve styles immediately. Catalog-specific rules live in `public/css/catalog.css`. Font Awesome comes from the installed npm package.
