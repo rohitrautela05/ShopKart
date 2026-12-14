@@ -9,14 +9,36 @@ const { User, Seller } = require("../models/User");
 const ExpressError = require("../utility/ExpressError");
 const upload = multer({ storage, limits: uploadLimits });
 
+async function approvedToList(req, res, next) {
+    const seller = await Seller.findById(req.session.user._id);
+    if (seller && !seller.approvalPending) return next();
+    req.flash("error", "An administrator needs to approve your seller account before you can list products.");
+    res.redirect("/api/seller/products");
+}
+
 //  Seller’s own products
 router.get("/products", isLoggedIn, isSeller, controllers.sellerProducts)
+
+router.post("/products/import", isLoggedIn, isSeller, approvedToList, async (req, res) => {
+    const owner = req.session.user._id;
+    try {
+        const rows = require("../services/catalog").parseListings(req.body.csv);
+        await require("mongoose").connection.transaction(async session => {
+            const docs = await require("../models/Product").insertMany(rows.map(row => ({ ...row, owner })), { session });
+            await Seller.updateOne({ _id:owner }, { $push:{ products:{ $each:docs.map(d => d._id) } } }, {session});
+        });
+        req.flash("success", rows.length + " listings imported. Add photos from Edit.");
+    } catch (error) {
+        req.flash("error", error.code === 11000 ? "A SKU is already in use." : "Import failed. Check the header, prices and stock.");
+    }
+    res.redirect("/api/seller/products");
+});
 
 //Show New Product Form
 router.get("/products/add", isLoggedIn, isSeller, controllers.renderNewProductForm)
 
 // Add new product
-router.post("/products", isLoggedIn, isSeller, upload.array("product[images]", 5), validateProduct, controllers.createNewProduct);
+router.post("/products", isLoggedIn, isSeller, approvedToList, upload.array("product[images]", 5), validateProduct, controllers.createNewProduct);
 
 // Render Edit product Form
 router.get("/products/:id/edit", isLoggedIn, isSeller, isOwner, controllers.renderEditProductForm);

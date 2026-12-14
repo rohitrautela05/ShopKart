@@ -16,6 +16,7 @@ const wishlistSchema = new Schema({
 
 // Index user for fast buyer wishlist lookup
 wishlistSchema.index({ user: 1 });
+wishlistSchema.index({ items: 1 });
 
 const Wishlist = model("Wishlist", wishlistSchema);
 module.exports = Wishlist;

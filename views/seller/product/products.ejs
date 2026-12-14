@@ -29,6 +29,16 @@
         <a href="/api/seller/discount" class="w-full sm:w-auto text-center bg-white border border-gray-300 hover:bg-gray-50 text-gray-700 font-semibold py-2.5 px-4 rounded-xl shadow-xs transition-colors text-xs sm:text-sm">
           Manage Discounts
         </a>
+        <details class="text-sm">
+          <summary class="cursor-pointer text-blue-700">Import products</summary>
+          <form method="post" action="/api/seller/products/import" class="grid gap-2 py-3">
+            <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+            <label>Paste CSV with headers (up to 100 rows)
+              <textarea name="csv" required class="block w-full border rounded p-2" rows="5" placeholder="title,description,price,stock,category,sku,variantGroup,variantLabel"></textarea>
+            </label>
+            <button class="bg-blue-600 text-white rounded p-2">Import listings</button>
+          </form>
+        </details>
         <a href="/api/seller/products/add" class="w-full sm:w-auto text-center bg-blue-600 hover:bg-blue-700 text-white font-semibold py-2.5 px-4 rounded-xl shadow-md shadow-blue-200 transition-colors text-xs sm:text-sm">
           + Add New Product
         </a>
@@ -38,7 +48,7 @@
     <!-- Seller Statistics Overview -->
     <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-4 mb-6 sm:mb-8">
       <div class="bg-white p-4 sm:p-6 rounded-2xl shadow-xs border border-gray-100 flex flex-col">
-        <span class="text-xs font-semibold text-gray-500 uppercase tracking-wider">Total Revenue</span>
+        <span class="text-xs font-semibold text-gray-500 uppercase tracking-wider">Delivered sales before coupons</span>
         <span class="text-2xl sm:text-3xl font-black text-emerald-600 mt-1 sm:mt-2">&#8377;<%= totalSellerRevenue.toLocaleString('en-IN') %></span>
       </div>
       <div class="bg-white p-4 sm:p-6 rounded-2xl shadow-xs border border-gray-100 flex flex-col">
@@ -141,7 +151,7 @@
                     <span class="text-xs text-gray-400 line-through">&#8377;<%= product.price.toLocaleString('en-IN') %></span>
                     <% if (product.discountPercentage) { %>
                       <span class="text-[10px] font-black text-green-700 bg-green-100 px-1 py-0.5 rounded-md">
-                        <%= product.discountPercentage %>% OFF
+                        <%= Number(product.discountPercentage.toFixed(2)) %>% OFF
                       </span>
                     <% } %>
                   </div>
@@ -165,7 +175,7 @@
             <div class="grid grid-cols-2 gap-2 pt-2 border-t border-gray-100 bg-gray-50/70 p-2.5 rounded-xl text-xs">
               <div>
                 <span class="text-gray-400 text-[11px]">Units Sold:</span>
-                <span class="font-bold text-blue-600 block"><%= product.sold || 0 %></span>
+                <span class="font-bold text-blue-600 block"><%= product.sold || 0 %> <small class="block text-gray-500"><%= product.returnRate %>% returned</small></span>
               </div>
               <div class="text-right">
                 <span class="text-gray-400 text-[11px]">Revenue:</span>
@@ -235,7 +245,7 @@
                           <span class="text-xs text-gray-400 line-through">&#8377;<%= product.price.toLocaleString('en-IN') %></span>
                           <% if (product.discountPercentage) { %>
                             <span class="text-[10px] font-black text-green-700 bg-green-100 px-1.5 py-0.5 rounded-md">
-                              <%= product.discountPercentage %>% OFF
+                              <%= Number(product.discountPercentage.toFixed(2)) %>% OFF
                             </span>
                           <% } %>
                         </div>
@@ -258,7 +268,7 @@
 
                   <!-- Total Sold Counter -->
                   <td class="px-6 py-4 text-center font-bold text-blue-600">
-                    <%= product.sold || 0 %>
+                    <%= product.sold || 0 %> <small class="block text-gray-500"><%= product.returnRate %>% returned</small>
                   </td>
 
                   <!-- Total Revenue Generated -->

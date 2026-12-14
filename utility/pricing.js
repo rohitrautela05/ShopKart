@@ -115,7 +115,7 @@ async function calculateOrderPricing({ items = [], couponCode = null, userId = n
         if (resolvedCoupon) {
             coupon = resolvedCoupon;
         } else {
-            coupon = await Coupon.findOne({ code: normalizedCode });
+            coupon = await Coupon.findOne({ code: normalizedCode }).session(options.session || null);
         }
 
         if (!coupon) {

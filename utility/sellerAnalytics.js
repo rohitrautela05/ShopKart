@@ -154,6 +154,7 @@ async function getSellerKPIs(sellerId, { startDate, endDate }) {
     let returnApprovedOrders = 0;
     let returnRejectedOrders = 0;
 
+    let deliveredSales = 0, pendingSales = 0, knownCost = 0, missingCost = false;
     let grossSales = 0;
     let productDiscounts = 0;
     let couponDiscounts = 0;
@@ -222,9 +223,17 @@ async function getSellerKPIs(sellerId, { startDate, endDate }) {
             unitsSold += orderSellerUnits;
 
             // If return approved, item value is refunded
-            if (isReturnApproved) {
+            if (isReturnApproved || ["Refunded", "Refund Received", "Failed"].includes(order.paymentStatus)) {
                 const itemNet = Math.max(0, orderSellerSubtotal - orderSellerCouponDiscount);
                 refundedAmount += itemNet;
+            } else if (isDelivered) {
+                deliveredSales += orderSellerSubtotal - orderSellerCouponDiscount;
+                for (const item of order.items) {
+                    if (item.unitCost == null) missingCost = true;
+                    else knownCost += item.quantity * item.unitCost;
+                }
+            } else {
+                pendingSales += orderSellerSubtotal - orderSellerCouponDiscount;
             }
         }
     }
@@ -242,6 +251,9 @@ async function getSellerKPIs(sellerId, { startDate, endDate }) {
     const returnRate = deliveredOrders > 0 ? Math.round((returnApprovedOrders / deliveredOrders) * 1000) / 10 : 0;
 
     return {
+        deliveredSales: +deliveredSales.toFixed(2),
+        pendingSales: +pendingSales.toFixed(2),
+        grossProfit: missingCost ? null : +(deliveredSales - knownCost).toFixed(2),
         grossSales,
         productDiscounts,
         couponDiscounts,
@@ -272,6 +284,7 @@ async function getSellerKPIs(sellerId, { startDate, endDate }) {
  */
 function getZeroedKPIs() {
     return {
+        deliveredSales: 0, pendingSales: 0, grossProfit: 0,
         grossSales: 0,
         productDiscounts: 0,
         couponDiscounts: 0,
@@ -320,6 +333,8 @@ async function getSellerSalesTrend(sellerId, { startDate, endDate, daysInPeriod 
             $match: {
                 "items.product": { $in: sellerProductIds },
                 orderStatus: { $ne: "Cancelled" },
+                returnStatus: { $ne: "Return Approved" },
+                paymentStatus: { $nin: ["Refunded", "Refund Received", "Failed"] },
                 createdAt: { $gte: startDate, $lte: endDate }
             }
         },
@@ -427,6 +442,8 @@ async function getSellerTopProducts(sellerId, { startDate, endDate }, limit = 5)
             $match: {
                 "items.product": { $in: sellerProductIds },
                 orderStatus: { $ne: "Cancelled" },
+                returnStatus: { $ne: "Return Approved" },
+                paymentStatus: { $nin: ["Refunded", "Refund Received", "Failed"] },
                 createdAt: { $gte: startDate, $lte: endDate }
             }
         },
@@ -566,6 +583,8 @@ async function getSellerProductPerformance(sellerId, { startDate, endDate, daysI
             $match: {
                 "items.product": { $in: matchedProductIds },
                 orderStatus: { $ne: "Cancelled" },
+                returnStatus: { $ne: "Return Approved" },
+                paymentStatus: { $nin: ["Refunded", "Refund Received", "Failed"] },
                 createdAt: { $gte: startDate, $lte: endDate }
             }
         },

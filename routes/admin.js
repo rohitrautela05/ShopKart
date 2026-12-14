@@ -15,6 +15,24 @@ const controllers = require("../controllers/admin");
 // Enforce admin authentication & authorization across all admin routes
 router.use(isLoggedIn, isAdmin);
 
+const Activity = require("../models/Activity");
+router.post("/sellers/:id/approve", async (req,res) => {
+    await Seller.updateOne({_id:req.params.id}, {$set:{approvalPending:false}});
+    await Activity.create({actor:req.session.user._id, summary:"Approved seller " + req.params.id});
+    res.redirect("/api/admin/sellers");
+});
+
+router.post("/categories/rename", async (req,res) => {
+    const from = String(req.body.from || "").trim();
+    const to = String(req.body.to || "").trim();
+    if (from && to && to !== from && to.length <= 80) {
+        const result = await Product.updateMany({category:from}, {$set:{category:to}});
+        await Activity.create({actor:req.session.user._id, summary:"Changed category from " + from + " to " + to + " on " + result.modifiedCount + " listings"});
+        req.flash("success", result.modifiedCount + " products updated.");
+    } else req.flash("error","Enter two different category names.");
+    res.redirect("/api/admin/products");
+});
+
 // --- 1. Dashboard Routes ---
 // Aggregates processed in controllers.renderDashboard:
 // User.countDocuments()

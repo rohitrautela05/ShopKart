@@ -32,7 +32,7 @@
 
           <!-- Product Thumbnail -->
           <div class="w-24 h-24 sm:w-28 sm:h-28 flex-shrink-0 rounded-lg overflow-hidden border border-gray-200 bg-white flex items-center justify-center">
-            <img 
+            <img loading="lazy" decoding="async"
               src="<%= (item.image && item.image.length > 0 && item.image[0].url) ? item.image[0].url : 'https://ui-avatars.com/api/?name=' + encodeURIComponent(item.title || 'Product') + '&background=random&color=fff&size=512' %>" 
               alt="<%= item.title || 'Product' %>"
               class="w-full h-full object-contain p-1 group-hover:scale-105 transition-transform duration-300"
@@ -69,7 +69,7 @@
 
             <!-- Price (Mobile View) -->
             <div class="sm:hidden mt-2 text-lg font-bold text-gray-900">
-              ₹<%= item.price ? item.price.toLocaleString('en-IN') : '0' %>
+              ₹<%= (item.discountPrice ?? item.price ?? 0).toLocaleString('en-IN') %>
             </div>
 
             <!-- Move to Cart Action (z-20 raises it above the stretched link) -->
@@ -97,7 +97,7 @@
 
           <!-- Price (Desktop View) -->
           <div class="hidden sm:block text-xl font-bold text-gray-900">
-            ₹<%= item.price ? item.price.toLocaleString('en-IN') : '0' %>
+            ₹<%= (item.discountPrice ?? item.price ?? 0).toLocaleString('en-IN') %>
           </div>
 
           <!-- Delete Action (z-20 raises it above the stretched link) -->

@@ -43,7 +43,24 @@
                     required><%= product.description %></textarea>
             </div>
 
-            <!-- Price and Stock Row -->
+            <fieldset class="grid gap-3 sm:grid-cols-3">
+                <legend class="font-semibold">Inventory and variants</legend>
+                <label class="text-sm">Unit cost (optional)
+                    <input type="number" min="0" step="0.01" class="block w-full p-2 rounded-lg border" name="product[unitCost]" value="<%= typeof product === 'undefined' ? '' : product.unitCost ?? '' %>">
+                </label>
+                <% for (const [key, label] of Object.entries({sku:"SKU",variantGroup:"Group (e.g. Trail Tee)",variantLabel:"Option (e.g. Blue / L)"})) { %>
+                    <label class="text-sm"><%= label %>
+                      <input class="block w-full p-2 rounded-lg border border-gray-300" name="product[<%= key %>]" value="<%= typeof product === 'undefined' ? '' : product[key] || '' %>">
+                    </label>
+                <% } %>
+            </fieldset>
+            <details class="text-sm">
+              <summary>Recent stock changes</summary>
+              <% for (const m of [...(product.movements || [])].reverse()) { %>
+                <p><%= m.at.toLocaleString("en-IN") %> &middot; <%= m.reason %> &middot; <%= m.change %></p>
+              <% } %>
+              <% if (!product.movements?.length) { %>No changes recorded yet.<% } %>
+            </details>
             <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
                 <!-- Price -->
                 <div>

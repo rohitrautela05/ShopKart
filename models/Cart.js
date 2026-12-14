@@ -17,6 +17,7 @@ const cartItemSchema = new Schema({
 function migrateLegacyCartItems(rawItems) {
     if (!Array.isArray(rawItems)) return [];
     const itemMap = new Map();
+    const ids = new Map();
 
     for (const item of rawItems) {
         if (!item) continue;
@@ -37,11 +38,13 @@ function migrateLegacyCartItems(rawItems) {
                 itemMap.set(prodId, itemMap.get(prodId) + qty);
             } else {
                 itemMap.set(prodId, qty);
+                ids.set(prodId, item.product && item._id ? item._id : new mongoose.Types.ObjectId(prodId));
             }
         }
     }
 
     return Array.from(itemMap.entries()).map(([productId, quantity]) => ({
+        _id: ids.get(productId),
         product: new mongoose.Types.ObjectId(productId),
         quantity
     }));
@@ -53,7 +56,7 @@ const cartSchema = new Schema({
         type: Schema.Types.ObjectId,
         ref: "Buyer"
     }
-});
+}, { optimisticConcurrency: true });
 
 // Hook to seamlessly transform legacy cart documents upon retrieval from MongoDB
 cartSchema.pre("init", function(rawDoc) {

@@ -218,6 +218,7 @@ module.exports.renderProducts = asyncWrapper(async (req, res) => {
     const paginationBase = `/api/admin/products${buildQueryString(req.query)}`;
 
     res.render("admin/products/index.ejs", {
+        recentActivity: await require("../models/Activity").find().sort({at:-1}).limit(20).populate("actor","username").lean(),
         currentTab: "products",
         products: products || [],
         currentPage: page,
@@ -287,6 +288,13 @@ module.exports.updateProduct = asyncWrapper(async (req, res) => {
     product.title = String(title).trim();
     product.description = String(description).trim();
     product.price = parsedPrice;
+    const wasEmpty = product.stock === 0;
+    const change = parsedStock - product.stock;
+    if (change) {
+        product.$where = {stock:product.stock};
+        const record = await Product.findById(product._id).select("+movements");
+        product.movements = [...(record.movements || []), {at:new Date(), reason:"Admin edit", change}].slice(-50);
+    }
     product.stock = parsedStock;
     product.category = String(category).trim();
     product.discountPercentage = Math.min(100, Math.max(0, parsedDiscount));
@@ -307,6 +315,7 @@ module.exports.updateProduct = asyncWrapper(async (req, res) => {
     }
 
     await product.save();
+    if (wasEmpty && product.stock > 0) await require("../services/catalog").notifyRestock(product).catch(console.error);
     req.flash("success", `Product "${product.title}" updated successfully.`);
     return res.redirect("/api/admin/products");
 });
@@ -472,7 +481,10 @@ module.exports.updateOrderStatus = asyncWrapper(async (req, res) => {
             const reason = req.body.cancellationReason || req.body.reason || "Cancelled by administrator";
             await performOrderCancellation(order, { initiator: "admin", reason });
         } else {
-            order.orderStatus = orderStatus;
+            if (oldOrderStatus !== orderStatus && !require("../services/fulfillment").advance(order, orderStatus)) {
+                req.flash("error", "Cannot reverse a shipment or reopen a cancelled order.");
+                return res.redirect("/api/admin/orders/" + order._id);
+            }
 
             // Phase 10: In-App Notification on status transition
             if (oldOrderStatus !== orderStatus) {
@@ -517,11 +529,12 @@ module.exports.updateOrderStatus = asyncWrapper(async (req, res) => {
         }
     }
 
-    if (paymentStatus && validPaymentStatuses.includes(paymentStatus)) {
+    if (order.orderStatus !== "Cancelled" && order.returnStatus !== "Return Approved" && paymentStatus && validPaymentStatuses.includes(paymentStatus)) {
         order.paymentStatus = paymentStatus;
     }
 
     await order.save();
+    await require("../models/Activity").create({ actor:req.session.user._id, summary:"Order " + order._id + " updated to " + order.orderStatus + " / " + order.paymentStatus });
     req.flash("success", `Order #${String(order._id).slice(-8)} status updated.`);
     return res.redirect(`/api/admin/orders/${order._id}`);
 });

@@ -100,7 +100,7 @@ module.exports.allProducts = asyncWrapper(async (req, res) => {
             .skip(skip)
             .limit(limit)
             .lean(),
-        Product.distinct("category"),
+        require("../services/catalog").listCategories(),
         recommendations.getPersonalizedRecommendations(req, { limit: 4 })
     ]);
 
@@ -119,6 +119,12 @@ module.exports.allProducts = asyncWrapper(async (req, res) => {
     const queryString = searchParams.toString();
     const paginationBase = queryString ? `/api/products?${queryString}&` : '/api/products?';
 
+    for (const item of [...products, ...recommendedProducts]) {
+        const image = item.image?.[0];
+        if (image?.url?.startsWith("https://res.cloudinary.com/")) {
+            image.url = image.url.replace("/image/upload/", "/image/upload/c_limit,w_640,f_auto,q_auto/");
+        }
+    }
     res.render("products/index.ejs", {
         products,
         currentPage: page,
@@ -168,7 +174,9 @@ module.exports.showProduct = asyncWrapper(async (req, res) => {
     recommendations.recordRecentlyViewed(req, product._id);
 
     // Fetch related products and recently viewed products in parallel
-    const [relatedProducts, recentlyViewedProducts] = await Promise.all([
+    const [relatedProducts, recentlyViewedProducts, variants] = await Promise.all([
+        product.variantGroup ? Product.find({ owner:product.owner, variantGroup:product.variantGroup })
+            .select("title variantLabel stock").sort({variantLabel:1}).lean() : [],
         recommendations.getRelatedProducts(product._id, { category: product.category, limit: 4 }),
         recommendations.getRecentlyViewedProducts(req, { excludeId: product._id, limit: 6 })
     ]);
@@ -187,6 +195,7 @@ module.exports.showProduct = asyncWrapper(async (req, res) => {
     }
 
     res.render("products/show.ejs", {
+        variants,
         product,
         hasPurchased,
         relatedProducts: relatedProducts || [],

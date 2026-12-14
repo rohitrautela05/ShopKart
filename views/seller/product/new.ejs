@@ -32,6 +32,17 @@
                     placeholder="Describe the features, material, etc..."></textarea>
             </div>
 
+            <fieldset class="grid gap-3 sm:grid-cols-3">
+                <legend class="font-semibold">Inventory and variants</legend>
+                <label class="text-sm">Unit cost (optional)
+                    <input type="number" min="0" step="0.01" class="block w-full p-2 rounded-lg border" name="product[unitCost]" value="<%= typeof product === 'undefined' ? '' : product.unitCost ?? '' %>">
+                </label>
+                <% for (const [key, label] of Object.entries({sku:"SKU",variantGroup:"Group (e.g. Trail Tee)",variantLabel:"Option (e.g. Blue / L)"})) { %>
+                    <label class="text-sm"><%= label %>
+                      <input class="block w-full p-2 rounded-lg border border-gray-300" name="product[<%= key %>]" value="<%= typeof product === 'undefined' ? '' : product[key] || '' %>">
+                    </label>
+                <% } %>
+            </fieldset>
             <!-- Price and Stock Row -->
             <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
                 <!-- Price -->

@@ -7,22 +7,26 @@ const Product = require("../models/Product");
 // Show Products
 router.get("/", controllers.allProducts);
 
+router.get("/recent", async (req, res) => {
+    const products = await require("../utility/recommendations").getRecentlyViewedProducts(req, { limit: 10 });
+    res.render("products/recent", { products });
+});
+
+router.get("/suggestions", async (req,res) => {
+    const term = String(req.query.q || "").trim().slice(0,60);
+    const titles = term.length < 2 ? [] : await Product.find({$text:{$search:term}})
+        .select("title").limit(5).lean();
+    res.json(titles.map(p=>p.title));
+});
+
 // Category Show Page
 router.get("/categories", async (req, res) => {
     try {
-        let products = await Product.find({}).lean();
-
-        // Extract unique categories
-        let categoriesSet = new Set();
-        let uniqueCategories = [];
-
-        for (let product of products) {
-            if (!categoriesSet.has(product.category)) {
-                categoriesSet.add(product.category);
-                uniqueCategories.push(product);
-            }
-        }
-
+        const uniqueCategories = await Product.aggregate([
+            { $group: { _id: "$category", product: { $first: "$$ROOT" } } },
+            { $replaceRoot: { newRoot: "$product" } },
+            { $sort: { category: 1 } }
+        ]);
         res.render("products/categories.ejs", { products: uniqueCategories });
     } catch (err) {
         console.error("Categories error:", err);

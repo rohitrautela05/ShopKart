@@ -2,6 +2,11 @@ const mongoose = require("mongoose");
 const { Schema, model } = mongoose;
 
 const productSchema = new Schema({
+    unitCost: { type:Number, min:0, select:false },
+    movements: { type:[{ at:Date, reason:String, change:Number }], select:false, default:undefined },
+    sku: { type: String, trim:true, maxlength:64, set: v => v?.trim() || undefined },
+    variantGroup: { type:String, trim:true, maxlength:80 },
+    variantLabel: { type:String, trim:true, maxlength:80 },
     title: {
         type: String,
         required: true,
@@ -83,6 +88,9 @@ productSchema.pre("save", function (next) {
     }
     next();
 });
+
+productSchema.index({owner:1, sku:1}, {unique:true, partialFilterExpression:{sku:{$type:"string"}}});
+productSchema.index({owner:1, variantGroup:1});
 
 // Database Indexes
 // 1. Speeds up seller queries: Product.find({ owner: sellerId })

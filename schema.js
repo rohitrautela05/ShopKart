@@ -5,7 +5,11 @@ module.exports.productSchema = Joi.object({
         title: Joi.string().required(),
         description: Joi.string().required(),
         price: Joi.number().min(1).required(),
-        stock: Joi.number().min(1).required(),
+        stock: Joi.number().integer().min(0).required(),
+        unitCost: Joi.number().min(0).empty(""),
+        sku: Joi.string().trim().max(64).allow(""),
+        variantGroup: Joi.string().trim().max(80).allow(""),
+        variantLabel: Joi.string().trim().max(80).allow(""),
         category: Joi.string().required(),
     }).required()
 })

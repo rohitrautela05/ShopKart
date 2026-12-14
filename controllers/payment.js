@@ -1,7 +1,6 @@
 const Order = require("../models/Order");
 const Product = require("../models/Product");
-const Cart = require("../models/Cart");
-const Coupon = require("../models/Coupon");
+const { startAttempt, placeOrder, CheckoutError } = require("../services/checkout");
 const { Buyer, User } = require("../models/User");
 const { asyncWrapper } = require("../utility/wrapAsync");
 const { calculateOrderPricing } = require("../utility/pricing");
@@ -139,7 +138,7 @@ module.exports.renderCheckoutPage = asyncWrapper(async (req, res) => {
 
     // Generate single-use idempotency orderToken
     const orderToken = crypto.randomBytes(16).toString("hex");
-    req.session.orderToken = orderToken;
+    await startAttempt(orderToken, buyerId, isBuyNow, pricing);
 
     res.render("payment/checkout.ejs", {
         items: pricing.items,
@@ -260,407 +259,184 @@ module.exports.removeCoupon = asyncWrapper(async (req, res) => {
 module.exports.processPayment = asyncWrapper(async (req, res) => {
     const buyerId = req.session.user._id;
 
-    // --- Idempotency & Concurrency Guards ---
-    // A. Single-use Order Token check (prevents replay / back-button / refresh duplicates)
-    const submittedToken = req.body.orderToken;
-    if (!submittedToken || submittedToken !== req.session.orderToken) {
-        req.flash("error", "This checkout session has expired or was already processed.");
+    const token = req.body.orderToken;
+    if (typeof token !== "string") return res.redirect("/api/payment");
+    const buyer = await Buyer.findById(buyerId).populate({
+        path: "cart",
+        populate: { path: "items.product" }
+    });
+
+    if (!buyer) {
+        req.flash("error", "Buyer account not found");
+        return res.redirect("/api/products");
+    }
+
+    // --- 1. Identify Items to Purchase ---
+    const { rawItems, isBuyNow } = await getRawCheckoutItems(req, buyer);
+
+    if (rawItems.length === 0) {
+        req.flash("error", "Your cart is empty.");
         return res.redirect("/api/cart");
     }
-    // Invalidate token immediately
-    delete req.session.orderToken;
 
-    // B. Session concurrency check
-    if (req.session.paymentProcessing) {
-        req.flash("error", "Your payment is already processing. Please do not submit repeatedly.");
-        return res.redirect("/api/payment");
-    }
-    req.session.paymentProcessing = true;
+    // --- 2. Calculate Server Total Authoritatively via Pricing Engine ---
+    const pricing = await calculateOrderPricing({
+        items: rawItems,
+        couponCode: req.session.appliedCoupon || null,
+        userId: buyerId
+    });
 
-    // C. Database-level atomic concurrency lock on Buyer
-    const lockedBuyer = await Buyer.findOneAndUpdate(
-        { _id: buyerId, orderProcessingLock: { $ne: true } },
-        { $set: { orderProcessingLock: true } },
-        { new: true }
-    );
-
-    if (!lockedBuyer) {
-        delete req.session.paymentProcessing;
-        req.flash("error", "An order is already being processed for your account. Please wait.");
-        return res.redirect("/api/payment");
+    if (!pricing.valid) {
+        req.flash("error", pricing.error || "Order pricing calculation failed.");
+        return res.redirect("/api/cart");
     }
 
-    let appliedCouponDoc = null;
-    const decrementedProducts = [];
+    if (pricing.couponError) {
+        delete req.session.appliedCoupon;
+        req.flash("error", pricing.couponError + " Please confirm the updated total.");
+        return res.redirect("/api/payment");
+    }
+    const serverTotal = pricing.finalTotal;
 
-    try {
-        const buyer = await Buyer.findById(buyerId).populate({
-            path: "cart",
-            populate: { path: "items.product" }
+    // --- 4. Validate and Snapshot Shipping Address ---
+    const shippingAddress = extractShippingAddress(req, buyer);
+    if (!shippingAddress || !shippingAddress.name || !shippingAddress.address || !shippingAddress.city || !shippingAddress.state || !shippingAddress.zip_code) {
+        req.flash("error", "Please provide a complete shipping address.");
+        return res.redirect("/api/payment");
+    }
+
+    // --- 5. Validate Payment Method Whitelist ---
+    const allowedMethods = ["Card", "Credit Card", "Debit Card", "UPI", "EMI", "Cash on Delivery", "COD"];
+    const rawPaymentMethod = req.body.paymentMethod;
+
+    if (!rawPaymentMethod || !allowedMethods.includes(rawPaymentMethod)) {
+        return res.status(400).render("payment/failure.ejs", {
+            reason: "Invalid or unsupported payment method selected.",
+            totalAmount: serverTotal
         });
+    }
 
-        if (!buyer) {
-            req.flash("error", "Buyer account not found");
-            return res.redirect("/api/products");
-        }
+    const paymentMethod = (rawPaymentMethod === "COD" || rawPaymentMethod === "Cash on Delivery")
+        ? "Cash on Delivery"
+        : (rawPaymentMethod === "Credit Card" || rawPaymentMethod === "Debit Card")
+            ? "Card"
+            : rawPaymentMethod;
 
-        // --- 1. Identify Items to Purchase ---
-        const { rawItems, isBuyNow } = await getRawCheckoutItems(req, buyer);
+    let paymentStatus = "Pending";
+    let transactionId = null;
+    let maskedCard = null;
+    let emiDuration = null;
+    let emiMonthlyAmount = null;
 
-        if (rawItems.length === 0) {
-            req.flash("error", "Your cart is empty.");
-            return res.redirect("/api/cart");
-        }
+    // CARD SIMULATION
+    if (paymentMethod === "Card") {
+        const cardNumber = String(req.body.cardNumber || "").replace(/[\s-]/g, "");
+        const cardHolder = String(req.body.cardHolder || "").trim();
+        const cardExpiry = String(req.body.cardExpiry || "").trim();
+        const cardCvv = String(req.body.cardCvv || "").trim();
 
-        // --- 2. Calculate Server Total Authoritatively via Pricing Engine ---
-        const pricing = await calculateOrderPricing({
-            items: rawItems,
-            couponCode: req.session.appliedCoupon || null,
-            userId: buyerId
-        });
-
-        if (!pricing.valid) {
-            req.flash("error", pricing.error || "Order pricing calculation failed.");
-            return res.redirect("/api/cart");
-        }
-
-        // Check fresh stock for all items
-        for (let item of pricing.items) {
-            const freshProduct = await Product.findById(item.productId);
-            if (!freshProduct) {
-                req.flash("error", `Product "${item.title}" is no longer available.`);
-                return res.redirect("/api/cart");
-            }
-
-            if (freshProduct.stock < item.quantity) {
-                req.flash("error", `Insufficient stock for "${freshProduct.title}". Only ${freshProduct.stock} available.`);
-                return res.redirect("/api/cart");
-            }
-        }
-
-        // --- 3. Atomically Reserve Coupon Usage if Applied ---
-        if (pricing.coupon) {
-            appliedCouponDoc = await Coupon.findOneAndUpdate(
-                {
-                    _id: pricing.coupon.id,
-                    active: true,
-                    $or: [
-                        { usageLimit: null },
-                        { $expr: { $lt: ["$usedCount", "$usageLimit"] } }
-                    ]
-                },
-                {
-                    $inc: { usedCount: 1 },
-                    $push: {
-                        usedBy: {
-                            user: buyer._id,
-                            usedAt: new Date()
-                        }
-                    }
-                },
-                { new: true }
-            );
-
-            if (!appliedCouponDoc) {
-                delete req.session.appliedCoupon;
-                req.flash("error", "The applied coupon has just reached its usage limit. Please complete checkout without it.");
-                return res.redirect("/api/payment");
-            }
-        }
-
-        const serverTotal = pricing.finalTotal;
-
-        // --- 4. Validate and Snapshot Shipping Address ---
-        const shippingAddress = extractShippingAddress(req, buyer);
-        if (!shippingAddress || !shippingAddress.name || !shippingAddress.address || !shippingAddress.city || !shippingAddress.zip_code) {
-            // Roll back coupon reservation
-            if (appliedCouponDoc) {
-                await Coupon.findByIdAndUpdate(appliedCouponDoc._id, {
-                    $inc: { usedCount: -1 },
-                    $pull: { usedBy: { user: buyer._id } }
-                });
-            }
-            req.flash("error", "Please provide a complete shipping address.");
-            return res.redirect("/api/payment");
-        }
-
-        if (req.body.saveAddress === "on" && !req.body.addressId) {
-            buyer.addresses = buyer.addresses || [];
-            buyer.addresses.push(shippingAddress);
-            await buyer.save();
-        }
-
-        // --- 5. Validate Payment Method Whitelist ---
-        const allowedMethods = ["Card", "Credit Card", "Debit Card", "UPI", "EMI", "Cash on Delivery", "COD"];
-        const rawPaymentMethod = req.body.paymentMethod;
-
-        if (!rawPaymentMethod || !allowedMethods.includes(rawPaymentMethod)) {
-            if (appliedCouponDoc) {
-                await Coupon.findByIdAndUpdate(appliedCouponDoc._id, {
-                    $inc: { usedCount: -1 },
-                    $pull: { usedBy: { user: buyer._id } }
-                });
-            }
+        if (!cardNumber || !/^\d{16}$/.test(cardNumber)) {
             return res.status(400).render("payment/failure.ejs", {
-                reason: "Invalid or unsupported payment method selected.",
+                reason: "Invalid Card Number: Demo card must be 16 numeric digits.",
                 totalAmount: serverTotal
             });
         }
 
-        const paymentMethod = (rawPaymentMethod === "COD" || rawPaymentMethod === "Cash on Delivery")
-            ? "Cash on Delivery"
-            : (rawPaymentMethod === "Credit Card" || rawPaymentMethod === "Debit Card")
-                ? "Card"
-                : rawPaymentMethod;
-
-        let paymentStatus = "Pending";
-        let transactionId = null;
-        let maskedCard = null;
-        let emiDuration = null;
-        let emiMonthlyAmount = null;
-
-        // CARD SIMULATION
-        if (paymentMethod === "Card") {
-            const cardNumber = String(req.body.cardNumber || "").replace(/[\s-]/g, "");
-            const cardHolder = String(req.body.cardHolder || "").trim();
-            const cardExpiry = String(req.body.cardExpiry || "").trim();
-            const cardCvv = String(req.body.cardCvv || "").trim();
-
-            if (!cardNumber || !/^\d{16}$/.test(cardNumber)) {
-                if (appliedCouponDoc) {
-                    await Coupon.findByIdAndUpdate(appliedCouponDoc._id, {
-                        $inc: { usedCount: -1 },
-                        $pull: { usedBy: { user: buyer._id } }
-                    });
-                }
-                return res.status(400).render("payment/failure.ejs", {
-                    reason: "Invalid Card Number: Demo card must be 16 numeric digits.",
-                    totalAmount: serverTotal
-                });
-            }
-
-            if (!cardHolder) {
-                if (appliedCouponDoc) {
-                    await Coupon.findByIdAndUpdate(appliedCouponDoc._id, {
-                        $inc: { usedCount: -1 },
-                        $pull: { usedBy: { user: buyer._id } }
-                    });
-                }
-                return res.status(400).render("payment/failure.ejs", {
-                    reason: "Cardholder name is required.",
-                    totalAmount: serverTotal
-                });
-            }
-
-            if (!/^(0[1-9]|1[0-2])\/\d{2}$/.test(cardExpiry)) {
-                if (appliedCouponDoc) {
-                    await Coupon.findByIdAndUpdate(appliedCouponDoc._id, {
-                        $inc: { usedCount: -1 },
-                        $pull: { usedBy: { user: buyer._id } }
-                    });
-                }
-                return res.status(400).render("payment/failure.ejs", {
-                    reason: "Invalid Expiry Date: Format must be MM/YY.",
-                    totalAmount: serverTotal
-                });
-            }
-
-            if (!/^\d{3,4}$/.test(cardCvv)) {
-                if (appliedCouponDoc) {
-                    await Coupon.findByIdAndUpdate(appliedCouponDoc._id, {
-                        $inc: { usedCount: -1 },
-                        $pull: { usedBy: { user: buyer._id } }
-                    });
-                }
-                return res.status(400).render("payment/failure.ejs", {
-                    reason: "Invalid CVV: Must be 3 or 4 digits.",
-                    totalAmount: serverTotal
-                });
-            }
-
-            // Deterministic Demo Rule: Cards ending in 0000 or CVV 000 simulate failure
-            if (cardNumber.endsWith("0000") || cardCvv === "000") {
-                if (appliedCouponDoc) {
-                    await Coupon.findByIdAndUpdate(appliedCouponDoc._id, {
-                        $inc: { usedCount: -1 },
-                        $pull: { usedBy: { user: buyer._id } }
-                    });
-                }
-                return res.status(402).render("payment/failure.ejs", {
-                    reason: "Simulated Card Decline: Demo test card ending in 0000 was declined by issuer.",
-                    totalAmount: serverTotal
-                });
-            }
-
-            paymentStatus = "Paid";
-            maskedCard = `**** **** **** ${cardNumber.slice(-4)}`;
-            transactionId = `TXN_CARD_${Date.now()}_${crypto.randomBytes(4).toString("hex").toUpperCase()}`;
-        }
-
-        // UPI SIMULATION
-        else if (paymentMethod === "UPI") {
-            const upiId = String(req.body.upiId || "").trim();
-
-            if (!upiId || !/^[\w.\-_]{2,256}@[a-zA-Z]{2,64}$/.test(upiId)) {
-                if (appliedCouponDoc) {
-                    await Coupon.findByIdAndUpdate(appliedCouponDoc._id, {
-                        $inc: { usedCount: -1 },
-                        $pull: { usedBy: { user: buyer._id } }
-                    });
-                }
-                return res.status(400).render("payment/failure.ejs", {
-                    reason: "Invalid UPI ID: Must be in format username@bank (e.g., demo@okhdfcbank).",
-                    totalAmount: serverTotal
-                });
-            }
-
-            // Deterministic Failure Rule
-            if (upiId.toLowerCase().includes("fail") || upiId.toLowerCase().includes("decline")) {
-                if (appliedCouponDoc) {
-                    await Coupon.findByIdAndUpdate(appliedCouponDoc._id, {
-                        $inc: { usedCount: -1 },
-                        $pull: { usedBy: { user: buyer._id } }
-                    });
-                }
-                return res.status(402).render("payment/failure.ejs", {
-                    reason: "Simulated UPI Failure: Bank rejected demo transaction for requested handle.",
-                    totalAmount: serverTotal
-                });
-            }
-
-            paymentStatus = "Paid";
-            transactionId = `TXN_UPI_${Date.now()}_${crypto.randomBytes(4).toString("hex").toUpperCase()}`;
-        }
-
-        // EMI SIMULATION
-        else if (paymentMethod === "EMI") {
-            const duration = parseInt(req.body.emiDuration, 10);
-            if (![3, 6, 9, 12].includes(duration)) {
-                if (appliedCouponDoc) {
-                    await Coupon.findByIdAndUpdate(appliedCouponDoc._id, {
-                        $inc: { usedCount: -1 },
-                        $pull: { usedBy: { user: buyer._id } }
-                    });
-                }
-                return res.status(400).render("payment/failure.ejs", {
-                    reason: "Invalid EMI tenure selected. Choose 3, 6, 9, or 12 months.",
-                    totalAmount: serverTotal
-                });
-            }
-
-            emiDuration = duration;
-            emiMonthlyAmount = Math.round((serverTotal / duration) * 100) / 100;
-            paymentStatus = "Paid";
-            transactionId = `TXN_EMI_${Date.now()}_${crypto.randomBytes(4).toString("hex").toUpperCase()}`;
-        }
-
-        // CASH ON DELIVERY (COD)
-        else {
-            paymentStatus = "Pending";
-            transactionId = `COD_REF_${Date.now()}_${crypto.randomBytes(4).toString("hex").toUpperCase()}`;
-        }
-
-        // --- 6. Atomically Decrement Inventory at Database Level ---
-        let atomicStockFailure = null;
-
-        for (let item of pricing.items) {
-            const updatedProduct = await Product.findOneAndUpdate(
-                { _id: item.productId, stock: { $gte: item.quantity } },
-                { $inc: { stock: -item.quantity, sold: item.quantity } },
-                { new: true }
-            );
-
-            if (!updatedProduct) {
-                atomicStockFailure = `Insufficient stock for "${item.title}". It may have just been purchased by another customer.`;
-                break;
-            }
-
-            decrementedProducts.push({
-                productId: item.productId,
-                quantity: item.quantity
+        if (!cardHolder) {
+            return res.status(400).render("payment/failure.ejs", {
+                reason: "Cardholder name is required.",
+                totalAmount: serverTotal
             });
         }
 
-        if (atomicStockFailure) {
-            // Roll back decremented stock
-            for (let rollback of decrementedProducts) {
-                await Product.findByIdAndUpdate(rollback.productId, {
-                    $inc: { stock: rollback.quantity, sold: -rollback.quantity }
-                });
-            }
-            // Roll back coupon usage
-            if (appliedCouponDoc) {
-                await Coupon.findByIdAndUpdate(appliedCouponDoc._id, {
-                    $inc: { usedCount: -1 },
-                    $pull: { usedBy: { user: buyer._id } }
-                });
-            }
-            req.flash("error", atomicStockFailure);
-            return res.redirect("/api/cart");
+        if (!/^(0[1-9]|1[0-2])\/\d{2}$/.test(cardExpiry)) {
+            return res.status(400).render("payment/failure.ejs", {
+                reason: "Invalid Expiry Date: Format must be MM/YY.",
+                totalAmount: serverTotal
+            });
         }
 
-        // --- 7. Persist Order Snapshot with Pricing & Coupon Details ---
-        const order = new Order({
-            buyer: buyer._id,
-            items: pricing.items.map(it => ({
-                product: it.productId,
-                quantity: it.quantity,
-                price: it.effectivePrice,
-                originalPrice: it.originalPrice
-            })),
-            originalAmount: pricing.originalTotal,
-            productDiscountAmount: pricing.productDiscountTotal,
-            subtotalAmount: pricing.subtotal,
-            coupon: {
-                code: pricing.couponCode || null,
-                discount: pricing.couponDiscount || 0
-            },
-            totalAmount: serverTotal,
-            shippingAddress: shippingAddress,
-            paymentMethod: paymentMethod,
-            paymentStatus: paymentStatus,
-            orderStatus: "Placed",
-            transactionId: transactionId,
-            maskedCard: maskedCard,
-            emiDuration: emiDuration,
-            emiMonthlyAmount: emiMonthlyAmount
+        if (!/^\d{3,4}$/.test(cardCvv)) {
+            return res.status(400).render("payment/failure.ejs", {
+                reason: "Invalid CVV: Must be 3 or 4 digits.",
+                totalAmount: serverTotal
+            });
+        }
+
+        // Deterministic Demo Rule: Cards ending in 0000 or CVV 000 simulate failure
+        if (cardNumber.endsWith("0000") || cardCvv === "000") {
+            return res.status(402).render("payment/failure.ejs", {
+                reason: "Simulated Card Decline: Demo test card ending in 0000 was declined by issuer.",
+                totalAmount: serverTotal
+            });
+        }
+
+        paymentStatus = "Paid";
+        maskedCard = `**** **** **** ${cardNumber.slice(-4)}`;
+        transactionId = `TXN_CARD_${Date.now()}_${crypto.randomBytes(4).toString("hex").toUpperCase()}`;
+    }
+
+    // UPI SIMULATION
+    else if (paymentMethod === "UPI") {
+        const upiId = String(req.body.upiId || "").trim();
+
+        if (!upiId || !/^[\w.\-_]{2,256}@[a-zA-Z]{2,64}$/.test(upiId)) {
+            return res.status(400).render("payment/failure.ejs", {
+                reason: "Invalid UPI ID: Must be in format username@bank (e.g., demo@okhdfcbank).",
+                totalAmount: serverTotal
+            });
+        }
+
+        // Deterministic Failure Rule
+        if (upiId.toLowerCase().includes("fail") || upiId.toLowerCase().includes("decline")) {
+            return res.status(402).render("payment/failure.ejs", {
+                reason: "Simulated UPI Failure: Bank rejected demo transaction for requested handle.",
+                totalAmount: serverTotal
+            });
+        }
+
+        paymentStatus = "Paid";
+        transactionId = `TXN_UPI_${Date.now()}_${crypto.randomBytes(4).toString("hex").toUpperCase()}`;
+    }
+
+    // EMI SIMULATION
+    else if (paymentMethod === "EMI") {
+        const duration = parseInt(req.body.emiDuration, 10);
+        if (![3, 6, 9, 12].includes(duration)) {
+            return res.status(400).render("payment/failure.ejs", {
+                reason: "Invalid EMI tenure selected. Choose 3, 6, 9, or 12 months.",
+                totalAmount: serverTotal
+            });
+        }
+
+        emiDuration = duration;
+        emiMonthlyAmount = Math.round((serverTotal / duration) * 100) / 100;
+        paymentStatus = "Paid";
+        transactionId = `TXN_EMI_${Date.now()}_${crypto.randomBytes(4).toString("hex").toUpperCase()}`;
+    }
+
+    // CASH ON DELIVERY (COD)
+    else {
+        paymentStatus = "Pending";
+        transactionId = `COD_REF_${Date.now()}_${crypto.randomBytes(4).toString("hex").toUpperCase()}`;
+    }
+
+    let order;
+    try {
+        order = await placeOrder({ token, buyerId, pricing, isBuyNow,
+            saveAddress: req.body.saveAddress === "on" && !req.body.addressId,
+            details: { shippingAddress, paymentMethod, paymentStatus, transactionId,
+                maskedCard, emiDuration, emiMonthlyAmount }
         });
+    } catch (error) {
+        if (!(error instanceof CheckoutError)) throw error;
+        req.flash("error", error.message);
+        return res.redirect("/api/payment");
+    }
 
+    // --- Phase 10: In-App Notifications for Order Placement ---
+    if (mongoose.connection.readyState === 1) {
         try {
-            await order.save();
-        } catch (orderSaveErr) {
-            // Roll back decremented stock
-            for (let rollback of decrementedProducts) {
-                await Product.findByIdAndUpdate(rollback.productId, {
-                    $inc: { stock: rollback.quantity, sold: -rollback.quantity }
-                });
-            }
-            // Roll back coupon usage
-            if (appliedCouponDoc) {
-                await Coupon.findByIdAndUpdate(appliedCouponDoc._id, {
-                    $inc: { usedCount: -1 },
-                    $pull: { usedBy: { user: buyer._id } }
-                });
-            }
-            throw orderSaveErr;
-        }
-
-        // Link order to coupon record
-        if (appliedCouponDoc) {
-            await Coupon.updateOne(
-                { _id: appliedCouponDoc._id, "usedBy.user": buyer._id },
-                { $set: { "usedBy.$.order": order._id } }
-            );
-        }
-
-        // Record in buyer's order history
-        buyer.orders = buyer.orders || [];
-        buyer.orders.push(order._id);
-        await buyer.save();
-
-        // --- Phase 10: In-App Notifications for Order Placement ---
-        if (mongoose.connection.readyState === 1) {
-            try {
             const shortOrderId = String(order._id).slice(-8);
 
             // 1. Notify Buyer
@@ -734,27 +510,17 @@ module.exports.processPayment = asyncWrapper(async (req, res) => {
                 relatedOrder: order._id
             });
         } catch (notifErr) {
-                console.error("[NOTIFICATION FAILURE] Order placement notifications error:", notifErr.message);
-            }
+            console.error("[NOTIFICATION FAILURE] Order placement notifications error:", notifErr.message);
         }
-
-        // --- 8. Clean Up Cart or Buy Now Session Only After Success ---
-        delete req.session.appliedCoupon;
-
-        if (isBuyNow) {
-            delete req.session.buyNowProduct;
-        } else {
-            if (buyer.cart) {
-                await Cart.findByIdAndUpdate(buyer.cart._id || buyer.cart, { items: [] });
-            }
-        }
-
-        return res.redirect(`/api/payment/confirmation/${order._id}`);
-    } finally {
-        // Always release database-level and session locks
-        await Buyer.findByIdAndUpdate(buyerId, { $set: { orderProcessingLock: false } }).catch(() => {});
-        delete req.session.paymentProcessing;
     }
+
+    // --- 8. Clean Up Cart or Buy Now Session Only After Success ---
+    delete req.session.appliedCoupon;
+
+    if (isBuyNow) {
+        delete req.session.buyNowProduct;
+    }
+    return res.redirect(`/api/payment/confirmation/${order._id}`);
 });
 
 // 6. Order Confirmation Page (With Strict Authorization)

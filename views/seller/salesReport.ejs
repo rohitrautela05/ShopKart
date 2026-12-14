@@ -19,6 +19,7 @@
 
             <!-- Action Buttons -->
             <div class="flex items-center gap-2">
+                <a href="?format=csv" onclick="const u=new URL(location.href);u.searchParams.set('format','csv');this.href=u.href" class="text-sm text-blue-700 underline">Export CSV</a>
                 <button onclick="window.print()" class="inline-flex items-center gap-1.5 px-4 py-2 bg-gray-900 hover:bg-black text-white text-xs font-bold rounded-xl transition cursor-pointer shadow-xs">
                     <i class="fa-solid fa-print"></i> Print / Save PDF
                 </button>
@@ -66,6 +67,13 @@
             </form>
         </div>
 
+        <section class="bg-white rounded-2xl p-6 space-y-3">
+          <h2 class="font-bold">Order value by delivery stage</h2>
+          <% for (const [label, value] of [["Pending",kpis.pendingSales],["Delivered",kpis.deliveredSales],["Gross profit on deliveries",kpis.grossProfit]]) { %>
+              <div class="text-sm"><%= label %> &middot; <%= value == null ? "Unit cost missing on past orders" : "INR " + value.toLocaleString("en-IN") %></div>
+              <% if (value != null) { %><meter class="w-full" min="<%= Math.min(0,value) %>" max="<%= Math.max(1,kpis.netSales) %>" value="<%= value %>"></meter><% } %>
+          <% } %>
+        </section>
         <!-- Printable Report Canvas -->
         <div class="bg-white p-8 sm:p-10 rounded-3xl shadow-xs border border-gray-100 space-y-8 print:border-none print:shadow-none print:p-0">
             
@@ -113,7 +121,7 @@
                     </div>
 
                     <div class="p-4 rounded-2xl bg-emerald-50 border border-emerald-100">
-                        <div class="text-[11px] font-bold text-emerald-700 uppercase tracking-wider">Net Realized Sales</div>
+                        <div class="text-[11px] font-bold text-emerald-700 uppercase tracking-wider">Net orders including pending</div>
                         <div class="text-lg sm:text-xl font-black text-emerald-700 mt-1">&#8377;<%= Number(kpis.netSales || 0).toLocaleString('en-IN') %></div>
                         <div class="text-[10px] text-emerald-600 font-semibold mt-0.5">Post-discount net revenue</div>
                     </div>

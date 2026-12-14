@@ -13,6 +13,7 @@ const notificationTypes = [
     "REFUND_PROCESSED",
     "NEW_SELLER_ORDER",
     "LOW_STOCK",
+    "BACK_IN_STOCK",
     "ADMIN_ALERT"
 ];
 

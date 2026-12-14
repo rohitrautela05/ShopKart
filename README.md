@@ -8,7 +8,7 @@ ShopKart is a full-stack e-commerce web application built with Node.js, Express,
 - **Authentication**: Direct account registration and password-based login for Buyers and Sellers. Passwords hashed securely using bcrypt with salt rounds of 12.
 - **Security**: Strict session-bound CSRF protection, input validation via Joi, IDOR protections, and authentication rate limiting (`authLimiter`).
 - **Shopping Cart & Wishlist**: Server-validated cart quantities, atomic inventory decrements, and live total calculations.
-- **Checkout & Orders**: Simulated payment flows (Card, UPI, EMI, Cash on Delivery) with immutable address snapshots and atomic concurrency locks.
+- **Checkout & Orders**: Simulated payment flows (Card, UPI, EMI, Cash on Delivery) with immutable address snapshots and single-use checkout attempts.
 - **Role-Based Access Control**: Strict boundaries between Buyer, Seller, and Admin roles.
 
 ## Authentication Architecture
@@ -22,12 +22,12 @@ ShopKart is a full-stack e-commerce web application built with Node.js, Express,
 
 ### Prerequisites
 - Node.js (v20+ or v22+)
-- MongoDB Atlas or local MongoDB instance
+- MongoDB Atlas or a replica set. Standalone MongoDB cannot run the multi-document transactions used by checkout, returns, cancellation, save for later and CSV import.
 
 ### Installation
 1. Clone the repository and install dependencies:
    ```bash
-   npm install
+   npm ci --legacy-peer-deps
    ```
 
 2. Configure environment variables in `.env` based on `.env.example`:
@@ -46,3 +46,23 @@ ShopKart is a full-stack e-commerce web application built with Node.js, Express,
    ```bash
    npm start
    ```
+
+
+## Store operations
+
+- Run `npm test` for fast checks and `npm run test:integration` with `mongod` on PATH. Integration tests start a temporary replica set on loopback and use generated fixtures. They do not use the configured store database. The original database connectivity check is available via `npm run db:check`.
+- Payment methods remain simulated. Each checkout quote lasts 30 minutes. Price, coupon and item changes require review. A stale quote cannot silently change an order total.
+- Each seller advances their shipment independently. Buyers see the slowest shipment as the overall stage. Only the buyer or admin can cancel a mixed order, and only before any shipment has shipped. Returns cover the entire order. Older deliveries use the last available update time if no delivery timestamp exists.
+- Order history offers demo PDF invoices. The built-in PDF font supports Latin text. These are not tax invoices.
+- Set `DELIVERY_DAYS` to a comma-separated map of six-digit PIN codes and calendar days using the format `PIN:days,PIN:days`. Unconfigured areas have no delivery promise.
+- Set `REQUIRE_SELLER_APPROVAL=true` to require approval for new sellers before listing. Existing sellers retain their listing status. Admins can approve sellers from Sellers and rename or merge categories from Products.
+- In Seller Products, paste up to 100 CSV rows with the header below. Add images through Edit after import. Give separate listings a common variant group and individual labels. Each SKU is unique per seller. Use plain decimal numbers without currency symbols.
+
+```csv
+title,description,price,stock,category,sku,variantGroup,variantLabel
+Trail Tee,Blue cotton tee,499,6,Clothing,TEE-BL-L,Trail Tee,Blue L
+Trail Tee,Red cotton tee,499,4,Clothing,TEE-RD-M,Trail Tee,Red M
+```
+
+- Seller product totals use delivered items before coupons and exclude refunds. Return rates count returned units against delivered units. Sales reports allocate coupons proportionally. Gross profit uses cost at purchase and remains unavailable when historical costs are missing. Inventory history retains the latest 50 movements per product. Restocking via a seller or admin edit notifies buyers who saved the item.
+- The category filter caches names for up to 30 seconds. Admin activity lists the last 20 category changes, seller approvals and order status edits.

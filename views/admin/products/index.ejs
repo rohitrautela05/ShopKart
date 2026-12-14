@@ -21,6 +21,18 @@
             <!-- Body Content -->
             <main class="flex-1 p-4 sm:p-8 space-y-6 max-w-7xl w-full mx-auto">
                 
+                <details class="bg-white rounded-xl p-4">
+                    <summary class="font-bold cursor-pointer">Manage categories and view recent changes</summary>
+                    <form class="flex flex-wrap gap-3 py-4" method="post" action="/api/admin/categories/rename" onsubmit="return confirm('Change the category on all matching listings?')">
+                        <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                        <input required class="border rounded p-2" name="from" placeholder="Current category" aria-label="Current category">
+                        <input required class="border rounded p-2" name="to" placeholder="New category" aria-label="New category" maxlength="80">
+                        <button class="bg-blue-600 text-white p-2 rounded">Rename or merge</button>
+                    </form>
+                    <% for (const event of (typeof recentActivity !== "undefined" ? recentActivity : [])) { %>
+                        <p class="text-sm py-1"><%= event.at.toLocaleString("en-IN") %> &middot; <%= event.actor?.username || "Admin" %> &middot; <%= event.summary %></p>
+                    <% } %>
+                </details>
                 <!-- Flash Messages -->
                 <% if (typeof error !== 'undefined' && error && error.length) { %>
                     <div class="p-4 bg-rose-50 border border-rose-200 text-rose-800 rounded-2xl text-sm font-semibold flex items-center gap-2">
@@ -125,7 +137,7 @@
                                             <td class="py-3.5 px-4">
                                                 <div class="flex items-center gap-3 min-w-[220px]">
                                                     <div class="w-12 h-12 rounded-xl bg-gray-50 border border-gray-200 overflow-hidden shrink-0 flex items-center justify-center">
-                                                        <img
+                                                        <img loading="lazy" decoding="async"
                                                             src="<%= (product.image && product.image.length > 0 && product.image[0].url) ? product.image[0].url : 'https://ui-avatars.com/api/?name=' + encodeURIComponent(product.title || 'Product') + '&background=6366f1&color=fff&size=128' %>"
                                                             alt="<%= product.title || 'Product' %>"
                                                             class="w-full h-full object-cover"
@@ -162,7 +174,7 @@
                                             <td class="py-3.5 px-4 font-bold text-gray-900">
                                                 &#8377;<%= product.price ? product.price.toLocaleString('en-IN') : '0' %>
                                                 <% if (product.discountPercentage > 0) { %>
-                                                    <span class="block text-[11px] text-emerald-600 font-semibold"><%= product.discountPercentage %>% off</span>
+                                                    <span class="block text-[11px] text-emerald-600 font-semibold"><%= Number(product.discountPercentage.toFixed(2)) %>% off</span>
                                                 <% } %>
                                             </td>
 

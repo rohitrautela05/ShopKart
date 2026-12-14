@@ -5,44 +5,14 @@
     <i class="fa-solid fa-cart-shopping text-blue-600"></i> Shopping Cart
   </h1>
 
-  <% 
-    let validItems = [];
-    let originalTotal = 0;
-    let finalTotal = 0;
-    let totalDiscount = 0;
-    let totalItemCount = 0;
-    let hasOutOfStock = false;
-    
-    if (typeof buyer !== 'undefined' && buyer && buyer.cart && buyer.cart.items && buyer.cart.items.length > 0) {
-        validItems = buyer.cart.items.filter(item => {
-            if (!item) return false;
-            const prod = item.product || item;
-            return prod && prod._id && typeof prod === 'object';
-        });
-
-        for (let item of validItems) {
-            let prod = item.product || item;
-            let qty = item.quantity || 1;
-            totalItemCount += qty;
-
-            let unitBasePrice = prod.price || 0;
-            let unitEffectivePrice = (prod.discountPercentage > 0 && prod.discountPrice) ? prod.discountPrice : unitBasePrice;
-            
-            let itemOriginalTotal = unitBasePrice * qty;
-            let itemFinalTotal = unitEffectivePrice * qty;
-
-            originalTotal += itemOriginalTotal;
-            finalTotal += itemFinalTotal;
-
-            if (itemOriginalTotal > itemFinalTotal) {
-                totalDiscount += (itemOriginalTotal - itemFinalTotal);
-            }
-
-            if (prod.stock === 0 || qty > prod.stock) {
-                hasOutOfStock = true;
-            }
-        }
-    } 
+  <%
+    const validItems = buyer.cart?.items || [];
+    const originalTotal = pricing.originalTotal || 0;
+    const finalTotal = pricing.finalTotal || 0;
+    const totalDiscount = pricing.productDiscountTotal || 0;
+    const totalItemCount = validItems.reduce((n, item) => n + item.quantity, 0);
+    const hasOutOfStock = validItems.some(i => !i.product || i.quantity > i.product.stock);
+    const prices = new Map((pricing.items || []).map(line => [String(line.productId), line.effectivePrice]));
   %>
 
   <% if (typeof buyer === 'undefined' || !buyer || !buyer.cart || validItems.length === 0) { %>
@@ -93,7 +63,7 @@
 
               <!-- Thumbnail with Safe Fallback -->
               <div class="w-20 h-20 sm:w-24 sm:h-24 shrink-0 rounded-xl overflow-hidden border border-gray-200 bg-white flex items-center justify-center">
-                <img 
+                <img loading="lazy" decoding="async"
                   src="<%= (prod.image && prod.image.length > 0 && prod.image[0].url) ? prod.image[0].url : 'https://ui-avatars.com/api/?name=' + encodeURIComponent(prod.title || 'Product') + '&background=random&color=fff&size=512' %>" 
                   alt="<%= prod.title || 'Product' %>"
                   class="w-full h-full object-contain p-1"
@@ -165,6 +135,10 @@
                     </form>
                   </div>
 
+                  <form method="post" action="/api/cart/<%= itemId %>/save">
+                    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                    <button class="text-blue-700 font-semibold text-sm py-2">Save for later</button>
+                  </form>
                   <!-- Remove Action -->
                   <form action="/api/cart/<%= itemId %>?_method=DELETE" method="POST" class="m-0 inline">
                     <input type="hidden" name="_csrf" value="<%= typeof csrfToken !== 'undefined' ? csrfToken : '' %>">
@@ -182,7 +156,7 @@
 
               <!-- Item Price Breakdown -->
               <div class="text-right shrink-0 mt-2 sm:mt-0">
-                <% let unitEff = (prod.discountPercentage > 0 && prod.discountPrice) ? prod.discountPrice : prod.price; %>
+                <% const unitEff = prices.get(String(prod._id)) ?? prod.price; %>
                 <div class="text-lg font-bold text-emerald-600">
                   ₹<%= (unitEff * qty).toLocaleString('en-IN') %>
                 </div>
@@ -191,7 +165,7 @@
                     ₹<%= unitEff.toLocaleString('en-IN') %> each
                   </div>
                 <% } %>
-                <% if (prod.discountPercentage > 0 && prod.discountPrice) { %>
+                <% if (prod.discountPercentage > 0 && prod.discountPrice != null) { %>
                   <div class="text-xs text-gray-400 line-through">
                     ₹<%= ((prod.price || 0) * qty).toLocaleString('en-IN') %>
                   </div>

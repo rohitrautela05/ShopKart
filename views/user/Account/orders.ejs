@@ -70,6 +70,7 @@
                         <div class="space-y-0.5 text-left md:text-right flex flex-col items-start md:items-end">
                             <span class="text-xs font-bold uppercase tracking-wider text-gray-400 block">Total Amount</span>
                             <span class="text-sm font-black text-gray-900">&#8377;<%= order.totalAmount ? order.totalAmount.toLocaleString('en-IN') : '0' %></span>
+                            <a class="text-xs text-blue-700 underline" href="/api/user/orders/<%= order._id %>/invoice.pdf">Download invoice (PDF)</a>
                             <a href="/api/payment/confirmation/<%= order._id %>" class="text-xs font-semibold text-blue-600 hover:text-blue-800 transition inline-flex items-center gap-1 mt-1">
                                 <i class="fa-solid fa-file-invoice text-[11px]"></i> View Receipt &rarr;
                             </a>
@@ -150,13 +151,21 @@
                     </div>
 
                     <% 
-                        const canCancel = ['Placed', 'Packed'].includes(order.orderStatus);
+                        const canCancel = !order.items.some(i => ['Shipped', 'Delivered'].includes(i.fulfillment)) && ['Placed', 'Packed'].includes(order.orderStatus);
                         const isDelivered = order.orderStatus === 'Delivered';
                         const deliveryRefDate = order.deliveredAt || order.updatedAt || order.createdAt;
                         const daysSinceDelivery = (Date.now() - new Date(deliveryRefDate).getTime()) / (1000 * 60 * 60 * 24);
                         const canReturn = isDelivered && (!order.returnStatus || order.returnStatus === 'None') && daysSinceDelivery <= 14;
                     %>
 
+                    <% if (order.orderStatus !== "Cancelled" && order.items.some(i => i.fulfillment)) { %>
+                        <details class="px-6 py-3 text-sm">
+                            <summary>Track shipments</summary>
+                            <% for (const line of order.items) { %>
+                                <p><%= line.title || line.product?.title || "Item" %> &middot; <%= line.fulfillment || order.orderStatus %></p>
+                            <% } %>
+                        </details>
+                    <% } %>
                     <!-- Cancellation & Return Context Banners -->
                     <% if (order.orderStatus === "Cancelled") { %>
                         <div class="bg-rose-50/70 border-t border-rose-100 px-6 py-3.5 flex flex-wrap items-center justify-between gap-3 text-xs">

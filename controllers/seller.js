@@ -1,3 +1,4 @@
+const { advance, sellerOf } = require("../services/fulfillment");
 const { User, Seller } = require("../models/User");
 const Product = require("../models/Product");
 const Order = require("../models/Order");
@@ -26,38 +27,23 @@ module.exports.sellerProducts = asyncWrapper(async (req, res) => {
 
     const productIds = products.map(p => p._id);
 
-    // 2. Find all orders containing any of these products
-    const orders = await Order.find({ "items.product": { $in: productIds } }).lean();
-
-    // 3. Calculate revenue STRICTLY using the historical price saved in the Order database
+    const totals = await Order.aggregate([
+        { $match: { "items.product": { $in: productIds }, orderStatus: "Delivered" } },
+        { $unwind: "$items" },
+        { $match: { "items.product": { $in: productIds } } },
+        { $set: { retained: { $and: [
+            { $ne: ["$returnStatus","Return Approved"] },
+            { $not: [{ $in: ["$paymentStatus", ["Refunded","Refund Received","Failed"]] }] }
+        ] } } },
+        { $group: { _id: "$items.product", delivered: { $sum: "$items.quantity" },
+            returned: { $sum: { $cond: [{ $eq:["$returnStatus","Return Approved"] }, "$items.quantity", 0] } },
+            sold: { $sum: { $cond:["$retained", "$items.quantity", 0] } },
+            revenue: { $sum: { $cond:["$retained", { $multiply:["$items.price","$items.quantity"] }, 0] } } } }
+    ]);
+    const byProduct = new Map(totals.map(row => [String(row._id), row]));
     products = products.map(product => {
-        let totalSold = 0;
-        let totalRevenue = 0;
-
-        orders.forEach(order => {
-            order.items.forEach(item => {
-                // Ensure the product ID from the order perfectly matches the product we are calculating
-                if (item.product && item.product.toString() === product._id.toString()) {
-                    
-                    let qty = item.quantity || 1;
-                    let lockedInPrice = item.price || 0; 
-                    
-                    // Add to total units sold
-                    totalSold += qty;
-
-                    // Add the actual money paid for this specific item in this specific order.
-                    // Note: We only multiply by quantity here because 'price' is per-unit. 
-                    // This has nothing to do with current product prices!
-                    totalRevenue += (lockedInPrice * qty); 
-                }
-            });
-        });
-
-        return {
-            ...product,
-            sold: totalSold,
-            revenue: totalRevenue
-        };
+        const total = byProduct.get(String(product._id));
+        return { ...product, returnRate: total?.delivered ? +(100 * total.returned / total.delivered).toFixed(1) : 0, sold: total?.sold ?? 0, revenue: total?.revenue ?? 0 };
     });
 
     res.render("seller/product/products.ejs", {
@@ -117,7 +103,7 @@ module.exports.createNewProduct = asyncWrapper(async (req, res) => {
 // Render Edit Product Form
 module.exports.renderEditProductForm = asyncWrapper(async (req, res) => {
     let { id } = req.params;
-    let product = await Product.findById(id);
+    let product = await Product.findById(id).select("+unitCost +movements");
     if (!product) {
         req.flash("error", "The Product You're Trying to edit doesn't exist.");
         return res.redirect("/api/products");
@@ -135,7 +121,7 @@ module.exports.updateProduct = asyncWrapper(async (req, res) => {
         return res.redirect("/api/seller/products");
     }
 
-    let oldProduct = await Product.findById(id);
+    let oldProduct = await Product.findById(id).select("+unitCost +movements");
 
     if (!oldProduct) {
         req.flash("error", "Product not found");
@@ -153,6 +139,11 @@ module.exports.updateProduct = asyncWrapper(async (req, res) => {
 
     // Whitelist allowed fields
     const { title, description, price, stock, category } = product || {};
+    const wasEmpty = oldProduct.stock === 0;
+    if (product.unitCost !== undefined && product.unitCost !== "") oldProduct.unitCost = Number(product.unitCost);
+    for (const field of ["sku", "variantGroup", "variantLabel"]) {
+        if (typeof product[field] === "string") oldProduct[field] = product[field].trim();
+    }
     if (title) oldProduct.title = String(title).trim();
     if (description) oldProduct.description = String(description).trim();
     if (price !== undefined) {
@@ -164,7 +155,14 @@ module.exports.updateProduct = asyncWrapper(async (req, res) => {
             oldProduct.discountPrice = null;
         }
     }
-    if (stock !== undefined) oldProduct.stock = Math.max(0, Number(stock) || 0);
+    if (stock !== undefined) {
+        const next = Math.max(0, Math.floor(Number(stock) || 0));
+        if (next !== oldProduct.stock) {
+            oldProduct.$where = { stock: oldProduct.stock };
+            oldProduct.movements = [...(oldProduct.movements || []), {at:new Date(), reason:"Seller edit", change:next-oldProduct.stock}].slice(-50);
+            oldProduct.stock = next;
+        }
+    }
     if (category) oldProduct.category = String(category).trim();
 
     if (req.files && req.files.length > 0) {
@@ -183,6 +181,9 @@ module.exports.updateProduct = asyncWrapper(async (req, res) => {
     }
 
     await oldProduct.save();
+    if (wasEmpty && oldProduct.stock > 0) {
+        await require("../services/catalog").notifyRestock(oldProduct).catch(console.error);
+    }
     req.flash("success", "Product Updated Successfully");
     return res.redirect(`/api/seller/products`);
 });
@@ -210,12 +211,14 @@ module.exports.sellerOrders = asyncWrapper(async (req, res) => {
 
         if (sellerItems.length > 0) {
             let totalValue = sellerItems.reduce((sum, item) => {
-                let itemPrice = item.price || (item.product && item.product.price) || 0;
+                let itemPrice = item.price ?? item.product?.price ?? 0;
                 return sum + (itemPrice * (item.quantity || 1));
             }, 0);
 
             sellerOrders.push({
                 ...order.toObject(),
+                mixed: sellerItems.length !== order.items.length,
+                orderStatus: order.orderStatus === "Cancelled" ? "Cancelled" : (sellerItems[0].fulfillment || order.orderStatus),
                 items: sellerItems,
                 totalValue: totalValue
             });
@@ -227,59 +230,8 @@ module.exports.sellerOrders = asyncWrapper(async (req, res) => {
     });
 });
 
-// Render Seller Customers & Orders History Page (Optimized query with indexing)
-module.exports.renderCustomersPage = asyncWrapper(async (req, res) => {
-    const sellerId = req.session.user._id.toString();
+module.exports.renderCustomersPage = module.exports.sellerOrders;
 
-    const sellerProducts = await Product.find({ owner: sellerId }).select("_id").lean();
-    const sellerProductIds = sellerProducts.map(p => p._id);
-
-    const allOrders = await Order.find({ "items.product": { $in: sellerProductIds } })
-        .populate('buyer', 'name email username')
-        .populate('items.product')
-        .sort({ createdAt: -1 });
-
-    const orders = [];
-
-    for (const order of allOrders) {
-        let totalValue = 0;
-        const filteredItems = [];
-
-        if (order.items && order.items.length > 0) {
-            order.items.forEach(item => {
-                if (item.product && item.product.owner) {
-                    const productOwnerId = item.product.owner.toString();
-                    if (productOwnerId === sellerId) {
-                        filteredItems.push({
-                            product: item.product,
-                            quantity: item.quantity || 1
-                        });
-                    }
-                }
-            });
-        }
-
-        if (filteredItems.length > 0) {
-            totalValue = filteredItems.reduce((sum, item) => {
-                let itemPrice = item.price || item.product.price || 0; 
-                return sum + (itemPrice * item.quantity);
-            }, 0);
-
-            orders.push({
-                _id: order._id,
-                orderStatus: order.orderStatus,
-                createdAt: order.createdAt,
-                buyer: order.buyer,
-                items: filteredItems,
-                totalValue: totalValue
-            });
-        }
-    }
-
-    res.render("seller/orders.ejs", { orders });
-});
-
-// Update Order Status (Verifies seller ownership of at least one product in the order)
 module.exports.updateOrderStatus = asyncWrapper(async (req, res) => {
     const { id } = req.params;
     const { orderStatus } = req.body;
@@ -329,14 +281,22 @@ module.exports.updateOrderStatus = asyncWrapper(async (req, res) => {
     }
 
     const prevStatus = order.orderStatus;
+    if (orderStatus === "Cancelled" && order.items.some(i => sellerOf(i) !== sellerId)) {
+        req.flash("error", "Please contact support for mixed-seller cancellations.");
+        return res.redirect("/api/seller/orders");
+    }
 
     if (orderStatus === "Cancelled") {
         const reason = req.body.cancellationReason || "Cancelled by seller";
         await performOrderCancellation(order, { initiator: "seller", reason });
     } else {
-        if (prevStatus !== orderStatus) {
-            order.orderStatus = orderStatus;
-            await order.save();
+        if (!advance(order, orderStatus, sellerId)) {
+            req.flash("error", "Shipment status cannot move backwards.");
+            return res.redirect("/api/seller/orders");
+        }
+        await order.save();
+        if (prevStatus !== order.orderStatus) {
+            const milestone = order.orderStatus;
 
             // Phase 10: In-App Notification on status transition
             try {
@@ -348,15 +308,15 @@ module.exports.updateOrderStatus = asyncWrapper(async (req, res) => {
                     let notifTitle = "";
                     let notifMsg = "";
 
-                    if (orderStatus === "Packed") {
+                    if (milestone === "Packed") {
                         notifType = "ORDER_PACKED";
                         notifTitle = `Order Packed (#${shortId})`;
                         notifMsg = `Your Order #${shortId} has been packed and is ready for dispatch.`;
-                    } else if (orderStatus === "Shipped") {
+                    } else if (milestone === "Shipped") {
                         notifType = "ORDER_SHIPPED";
                         notifTitle = `Order Shipped (#${shortId})`;
                         notifMsg = `Great news! Your Order #${shortId} has been shipped and is on its way.`;
-                    } else if (orderStatus === "Delivered") {
+                    } else if (milestone === "Delivered") {
                         notifType = "ORDER_DELIVERED";
                         notifTitle = `Order Delivered (#${shortId})`;
                         notifMsg = `Your Order #${shortId} has been delivered. Thank you for shopping with us!`;
@@ -402,7 +362,7 @@ module.exports.updateProductDiscount = asyncWrapper(async (req, res) => {
         return res.redirect("/api/seller/discount");
     }
 
-    const product = await Product.findById(id);
+    const product = await Product.findById(id).select("+unitCost +movements");
     if (!product) {
         req.flash("error", "Product not found.");
         return res.redirect("/api/seller/discount");
@@ -430,7 +390,7 @@ module.exports.updateProductDiscount = asyncWrapper(async (req, res) => {
             req.flash("error", "Discount price must be between 0 and the base price.");
             return res.redirect("/api/seller/discount");
         }
-        let calculatedPercentage = basePrice > 0 ? Math.round(((basePrice - parsedNewPrice) / basePrice) * 100) : 0;
+        let calculatedPercentage = basePrice > 0 ? ((basePrice - parsedNewPrice) / basePrice) * 100 : 0;
         
         product.discountPrice = parsedNewPrice;
         product.discountPercentage = calculatedPercentage;
@@ -523,6 +483,11 @@ module.exports.renderSellerSalesReport = asyncWrapper(async (req, res) => {
         sellerAnalytics.getSellerTopProducts(sellerId, dateRange, 10)
     ]);
 
+    if (req.query.format === "csv") {
+        const rows = Object.entries(kpis).filter(([, value]) => Number.isFinite(value));
+        const csv = ["Metric,Value", ...rows.map(([name,value]) => name + "," + value)].join("\r\n");
+        return res.attachment("shopkart-sales.csv").send(csv);
+    }
     res.render("seller/salesReport.ejs", {
         kpis,
         topProducts,

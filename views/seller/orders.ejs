@@ -116,7 +116,7 @@
                                 <option value="Shipped" <%= order.orderStatus === 'Shipped' ? 'selected' : '' %> <%= currentIndex > 2 ? 'disabled' : '' %>>Shipped</option>
                                 <option value="Delivered" <%= order.orderStatus === 'Delivered' ? 'selected' : '' %>>Delivered</option>
                                 <option disabled>──────</option>
-                                <option value="Cancelled" class="text-red-500 font-bold" <%= order.orderStatus === 'Cancelled' ? 'selected' : '' %>>Cancelled</option>
+                                <option value="Cancelled" <%= order.mixed ? "disabled" : "" %> class="text-red-500 font-bold" <%= order.orderStatus === 'Cancelled' ? 'selected' : '' %>>Cancelled</option>
                             </select>
                             
                             <% if (!isLocked) { %>
@@ -209,7 +209,7 @@
                                             <option value="Delivered" <%= order.orderStatus === 'Delivered' ? 'selected' : '' %>>Delivered</option>
                                             
                                             <option disabled>──────</option>
-                                            <option value="Cancelled" class="text-red-500 font-bold" <%= order.orderStatus === 'Cancelled' ? 'selected' : '' %>>Cancelled</option>
+                                            <option value="Cancelled" <%= order.mixed ? "disabled" : "" %> class="text-red-500 font-bold" <%= order.orderStatus === 'Cancelled' ? 'selected' : '' %>>Cancelled</option>
                                         </select>
                                         
                                         <% if (!isLocked) { %>

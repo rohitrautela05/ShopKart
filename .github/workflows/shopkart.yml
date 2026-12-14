@@ -1,0 +1,16 @@
+name: ShopKart checks
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  shop:
+    runs-on: ubuntu-latest
+    container: mongo:8.0
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci --legacy-peer-deps
+      - run: npm test
+      - run: npm run test:integration

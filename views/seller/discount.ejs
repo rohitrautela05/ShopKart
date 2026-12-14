@@ -54,7 +54,7 @@
                         <div class="shrink-0">
                             <% if (product.discountPercentage > 0) { %>
                                 <span class="inline-flex items-center gap-1 bg-green-50 text-green-700 px-2.5 py-1 rounded-xl text-[11px] font-bold border border-green-200">
-                                    <i class="fa-solid fa-percent text-[9px]"></i> <%= product.discountPercentage %>% OFF
+                                    <i class="fa-solid fa-percent text-[9px]"></i> <%= Number(product.discountPercentage.toFixed(2)) %>% OFF
                                 </span>
                             <% } else { %>
                                 <span class="text-gray-400 italic text-[11px]">No discount</span>
@@ -127,7 +127,7 @@
                                 <td class="px-6 py-4">
                                     <% if (product.discountPercentage > 0) { %>
                                         <span class="inline-flex items-center gap-1 bg-green-50 text-green-700 px-3 py-1 rounded-xl text-xs font-bold border border-green-200">
-                                            <i class="fa-solid fa-percent text-[10px]"></i> <%= product.discountPercentage %>% OFF
+                                            <i class="fa-solid fa-percent text-[10px]"></i> <%= Number(product.discountPercentage.toFixed(2)) %>% OFF
                                         </span>
                                     <% } else { %>
                                         <span class="text-gray-400 italic text-xs">No active discount</span>

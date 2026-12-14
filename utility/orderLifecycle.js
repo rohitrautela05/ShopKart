@@ -19,7 +19,7 @@ function canCancelOrder(order) {
     if (order.orderStatus === "Cancelled") {
         return { allowed: false, reason: "This order has already been cancelled." };
     }
-    if (order.orderStatus === "Shipped") {
+    if (order.orderStatus === "Shipped" || order.items?.some(i => ["Shipped", "Delivered"].includes(i.fulfillment))) {
         return { allowed: false, reason: "Shipped orders cannot be cancelled while in transit." };
     }
     if (order.orderStatus === "Delivered") {
@@ -54,8 +54,8 @@ function canReturnOrder(order) {
         return { allowed: false, reason: `A return request has already been recorded (${order.returnStatus}).` };
     }
 
-    // 14-day eligibility window from delivery / updated timestamp
-    const referenceDate = new Date(order.updatedAt || order.createdAt || Date.now());
+    // 14-day eligibility window from delivery (legacy orders use their last known timestamp)
+    const referenceDate = new Date(order.deliveredAt || order.updatedAt || order.createdAt);
     const daysElapsed = (Date.now() - referenceDate.getTime()) / (1000 * 60 * 60 * 24);
     if (daysElapsed > 14) {
         return { allowed: false, reason: "The 14-day return window for this order has expired." };
@@ -90,46 +90,52 @@ async function performOrderCancellation(order, { initiator = "buyer", reason = "
         return order;
     }
 
-    order.orderStatus = "Cancelled";
-    order.cancelledAt = order.cancelledAt || new Date();
-    order.cancellationReason = (reason && String(reason).trim()) ? String(reason).trim() : "Cancelled by user";
-    order.cancellationInitiator = ["buyer", "seller", "admin"].includes(initiator) ? initiator : "buyer";
+    // Each driver retry must use the original restoration state.
+    const restoreInventory = !order.isInventoryRestored;
+    const restoreCoupon = !order.isCouponRestored;
+    await mongoose.connection.transaction(async session => {
+        order.orderStatus = "Cancelled";
+        order.cancelledAt = order.cancelledAt || new Date();
+        order.cancellationReason = (reason && String(reason).trim()) ? String(reason).trim() : "Cancelled by user";
+        order.cancellationInitiator = ["buyer", "seller", "admin"].includes(initiator) ? initiator : "buyer";
 
-    // Payment / Simulated Refund
-    if (order.paymentStatus === "Paid") {
-        order.paymentStatus = "Refunded";
-        order.refundedAt = new Date();
-        order.refundTransactionId = `REF_CAN_${Date.now()}_${crypto.randomBytes(3).toString("hex").toUpperCase()}`;
-    } else if (order.paymentMethod === "Cash on Delivery" || order.paymentMethod === "COD") {
-        order.paymentStatus = "Refunded";
-    }
-
-    // Idempotent Inventory & Sold Counter Restoration
-    if (!order.isInventoryRestored && Array.isArray(order.items)) {
-        for (const item of order.items) {
-            if (item && item.product) {
-                const prodId = item.product._id || item.product;
-                await Product.findByIdAndUpdate(prodId, {
-                    $inc: { stock: item.quantity, sold: -item.quantity }
-                }).catch(() => {});
-            }
+        // Payment / Simulated Refund
+        if (order.paymentStatus === "Paid") {
+            order.paymentStatus = "Refunded";
+            order.refundedAt = new Date();
+            order.refundTransactionId = `REF_CAN_${Date.now()}_${crypto.randomBytes(3).toString("hex").toUpperCase()}`;
+        } else if (order.paymentMethod === "Cash on Delivery" || order.paymentMethod === "COD") {
+            order.paymentStatus = "Refunded";
         }
-        order.isInventoryRestored = true;
-    }
 
-    // Idempotent Coupon Restoration
-    if (order.coupon && order.coupon.code && !order.isCouponRestored) {
-        await Coupon.updateOne(
-            { code: order.coupon.code, usedCount: { $gt: 0 } },
-            {
-                $inc: { usedCount: -1 },
-                $pull: { usedBy: { order: order._id } }
+        // Idempotent Inventory & Sold Counter Restoration
+        if (restoreInventory && Array.isArray(order.items)) {
+            for (const item of order.items) {
+                if (item && item.product) {
+                    const prodId = item.product._id || item.product;
+                    await Product.findByIdAndUpdate(prodId, {
+                        $inc: { stock: item.quantity, sold: -item.quantity },
+                        $push: { movements: { $each:[{at:new Date(), reason:order.orderStatus === "Cancelled" ? "Cancellation" : "Return", change:item.quantity}], $slice:-50 } }
+                    }, { session });
+                }
             }
-        ).catch(() => {});
-        order.isCouponRestored = true;
-    }
+            order.isInventoryRestored = true;
+        }
 
-    await order.save();
+        // Idempotent Coupon Restoration
+        if (order.coupon && order.coupon.code && restoreCoupon) {
+            await Coupon.updateOne(
+                { code: order.coupon.code, "usedBy.order": order._id, usedCount: { $gt: 0 } },
+                {
+                    $inc: { usedCount: -1 },
+                    $pull: { usedBy: { order: order._id } }
+                }, { session }
+            );
+            order.isCouponRestored = true;
+        }
+
+        await order.save({ session });
+    });
 
     // --- Phase 10: In-App Notifications for Order Cancellation ---
     try {
@@ -206,29 +212,34 @@ async function performReturnApproval(order, { adminComment = "Return approved up
         throw new Error(`Order return status must be 'Return Requested' to approve (current: '${order.returnStatus}').`);
     }
 
-    order.returnStatus = "Return Approved";
-    order.returnedAt = new Date();
-    order.returnAdminComment = (adminComment && String(adminComment).trim()) ? String(adminComment).trim() : "Return approved upon review";
+    // Each driver retry must use the original restoration state.
+    const restoreInventory = !order.isInventoryRestored;
+    await mongoose.connection.transaction(async session => {
+        order.returnStatus = "Return Approved";
+        order.returnedAt = new Date();
+        order.returnAdminComment = (adminComment && String(adminComment).trim()) ? String(adminComment).trim() : "Return approved upon review";
 
-    // Issue simulated refund
-    order.paymentStatus = "Refunded";
-    order.refundedAt = new Date();
-    order.refundTransactionId = `REF_RET_${Date.now()}_${crypto.randomBytes(3).toString("hex").toUpperCase()}`;
+        // Issue simulated refund
+        order.paymentStatus = "Refunded";
+        order.refundedAt = new Date();
+        order.refundTransactionId = `REF_RET_${Date.now()}_${crypto.randomBytes(3).toString("hex").toUpperCase()}`;
 
-    // Restore inventory
-    if (!order.isInventoryRestored && Array.isArray(order.items)) {
-        for (const item of order.items) {
-            if (item && item.product) {
-                const prodId = item.product._id || item.product;
-                await Product.findByIdAndUpdate(prodId, {
-                    $inc: { stock: item.quantity, sold: -item.quantity }
-                }).catch(() => {});
+        // Restore inventory
+        if (restoreInventory && Array.isArray(order.items)) {
+            for (const item of order.items) {
+                if (item && item.product) {
+                    const prodId = item.product._id || item.product;
+                    await Product.findByIdAndUpdate(prodId, {
+                        $inc: { stock: item.quantity, sold: -item.quantity },
+                        $push: { movements: { $each:[{at:new Date(), reason:order.orderStatus === "Cancelled" ? "Cancellation" : "Return", change:item.quantity}], $slice:-50 } }
+                    }, { session });
+                }
             }
+            order.isInventoryRestored = true;
         }
-        order.isInventoryRestored = true;
-    }
 
-    await order.save();
+        await order.save({ session });
+    });
 
     // --- Phase 10: In-App Notifications for Return Approval ---
     try {

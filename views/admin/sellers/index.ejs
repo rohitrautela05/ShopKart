@@ -142,6 +142,12 @@
                                             <!-- Actions -->
                                             <td class="py-3.5 px-4 text-right whitespace-nowrap">
                                                 <div class="flex items-center justify-end gap-1.5">
+                                                    <% if (s.approvalPending) { %>
+                                                    <form method="post" action="/api/admin/sellers/<%= s._id %>/approve">
+                                                        <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                                                        <button class="text-green-700 font-bold">Approve</button>
+                                                    </form>
+                                                    <% } %>
                                                     <a href="/api/admin/sellers/<%= s._id %>" class="px-3 py-1.5 bg-blue-50 hover:bg-blue-100 text-blue-700 text-xs font-bold rounded-xl transition flex items-center gap-1.5">
                                                         <i class="fa-solid fa-eye text-xs"></i>
                                                         <span>View Catalog</span>

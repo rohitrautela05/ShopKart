@@ -79,16 +79,13 @@ const buyerSchema = new Schema({
                 required: false,
             }
         }
-    ],
-    orderProcessingLock: {
-        type: Boolean,
-        default: false
-    }
+    ]
 });
 
 const Buyer = User.discriminator('buyer', buyerSchema);
 
 const sellerSchema = new Schema({
+    approvalPending: Boolean,
     products: [
         {
             type: Schema.Types.ObjectId,

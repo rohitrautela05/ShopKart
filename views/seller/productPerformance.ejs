@@ -210,7 +210,7 @@
                                         <div>&#8377;<%= Number(p.price || 0).toLocaleString('en-IN') %></div>
                                         <% if (p.discountPercentage > 0) { %>
                                             <span class="inline-block mt-0.5 text-[10px] font-bold text-rose-600 bg-rose-50 px-1.5 py-0.5 rounded">
-                                                -<%= p.discountPercentage %>% Off
+                                                -<%= Number(p.discountPercentage.toFixed(2)) %>% Off
                                             </span>
                                         <% } %>
                                     </td>

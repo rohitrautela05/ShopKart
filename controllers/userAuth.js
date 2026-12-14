@@ -53,7 +53,7 @@ module.exports.registerUser = asyncWrapper(async (req, res, next) => {
 
         let user;
         if (assignedRole === "seller") {
-            user = new Seller(userData);
+            user = new Seller({ ...userData, approvalPending: process.env.REQUIRE_SELLER_APPROVAL === "true" });
         } else {
             user = new Buyer(userData);
         }

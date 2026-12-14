@@ -165,6 +165,17 @@ router.get("/orders", isLoggedIn, async (req, res) => {
     }
 });
 
+router.get("/orders/:id/invoice.pdf", isLoggedIn, async (req, res) => {
+    const order = mongoose.isObjectIdOrHexString(req.params.id) && await Order.findOne({
+        _id:req.params.id, buyer:req.session.user._id
+    }).populate("items.product", "title");
+    if (!order) return res.sendStatus(404);
+    const pdf = require("../services/invoice")(order);
+    res.attachment("ShopKart-" + order._id + ".pdf");
+    pdf.pipe(res);
+    pdf.end();
+});
+
 // Buyer Order Cancellation
 router.post("/orders/:id/cancel", isLoggedIn, async (req, res) => {
     const isJson = req.xhr || (req.headers.accept && req.headers.accept.includes("json"));

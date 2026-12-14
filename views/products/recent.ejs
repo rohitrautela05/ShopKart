@@ -1,0 +1,16 @@
+<% layout("./boilerplate/boilerplate.ejs") -%>
+<main class="max-w-5xl mx-auto px-5 py-10">
+  <a href="/api/products" class="text-blue-700">Back to shopping</a>
+  <h1 class="text-3xl font-bold my-6">Recently viewed</h1>
+  <% if (!products.length) { %><p>Your last ten products will appear here as you browse.</p><% } %>
+  <div class="grid grid-cols-2 md:grid-cols-4 gap-5">
+    <% for (const p of products) { %>
+      <a class="border border-gray-200 rounded-xl p-4 hover:shadow-md" href="/api/products/<%= p._id %>">
+        <% if (p.image?.length) { %><img class="w-full aspect-square object-contain" loading="lazy" src="<%= p.image[0].url %>" alt=""><% } %>
+        <h2 class="font-semibold my-2"><%= p.title %></h2>
+        <p>&#8377;<%= (p.discountPrice ?? p.price).toLocaleString("en-IN") %></p>
+        <% if (!p.stock) { %><small>Out of stock</small><% } %>
+      </a>
+    <% } %>
+  </div>
+</main>

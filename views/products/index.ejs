@@ -11,6 +11,7 @@
                     Latest Collection
                 </span>
             </h2>
+            <a class="mt-3 text-blue-700 underline" href="/api/products/recent">Recently viewed</a>
             <p class="mt-4 text-gray-500 max-w-2xl text-center text-sm md:text-base font-medium">
                 Browse through our wide range of premium products on ShopKart.
             </p>
@@ -30,7 +31,8 @@
                         <span class="absolute inset-y-0 left-0 flex items-center pl-3 pointer-events-none text-gray-400">
                             <i class="fa-solid fa-search text-xs"></i>
                         </span>
-                        <input type="text" name="q" value="<%= (typeof currentFilters !== 'undefined' && currentFilters.q) ? currentFilters.q : '' %>" placeholder="Title, category, keyword..." aria-label="Search catalog products" class="w-full pl-9 pr-3 py-2 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:bg-white transition" />
+                        <datalist id="suggestions"></datalist>
+                        <input type="text" list="suggestions" name="q" value="<%= (typeof currentFilters !== 'undefined' && currentFilters.q) ? currentFilters.q : '' %>" placeholder="Title, category, keyword..." aria-label="Search catalog products" class="w-full pl-9 pr-3 py-2 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:bg-white transition" />
                     </div>
                 </div>
 
@@ -149,9 +151,9 @@
                     <% for (let recProduct of recommendedProducts) { %>
                         <div class="group bg-white rounded-2xl p-4 shadow-xs hover:shadow-lg transition-all border border-gray-100 flex flex-col justify-between">
                             <a href="/api/products/<%= recProduct._id %>" class="block aspect-square w-full bg-gray-50 rounded-xl overflow-hidden mb-3 p-3 flex items-center justify-center">
-                                <img src="<%= (recProduct.image && recProduct.image.length > 0 && recProduct.image[0].url) ? recProduct.image[0].url : 'https://ui-avatars.com/api/?name=' + encodeURIComponent(recProduct.title) + '&background=random&color=fff&size=512' %>" 
+                                <img loading="lazy" decoding="async" onload="this.classList.remove('animate-pulse','bg-gray-100')" src="<%= (recProduct.image && recProduct.image.length > 0 && recProduct.image[0].url) ? recProduct.image[0].url : 'https://ui-avatars.com/api/?name=' + encodeURIComponent(recProduct.title) + '&background=random&color=fff&size=512' %>"
                                      alt="<%= recProduct.title %>"
-                                     class="max-w-full max-h-full object-contain mix-blend-multiply group-hover:scale-105 transition-transform duration-300">
+                                     class="animate-pulse bg-gray-100 max-w-full max-h-full object-contain mix-blend-multiply group-hover:scale-105 transition-transform duration-300">
                             </a>
                             <div>
                                 <span class="text-[10px] font-bold tracking-wider text-blue-600 uppercase"><%= recProduct.category || 'General' %></span>
@@ -166,7 +168,7 @@
                                     </div>
                                 <% } %>
                                 <div class="mt-2 flex items-center justify-between">
-                                    <span class="text-sm font-black text-gray-900">&#8377;<%= (recProduct.discountPrice || recProduct.price || 0).toLocaleString('en-IN') %></span>
+                                    <span class="text-sm font-black text-gray-900">&#8377;<%= (recProduct.discountPrice ?? recProduct.price ?? 0).toLocaleString('en-IN') %></span>
                                     <a href="/api/products/<%= recProduct._id %>" class="text-xs font-bold text-blue-600 hover:text-blue-700">View &rarr;</a>
                                 </div>
                             </div>
@@ -210,7 +212,7 @@
 
                         <a href="/api/products/<%= product._id %>" class="block w-full h-full flex items-center justify-center">
                             <!-- Safe Image Fallback Logic -->
-                            <img 
+                            <img loading="lazy" decoding="async" onload="this.classList.remove('animate-pulse','bg-gray-100')"
                                 src="<%= (product.image && product.image.length > 0 && product.image[0].url) ? product.image[0].url : 'https://ui-avatars.com/api/?name=' + encodeURIComponent(product.title) + '&background=random&color=fff&size=512' %>" 
                                 alt="<%= product.title %>" 
                                 class="max-w-full max-h-full object-contain mix-blend-multiply group-hover:scale-110 transition-transform duration-700 ease-out"
@@ -257,14 +259,14 @@
                         <!-- Price and Action Button -->
                         <div class="mt-auto flex items-end justify-between pt-4 border-t border-gray-100">
                             <div class="flex flex-col">
-                                <% if (product.discountPercentage > 0 && product.discountPrice) { %>
+                                <% if (product.discountPercentage > 0 && product.discountPrice != null) { %>
                                     <!-- Discounted Price Display -->
                                     <div class="flex items-center gap-2">
                                         <span class="text-2xl font-black text-emerald-600">
                                             &#8377;<%= product.discountPrice.toLocaleString("en-IN") %>
                                         </span>
                                         <span class="bg-red-100 text-red-600 font-bold text-[10px] px-1.5 py-0.5 rounded">
-                                            <%= product.discountPercentage %>% OFF
+                                            <%= Number(product.discountPercentage.toFixed(2)) %>% OFF
                                         </span>
                                     </div>
                                     <span class="text-xs text-gray-400 line-through">
@@ -335,3 +337,23 @@
 
     </div>
 </div>
+<script>
+(() => {
+    const field = document.querySelector('input[list="suggestions"]');
+    const suggestions = document.getElementById("suggestions");
+    let timer;
+    field.addEventListener("input", () => {
+        clearTimeout(timer);
+        suggestions.replaceChildren();
+        const term = field.value;
+        if (term.trim().length < 2) return;
+        timer = setTimeout(async () => {
+            try {
+                const response = await fetch("/api/products/suggestions?q=" + encodeURIComponent(term));
+                const titles = await response.json();
+                if (field.value === term) suggestions.replaceChildren(...titles.map(t => new Option(t,t)));
+            } catch { /* The standard search form works without suggestions. */ }
+        }, 300);
+    });
+})();
+</script>

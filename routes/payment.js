@@ -10,6 +10,13 @@ router.use(isLoggedIn, isBuyer);
 router.get("/", controllers.renderCheckoutPage);
 router.get("/checkout", controllers.renderCheckoutPage);
 
+router.get("/delivery/:pin", (req,res) => {
+    const {pin} = req.params;
+    const map = (process.env.DELIVERY_DAYS || "").split(",").map(pair => pair.trim().split(":"));
+    const days = Number(map.find(([code]) => code === pin)?.[1]);
+    res.json({days:Number.isInteger(days) && days > 0 ? days : null});
+});
+
 // 2. Buy Now Trigger
 router.get("/buy/:id", controllers.buyNow);
 router.post("/buy/:id", controllers.buyNow);

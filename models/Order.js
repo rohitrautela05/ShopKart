@@ -2,6 +2,7 @@ const mongoose = require("mongoose");
 const { Schema } = mongoose;
 
 const orderSchema = new Schema({
+    deliveredAt: Date,
     buyer: {
         type: Schema.Types.ObjectId,
         ref: "User",
@@ -10,6 +11,10 @@ const orderSchema = new Schema({
 
     items: [
         {
+            unitCost: Number,
+            seller: Schema.Types.ObjectId,
+            title: String,
+            fulfillment: { type: String, enum: ["Placed", "Packed", "Shipped", "Delivered"] },
             product: {
                 type: Schema.Types.ObjectId,
                 ref: "Product",
@@ -152,7 +157,13 @@ const orderSchema = new Schema({
         default: false
     }
 
-}, { timestamps: true });
+}, { timestamps: true, optimisticConcurrency: true });
+
+orderSchema.pre("validate", function () {
+    if (this.orderStatus === "Delivered" && !this.deliveredAt) {
+        this.deliveredAt = this.isModified("orderStatus") ? new Date() : (this.updatedAt || this.createdAt);
+    }
+});
 
 // Database Indexes
 // 1. Accelerates buyer order history: Order.find({ buyer }).sort({ createdAt: -1 })

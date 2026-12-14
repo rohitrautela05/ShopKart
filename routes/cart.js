@@ -63,16 +63,12 @@ router.get("/", isLoggedIn, isBuyer, async (req, res) => {
 
             if (modified || validItems.length !== cart.items.length) {
                 cart.items = validItems;
-                await Cart.findByIdAndUpdate(cart._id, {
-                    items: validItems.map(vi => ({
-                        product: vi.product._id || vi.product,
-                        quantity: vi.quantity || 1
-                    }))
-                });
+                await cart.save();
             }
         }
 
-        res.render("user/Cart/userCarts.ejs", { buyer });
+        const pricing = await require("../utility/pricing").calculateOrderPricing({items:cart?.items || []});
+        res.render("user/Cart/userCarts.ejs", { buyer, pricing });
     } catch (err) {
         console.error("Cart retrieval error:", err);
         req.flash("error", "Could not load your cart");
@@ -172,6 +168,25 @@ router.post("/:id", isLoggedIn, isBuyer, async (req, res) => {
     }
 });
 
+router.post("/:itemId/save", isLoggedIn, isBuyer, async (req, res) => {
+    const moved = await mongoose.connection.transaction(async session => {
+        const buyer = await Buyer.findById(req.session.user._id).session(session);
+        const cart = await Cart.findById(buyer.cart).session(session);
+        const line = cart?.items.id(req.params.itemId);
+        if (!line) return false;
+        const list = await Wishlist.findById(buyer.wishlist).session(session) || new Wishlist({ user: buyer._id });
+        list.items.addToSet(line.product);
+        buyer.wishlist = list._id;
+        line.deleteOne();
+        await list.save({ session });
+        await buyer.save({ session });
+        await cart.save({ session });
+        return true;
+    });
+    req.flash(moved ? "success" : "error", moved ? "Saved to wishlist." : "Cart item has changed.");
+    res.redirect("/api/cart");
+});
+
 // 3. Update Cart Item Quantity (+ / - or direct input)
 router.post("/:itemId/quantity", isLoggedIn, isBuyer, async (req, res) => {
     try {
@@ -206,7 +221,11 @@ router.post("/:itemId/quantity", isLoggedIn, isBuyer, async (req, res) => {
             return res.redirect("/api/cart");
         }
 
-        const maxStock = item.product.stock || 1;
+        const maxStock = item.product.stock ?? 0;
+        if (maxStock <= 0) {
+            req.flash("error", "Out of stock. Remove this item or save it for later.");
+            return res.redirect("/api/cart");
+        }
         let currentQty = item.quantity || 1;
 
         if (action === "increase") {
