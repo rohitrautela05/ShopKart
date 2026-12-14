@@ -32,9 +32,11 @@ const src=product.image?.[0]?.url;
           <button type="submit" class="primary">Add to cart</button>
         </form>
       <% } else { %><a class="primary" href="<%= link %>">View details</a><% } %>
+      <% if (buyer || !currUser) { %>
       <form method="post" action="/api/products/compare/<%= product._id %>">
         <button title="Compare" aria-label="Compare <%= product.title %>"><i class="fa-solid fa-scale-balanced"></i></button>
       </form>
+      <% } %>
     </div>
   </div>
 </article>

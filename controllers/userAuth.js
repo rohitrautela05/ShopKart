@@ -106,10 +106,11 @@ module.exports.loginUser = async (req, res) => {
             return res.redirect("/api/auth/login");
         }
 
-        let redirectUrl = res.locals.redirectUrl || "/api/products";
+        const home = require("../utility/roleHome")(user.role);
+        let redirectUrl = res.locals.redirectUrl || home;
         delete req.session.redirectUrl;
         if (typeof redirectUrl !== "string" || !redirectUrl.startsWith("/") || redirectUrl.startsWith("//")) {
-            redirectUrl = "/api/products";
+            redirectUrl = home;
         }
 
         if (req.session && typeof req.session.regenerate === "function") {

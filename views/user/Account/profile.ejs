@@ -1,136 +1,38 @@
-<% layout("./boilerplate/boilerplate.ejs") -%>
-
-<div class="min-h-screen w-full bg-gray-50 p-4 grid grid-cols-1 sm:grid-cols-5 gap-6 font-sans">
-    <!-- User Profile & Sidebar -->
-    <aside class="sm:col-span-1 bg-white shadow-md rounded-lg p-6 flex flex-col items-center sm:items-stretch sm:h-screen border">
-        <!-- User Info -->
-        <div class="text-center sm:text-left mb-6 sm:mb-8">
-            <img src="<%= (user.image && user.image.url) ? user.image.url : 'https://ui-avatars.com/api/?name=' + encodeURIComponent(user.name || user.username) + '&background=random&color=fff&size=128' %>" 
-                alt="<%= user.name || user.username %>"
-                onerror="this.src='https://ui-avatars.com/api/?name=<%= encodeURIComponent(user.name || user.username) %>&background=random&color=fff&size=128'"
-                class="w-28 h-28 sm:w-32 sm:h-32 rounded-full border-4 border-green-400 object-cover mx-auto sm:mx-0 mb-4 shadow-sm">
-            <p class="text-green-600 font-semibold text-xs tracking-wide uppercase sm:text-sm">
-                <%= user.role %>
-            </p>
-            <h2 class="text-xl sm:text-2xl font-bold text-gray-800 truncate">
-                <%= user.name || user.username %>
-            </h2>
+<% layout("./boilerplate/boilerplate.ejs")
+const sections = {
+    admin: ["Store management", [
+        ["dashboard","Overview","chart-line"],["orders","Orders and returns","box"],
+        ["products","Products","tags"],["sellers","Sellers","store"],
+        ["users","Users","users"],["reviews","Reviews","star"],
+        ["coupons","Coupons","ticket"],["sales-report","Sales report","chart-column"]
+    ]],
+    seller: ["My store", [
+        ["dashboard","Sales overview","chart-line"],["products","My products","tags"],
+        ["customers","Store orders","box"],["products/add","Add product","plus"],
+        ["discount","Product discounts","percent"],["analytics/products","Product performance","chart-column"]
+    ]],
+    buyer: ["My shopping", [
+        ["user/orders","My orders","box"],["wishlist","Wishlist","heart"],
+        ["addresses","Saved addresses","location-dot"],["support","Order support","headset"]
+    ]]
+};
+const [heading,links] = sections[user.role] || ["Account",[]];
+const base = user.role === "buyer" ? "/api/" : "/api/"+user.role+"/";
+%>
+<div class="account-home">
+    <section class="account-identity">
+        <% if(user.image?.url){ %><img src="<%= user.image.url %>" alt=""><% } %>
+        <div><small><%= user.role %></small><h1><%= user.name || user.username %></h1><p><%= user.email %></p></div>
+        <div class="account-settings">
+            <a href="/api/user/profile/edit">Edit profile</a>
+            <a href="/api/user/profile/change-password">Change password</a>
         </div>
-
-        <!-- Sidebar Links & Settings -->
-        <nav class="w-full flex flex-col space-y-3 mt-2 overflow-y-auto">
-            <hr class="border-gray-200 my-4">
-
-            <h3 class="text-xs font-bold text-gray-400 uppercase tracking-wider mb-1">Account Settings</h3>
-
-            <!-- Edit Profile -->
-            <a href="/api/user/profile/edit" 
-                class="flex items-center gap-3 bg-gray-50 hover:bg-gray-100 text-gray-700 px-4 py-2.5 rounded-xl font-medium transition-all">
-                <i class="fa-solid fa-pen-to-square w-5 text-center"></i> Edit Profile
-            </a>
-
-            <!-- Change Password -->
-            <form action="/api/user/profile/change-password" method="GET" class="w-full m-0">
-                <button type="submit" 
-                    class="w-full flex items-center gap-3 bg-gray-50 hover:bg-gray-100 text-gray-700 px-4 py-2.5 rounded-xl font-medium transition-all cursor-pointer">
-                    <i class="fa-solid fa-rotate w-5 text-center"></i> Change Password
-                </button>
-            </form>
-
-        </nav>
-    </aside>
-
-    <!-- Main Content -->
-    <main class="sm:col-span-4 overflow-y-auto">
-        
-        <!-- Top Header -->
-        <div class="mb-6 m-5">
-            <h1 class="text-2xl sm:text-3xl font-bold text-gray-800">Welcome, <%= user.name || user.username %> Jii</h1>
-            <p class="text-gray-600 mt-2">Manage your account and activities here.</p>
-        </div>
-
-        <!-- Role-Based Main Content Area -->
-        <% if (user.role === 'seller') { %>
-            <!-- Seller Dashboard Grid (No Product Table) -->
-            <div class="mt-4 px-2">
-                <div class="flex items-center justify-between mb-6">
-                    <h3 class="text-xl font-bold text-gray-800">Seller Dashboard Overview</h3>
-                    <a href="/api/seller/products/add" class="bg-blue-600 hover:bg-blue-700 text-white font-bold px-4 py-2.5 rounded-xl text-sm transition-colors shadow-sm flex items-center gap-2">
-                        <i class="fa-solid fa-plus"></i> Add Product
-                    </a>
-                </div>
-                
-                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-                    
-                    <!-- Feature: Your Products -->
-                    <a href="/api/seller/products" class="bg-white p-6 rounded-2xl shadow-sm hover:shadow-md transition-all border border-gray-200 border-l-4 border-l-blue-500 flex flex-col items-center text-center cursor-pointer group">
-                        <div class="text-blue-500 mb-3 group-hover:scale-110 transition-transform"><i class="fa-solid fa-boxes-stacked text-3xl"></i></div>
-                        <h4 class="font-bold text-gray-800">Your Products</h4>
-                        <p class="text-sm text-gray-500 mt-1">Manage, edit, or delete your store listings</p>
-                    </a>
-
-                    <!-- Feature: Orders -->
-                    <a href="/api/seller/customers" class="bg-white p-6 rounded-2xl shadow-sm hover:shadow-md transition-all border border-gray-200 border-l-4 border-l-indigo-500 flex flex-col items-center text-center cursor-pointer group">
-                        <div class="text-indigo-500 mb-3 group-hover:scale-110 transition-transform"><i class="fa-solid fa-receipt text-3xl"></i></div>
-                        <h4 class="font-bold text-gray-800">Store Orders</h4>
-                        <p class="text-sm text-gray-500 mt-1">View and fulfill customer purchase orders</p>
-                    </a>
-
-
-                    <!-- Feature: Discount Coupons -->
-                    <a href="/api/seller/discount" class="bg-white p-6 rounded-2xl shadow-sm hover:shadow-md transition-all border border-gray-200 border-l-4 border-l-yellow-500 flex flex-col items-center text-center cursor-pointer group">
-                        <div class="text-yellow-500 mb-3 group-hover:scale-110 transition-transform"><i class="fa-solid fa-tags text-3xl"></i></div>
-                        <h4 class="font-bold text-gray-800">Discounts</h4>
-                        <p class="text-sm text-gray-500 mt-1">Create promotional discount codes</p>
-                    </a>
-
-                    <!-- Feature: Support -->
-                    <a href="/api/support" class="bg-white p-6 rounded-2xl shadow-sm hover:shadow-md transition-all border border-gray-200 border-l-4 border-l-purple-500 flex flex-col items-center text-center cursor-pointer group">
-                        <div class="text-purple-500 mb-3 group-hover:scale-110 transition-transform"><i class="fa-solid fa-headset text-3xl"></i></div>
-                        <h4 class="font-bold text-gray-800">Support Hub</h4>
-                        <p class="text-sm text-gray-500 mt-1">Get seller assistance and platform help</p>
-                    </a>
-
-                </div>
-            </div>
-        <% } else { %>
-            <!-- Buyer Dashboard -->
-            <div class="mt-4 px-2">
-                <h3 class="text-xl font-bold mb-4 text-gray-800">My Account Overview</h3>
-                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-                    
-                    <!-- Feature: Orders -->
-                    <a href="/api/user/orders" class="bg-white p-6 rounded-2xl shadow-sm hover:shadow-md transition-all border border-gray-200 border-l-4 border-l-green-500 flex flex-col items-center text-center cursor-pointer group">
-                        <div class="text-green-500 mb-3 group-hover:scale-110 transition-transform"><i class="fa-solid fa-box-open text-3xl"></i></div>
-                        <h4 class="font-bold text-gray-800">My Orders</h4>
-                        <p class="text-sm text-gray-500 mt-1">Track, return, or buy things again</p>
-                    </a>
-        
-                    <!-- Feature: Wishlist -->
-                    <a href="/api/wishlist" class="bg-white p-6 rounded-2xl shadow-sm hover:shadow-md transition-all border border-gray-200 border-l-4 border-l-red-500 flex flex-col items-center text-center cursor-pointer group">
-                        <div class="text-red-500 mb-3 group-hover:scale-110 transition-transform"><i class="fa-solid fa-heart text-3xl"></i></div>
-                        <h4 class="font-bold text-gray-800">My Wishlist</h4>
-                        <p class="text-sm text-gray-500 mt-1">View your saved favorite products</p>
-                    </a>
-        
-                    <!-- Feature: Addresses -->
-                    <a href="/api/addresses" class="bg-white p-6 rounded-2xl shadow-sm hover:shadow-md transition-all border border-gray-200 border-l-4 border-l-blue-500 flex flex-col items-center text-center cursor-pointer group">
-                        <div class="text-blue-500 mb-3 group-hover:scale-110 transition-transform"><i class="fa-solid fa-location-dot text-3xl"></i></div>
-                        <h4 class="font-bold text-gray-800">Manage Addresses</h4>
-                        <p class="text-sm text-gray-500 mt-1">Edit delivery addresses and preferences</p>
-                    </a>
-        
-                    
-                    
-                    <!-- Feature: Support -->
-                    <a href="/api/support" class="bg-white p-6 rounded-2xl shadow-sm hover:shadow-md transition-all border border-gray-200 border-l-4 border-l-purple-500 flex flex-col items-center text-center cursor-pointer group">
-                        <div class="text-purple-500 mb-3 group-hover:scale-110 transition-transform"><i class="fa-solid fa-headset text-3xl"></i></div>
-                        <h4 class="font-bold text-gray-800">Customer Support</h4>
-                        <p class="text-sm text-gray-500 mt-1">Get help with your account or orders</p>
-                    </a>
-        
-                </div>
-            </div>
+    </section>
+    <h2><%= heading %></h2>
+    <nav aria-label="<%= heading %>">
+        <% for(const [path,label,icon] of links){ %>
+            <a href="<%= base+path %>"><i aria-hidden="true" class="fa-solid fa-<%= icon %>"></i><%= label %>
+                <i aria-hidden="true" class="fa-solid fa-chevron-right"></i></a>
         <% } %>
-    </main>
+    </nav>
 </div>

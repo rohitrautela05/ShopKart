@@ -70,3 +70,11 @@ test("comparison keeps the selected pair and rejects a third product", async () 
     assert.equal((await addToComparison(req,ids[2])).success,false);
     assert.deepEqual(req.session.comparison,ids.slice(0,2));
 });
+
+test("default landing page matches the account role", () => {
+    const home = require("../utility/roleHome");
+    assert.equal(home("admin"), "/api/admin/dashboard");
+    assert.equal(home("seller"), "/api/seller/dashboard");
+    assert.equal(home("buyer"), "/api/products");
+    assert.equal(home(), "/api/products");
+});

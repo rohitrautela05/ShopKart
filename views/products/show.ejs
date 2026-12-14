@@ -40,7 +40,7 @@
                             <%= product.category || 'General' %>
                         </span>
 
-                        <!-- Compare Action Toggle -->
+                        <% if (!currUser || currUser.role === 'buyer') { %>
                         <% if (typeof isInComparison !== 'undefined' && isInComparison) { %>
                             <form action="/api/products/compare/<%= product._id %>/remove" method="POST" class="m-0">
                                 <button type="submit" class="inline-flex items-center gap-1.5 px-3 py-1.5 bg-purple-50 hover:bg-purple-100 text-purple-700 text-xs font-bold rounded-lg border border-purple-200 transition cursor-pointer" title="Remove from comparison">
@@ -53,6 +53,7 @@
                                     <i class="fa-solid fa-code-compare text-[11px]"></i> Compare
                                 </button>
                             </form>
+                        <% } %>
                         <% } %>
                     </div>
 

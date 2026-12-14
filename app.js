@@ -148,7 +148,7 @@ app.set('view engine', 'ejs');
 app.set('views', path.join(__dirname, 'views'));
 
 app.get("/", (req, res) => {
-    res.redirect("/api/products");
+    res.redirect(require("./utility/roleHome")(req.session.user?.role));
 });
 
 // User Payment

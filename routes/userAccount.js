@@ -17,7 +17,7 @@ const { canCancelOrder, canReturnOrder, performOrderCancellation } = require("..
 router.get("/profile", isLoggedIn, async (req, res, next) => {
     try {
         let currUser = req.session.user;
-        let user = await User.findById(currUser._id).populate("products");
+        let user = await User.findById(currUser._id).select("name username email image role");
         
         res.render("user/Account/profile.ejs", { 
             user: user,
