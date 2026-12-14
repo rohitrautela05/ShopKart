@@ -15,11 +15,11 @@
         </div>
 
         <!-- Form (Using relative path so it works in production) -->
-        <form action="/api/auth/login" method="post" class="space-y-6" onsubmit="const btn = this.querySelector('button[type=submit]'); if (btn) { btn.disabled = true; btn.textContent = 'Signing in...'; }">
+        <form action="/api/auth/login" method="post" class="space-y-6 login-form" onsubmit="const btn = this.querySelector('button[type=submit]'); if (btn) { btn.disabled = true; btn.textContent = 'Signing in...'; }">
             
             <!-- Username -->
             <div class="relative z-0 w-full mb-2 group">
-                <input type="text" name="user[username]" id="userUsername" required
+                <input type="text" name="user[username]" id="userUsername" autocomplete="username" required
                     class="block py-2.5 px-0 w-full text-base text-gray-900 bg-transparent border-0 border-b-2 border-gray-300 appearance-none focus:outline-none focus:ring-0 focus:border-blue-600 peer transition-colors"
                     placeholder=" " />
                 <label for="userUsername"
@@ -30,13 +30,16 @@
 
             <!-- Password -->
             <div class="relative z-0 w-full mb-6 group">
-                <input type="password" name="user[password]" id="userPassword" required
+                <input type="password" name="user[password]" id="userPassword" autocomplete="current-password" required
                     class="block py-2.5 px-0 w-full text-base text-gray-900 bg-transparent border-0 border-b-2 border-gray-300 appearance-none focus:outline-none focus:ring-0 focus:border-blue-600 peer transition-colors"
                     placeholder=" " />
                 <label for="userPassword"
                     class="peer-focus:font-medium absolute text-sm text-gray-500 duration-300 transform -translate-y-6 scale-75 top-3 -z-10 origin-[0] peer-focus:start-0 peer-focus:text-blue-600 peer-placeholder-shown:scale-100 peer-placeholder-shown:translate-y-0 peer-focus:scale-75 peer-focus:-translate-y-6">
                     Password
                 </label>
+                <button type="button" id="toggle-password" aria-controls="userPassword" aria-label="Show password" hidden>
+                    <i class="fa-solid fa-eye" aria-hidden="true"></i>
+                </button>
             </div>
 
             <!-- Submit Button -->
@@ -56,3 +59,4 @@
         
     </div>
 </div>
+<script src="/js/login.js" defer></script>
