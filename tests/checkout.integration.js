@@ -124,6 +124,23 @@ test("checkout on an isolated replica set", async t => {
         };
         try {
             for(const url of ["products/suggestions?q=test","products/categories","products","products/"+a._id,"products/recent","cart","user/orders"]) await request(url);
+            await t.test("comparison and product variants stay separate from browsing history", async () => {
+                await request("products/compare/"+a._id,{},302);
+                await request("products/compare/"+b._id,{},302);
+                const comparison = await request("products/compare");
+                assert.match(comparison,/2\/2/);
+                assert.doesNotMatch(comparison,/Add second product/);
+                await request("products/"+b._id);
+                await Product.updateOne({_id:a._id},{variantGroup:"sample-group",variantLabel:"Original"});
+                const variant = await Product.create({owner,title:"Alternate",price:100,stock:1,variantGroup:"sample-group",variantLabel:"Alternate size"});
+                try {
+                    assert.match(await request("products/"+a._id),/Alternate size/);
+                } finally {
+                    await Product.deleteOne({_id:variant._id});
+                    await Product.updateOne({_id:a._id},{$unset:{variantGroup:1,variantLabel:1}});
+                }
+                await request("products/compare/clear",{},302);
+            });
             await t.test("catalog filters use sale prices and keep one limit across pages", async () => {
                 const extra = await Product.create({owner,title:"Regular",price:900,stock:1});
                 const sale = await request("products?minPrice=850&maxPrice=800&sort=price_asc");
@@ -178,7 +195,8 @@ test("checkout on an isolated replica set", async t => {
             assert.ok((await Buyer.findById(buyerId)).wishlist);
             const seller = await require("../models/User").Seller.create({_id:owner,username:"seller",name:"Seller",email:"seller@example.org",password:"fixture"});
             session.user={_id:String(seller._id),role:"seller",username:"seller",name:"Seller"};
-            for(const url of ["seller/products","seller/orders","seller/reports","seller/products/"+a._id+"/edit"]) await request(url);
+            assert.doesNotMatch(await request("products/"+a._id),/Add to comparison|>Recently Viewed<|> Add to Cart/);
+            for(const url of ["seller/dashboard","seller/products","seller/orders","seller/reports","seller/products/"+a._id+"/edit"]) await request(url);
             assert.match(await request("seller/reports?format=csv"),/pendingSales/);
             const csv="title,description,price,stock,category,sku,variantGroup,variantLabel\nNew item,Description,150,1,New,sku01,Group,Red";
             await request("seller/products/import",{csv},302);
@@ -190,6 +208,11 @@ test("checkout on an isolated replica set", async t => {
             await require("../models/User").Seller.updateOne({_id:owner},{approvalPending:true});
             const admin = await require("../models/User").Admin.create({username:"admin",name:"Admin",email:"admin@example.org",password:"fixture"});
             session.user={_id:String(admin._id),role:"admin",name:"Admin"};
+            await t.test("admin product pages show management links without shopping prompts", async () => {
+                const detail = await request("products/"+a._id);
+                assert.ok(detail.includes("/api/admin/products/"+a._id+"/edit"));
+                assert.doesNotMatch(detail,/Add to comparison|>Recently Viewed<|> Add to Cart|Be the first/);
+            });
             await t.test("render all 14 admin screens", async () => {
                 const screens = ["dashboard","sales-report","products","products/"+a._id+"/edit",
                     "orders","orders/"+placed._id,"reviews","coupons","coupons/new","coupons/"+coupon._id+"/edit",

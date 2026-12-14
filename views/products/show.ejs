@@ -105,10 +105,12 @@
                     </div>
 
                     <!-- Stock alert text is hidden for sellers here since it's displayed below -->
-                    <% if (!currUser || currUser.role !== 'seller') { %>
+                    <% if (currUser?.role === 'admin') { %>
+                        <a href="/api/admin/products/<%= product._id %>/edit" class="text-blue-700 font-semibold">Edit product · <%= product.stock %> in stock</a>
+                    <% } else if (!currUser || currUser.role !== 'seller') { %>
                         <% if (product.stock > 0 && product.stock <= 10) { %>
                             <p class="mt-2 text-sm font-semibold text-amber-600 flex items-center gap-1.5">
-                                <i class="fa-solid fa-triangle-exclamation"></i> Only <%= product.stock %> items left in stock!
+                                <i class="fa-solid fa-triangle-exclamation"></i> Only <%= product.stock %> left in stock
                             </p>
                         <% } else if (product.stock === 0) { %>
                             <p class="mt-2 text-sm font-semibold text-red-600 flex items-center gap-1.5">
@@ -382,13 +384,13 @@
         <% } else { %>
             <div class="text-center py-10 bg-gray-50 rounded-2xl border border-dashed border-gray-300">
                 <i class="fa-regular fa-comment-dots text-4xl text-gray-300 mb-3"></i>
-                <% if (currUser && currUser.role === 'seller') { %>
+                <% if (currUser && (currUser.role !== 'buyer' || !hasPurchased)) { %>
                     <p class="text-gray-500 font-medium">No reviews yet for this product.</p>
                 <% } else { %>
-                    <p class="text-gray-500 font-medium mb-4">No reviews yet. Be the first to share your thoughts!</p>
+                    <p class="text-gray-500 font-medium mb-4">No reviews yet. Verified buyers can share their experience here.</p>
                     <% if (!currUser) { %>
                         <a href="/api/auth/login" class="inline-flex items-center gap-2 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-bold px-5 py-2.5 rounded-xl border border-indigo-200 transition-colors">
-                            <i class="fa-solid fa-arrow-right-to-bracket"></i> Log in to leave a review
+                            <i class="fa-solid fa-arrow-right-to-bracket"></i> Sign in as a buyer
                         </a>
                     <% } %>
                 <% } %>

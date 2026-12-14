@@ -1,509 +1,70 @@
-<% layout("./boilerplate/boilerplate.ejs") -%>
-
-<div class="min-h-screen w-full bg-gray-50 py-8 px-4 sm:px-6 lg:px-8 font-sans">
-    <div class="max-w-7xl mx-auto space-y-8">
-        
-        <!-- Header Section -->
-        <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4 bg-white p-6 rounded-3xl shadow-xs border border-gray-100">
-            <div>
-                <div class="flex items-center gap-2 text-xs font-semibold text-gray-400 mb-1">
-                    <a href="/api/products" class="hover:text-blue-600 transition">Home</a>
-                    <span>/</span>
-                    <a href="/api/seller/products" class="hover:text-blue-600 transition">Seller Portal</a>
-                    <span>/</span>
-                    <span class="text-gray-700 font-bold">Intelligence & Analytics</span>
-                </div>
-                <h1 class="text-2xl sm:text-3xl font-black text-gray-900 tracking-tight flex items-center gap-3">
-                    <span class="w-10 h-10 rounded-2xl bg-blue-600 text-white flex items-center justify-center text-lg shadow-sm">
-                        <i class="fa-solid fa-chart-pie"></i>
-                    </span>
-                    Seller Intelligence Dashboard
-                </h1>
-                <p class="text-xs sm:text-sm text-gray-500 mt-1">
-                    Real-time performance metrics, sales velocity, inventory health, and lifecycle analytics for <span class="font-bold text-gray-700"><%= currUser ? (currUser.name || currUser.username) : 'Your Store' %></span>.
-                </p>
-            </div>
-
-            <!-- Quick Action Links -->
-            <div class="flex items-center gap-2.5 flex-wrap">
-                <a href="/api/seller/analytics/products" class="inline-flex items-center gap-1.5 px-4 py-2.5 bg-gray-100 hover:bg-gray-200 text-gray-700 text-xs sm:text-sm font-bold rounded-xl transition-all">
-                    <i class="fa-solid fa-cubes text-gray-500"></i> Product Performance
-                </a>
-                <a href="/api/seller/products" class="inline-flex items-center gap-1.5 px-4 py-2.5 bg-gray-100 hover:bg-gray-200 text-gray-700 text-xs sm:text-sm font-bold rounded-xl transition-all">
-                    <i class="fa-solid fa-boxes-stacked text-gray-500"></i> Manage Inventory
-                </a>
-                <a href="/api/seller/customers" class="inline-flex items-center gap-1.5 px-4 py-2.5 bg-blue-600 hover:bg-blue-700 text-white text-xs sm:text-sm font-bold rounded-xl shadow-md shadow-blue-200 transition-all">
-                    <i class="fa-solid fa-receipt"></i> Orders
-                </a>
-            </div>
-        </div>
-
-        <!-- Date Filter Toolbar -->
-        <div class="bg-white p-5 rounded-2xl shadow-xs border border-gray-100 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-            <!-- Preset Quick Filters -->
-            <div class="flex items-center gap-1.5 overflow-x-auto pb-2 lg:pb-0 scrollbar-none">
-                <span class="text-xs font-bold text-gray-400 uppercase tracking-wider mr-2 shrink-0">Timeframe:</span>
-                <% 
-                    const presets = [
-                        { id: 'today', label: 'Today' },
-                        { id: '7days', label: 'Last 7 Days' },
-                        { id: '30days', label: 'Last 30 Days' },
-                        { id: 'this_month', label: 'This Month' },
-                        { id: 'last_month', label: 'Last Month' }
-                    ];
-                %>
-                <% for (let p of presets) { %>
-                    <a href="/api/seller/dashboard?range=<%= p.id %>" 
-                       class="px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all shrink-0 <%= dateRange.preset === p.id ? 'bg-blue-600 text-white shadow-xs' : 'bg-gray-50 text-gray-600 hover:bg-gray-100' %>">
-                        <%= p.label %>
-                    </a>
-                <% } %>
-            </div>
-
-            <!-- Custom Date Range Form -->
-            <form action="/api/seller/dashboard" method="GET" class="flex items-center gap-2 flex-wrap sm:flex-nowrap">
-                <input type="hidden" name="range" value="custom">
-                <div class="flex items-center gap-1.5 text-xs text-gray-600 bg-gray-50 px-3 py-1.5 rounded-xl border border-gray-200">
-                    <i class="fa-regular fa-calendar text-gray-400"></i>
-                    <input type="date" name="startDate" 
-                           value="<%= dateRange.startDate ? dateRange.startDate.toISOString().slice(0, 10) : '' %>"
-                           class="bg-transparent border-0 text-xs focus:ring-0 p-0 text-gray-700 font-semibold cursor-pointer">
-                    <span class="text-gray-400">to</span>
-                    <input type="date" name="endDate" 
-                           value="<%= dateRange.endDate ? dateRange.endDate.toISOString().slice(0, 10) : '' %>"
-                           class="bg-transparent border-0 text-xs focus:ring-0 p-0 text-gray-700 font-semibold cursor-pointer">
-                </div>
-                <button type="submit" class="px-3.5 py-1.5 bg-gray-900 hover:bg-black text-white text-xs font-bold rounded-xl transition-all cursor-pointer">
-                    Filter
-                </button>
-            </form>
-        </div>
-
-        <!-- Current Active Timeframe Banner -->
-        <div class="flex items-center justify-between text-xs font-semibold text-gray-500 px-2">
-            <span class="flex items-center gap-2">
-                <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
-                Showing real database analytics for: <strong class="text-gray-900"><%= dateRange.label %></strong> (<%= dateRange.daysInPeriod %> day<%= dateRange.daysInPeriod > 1 ? 's' : '' %>)
-            </span>
-            <span>All amounts in INR (&#8377;)</span>
-        </div>
-
-        <!-- ============================================================= -->
-        <!-- CORE KPI CARDS GRID -->
-        <!-- ============================================================= -->
-        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-5">
-            
-            <!-- 1. Net Sales -->
-            <div class="bg-white p-5 rounded-3xl border border-gray-100 shadow-xs flex flex-col justify-between hover:shadow-md transition-shadow">
-                <div class="flex items-center justify-between text-gray-500 mb-2">
-                    <span class="text-xs font-bold uppercase tracking-wider">Net Sales</span>
-                    <span class="w-8 h-8 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center text-sm">
-                        <i class="fa-solid fa-indian-rupee-sign"></i>
-                    </span>
-                </div>
-                <div>
-                    <div class="text-2xl sm:text-3xl font-black text-emerald-600 tracking-tight">
-                        &#8377;<%= kpis.netSales.toLocaleString('en-IN') %>
-                    </div>
-                    <div class="text-[11px] text-gray-400 mt-1 font-medium flex items-center justify-between">
-                        <span>Gross: &#8377;<%= kpis.grossSales.toLocaleString('en-IN') %></span>
-                        <span>Disc: -&#8377;<%= kpis.totalDiscounts.toLocaleString('en-IN') %></span>
-                    </div>
-                </div>
-            </div>
-
-            <!-- 2. Total Orders -->
-            <div class="bg-white p-5 rounded-3xl border border-gray-100 shadow-xs flex flex-col justify-between hover:shadow-md transition-shadow">
-                <div class="flex items-center justify-between text-gray-500 mb-2">
-                    <span class="text-xs font-bold uppercase tracking-wider">Total Orders</span>
-                    <span class="w-8 h-8 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center text-sm">
-                        <i class="fa-solid fa-receipt"></i>
-                    </span>
-                </div>
-                <div>
-                    <div class="text-2xl sm:text-3xl font-black text-gray-900 tracking-tight">
-                        <%= kpis.totalOrders %>
-                    </div>
-                    <div class="text-[11px] text-gray-400 mt-1 font-medium flex items-center justify-between">
-                        <span class="text-emerald-600 font-bold"><%= kpis.activeOrders %> Active</span>
-                        <span class="text-rose-500 font-bold"><%= kpis.cancelledOrders %> Cancelled</span>
-                    </div>
-                </div>
-            </div>
-
-            <!-- 3. Units Sold -->
-            <div class="bg-white p-5 rounded-3xl border border-gray-100 shadow-xs flex flex-col justify-between hover:shadow-md transition-shadow">
-                <div class="flex items-center justify-between text-gray-500 mb-2">
-                    <span class="text-xs font-bold uppercase tracking-wider">Units Sold</span>
-                    <span class="w-8 h-8 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center text-sm">
-                        <i class="fa-solid fa-boxes-packing"></i>
-                    </span>
-                </div>
-                <div>
-                    <div class="text-2xl sm:text-3xl font-black text-gray-900 tracking-tight">
-                        <%= kpis.unitsSold %>
-                    </div>
-                    <div class="text-[11px] text-gray-400 mt-1 font-medium">
-                        Avg <%= kpis.activeOrders > 0 ? (kpis.unitsSold / kpis.activeOrders).toFixed(1) : 0 %> units per active order
-                    </div>
-                </div>
-            </div>
-
-            <!-- 4. Average Order Value (AOV) -->
-            <div class="bg-white p-5 rounded-3xl border border-gray-100 shadow-xs flex flex-col justify-between hover:shadow-md transition-shadow">
-                <div class="flex items-center justify-between text-gray-500 mb-2">
-                    <span class="text-xs font-bold uppercase tracking-wider">Average Order Value</span>
-                    <span class="w-8 h-8 rounded-xl bg-purple-50 text-purple-600 flex items-center justify-center text-sm">
-                        <i class="fa-solid fa-scale-balanced"></i>
-                    </span>
-                </div>
-                <div>
-                    <div class="text-2xl sm:text-3xl font-black text-purple-600 tracking-tight">
-                        &#8377;<%= kpis.aov.toLocaleString('en-IN') %>
-                    </div>
-                    <div class="text-[11px] text-gray-400 mt-1 font-medium">
-                        Calculated from <%= kpis.activeOrders %> active order<%= kpis.activeOrders !== 1 ? 's' : '' %>
-                    </div>
-                </div>
-            </div>
-
-            <!-- 5. Cancellation Rate -->
-            <div class="bg-white p-5 rounded-3xl border border-gray-100 shadow-xs flex flex-col justify-between hover:shadow-md transition-shadow">
-                <div class="flex items-center justify-between text-gray-500 mb-2">
-                    <span class="text-xs font-bold uppercase tracking-wider">Cancellation Rate</span>
-                    <span class="w-8 h-8 rounded-xl bg-rose-50 text-rose-600 flex items-center justify-center text-sm">
-                        <i class="fa-solid fa-ban"></i>
-                    </span>
-                </div>
-                <div>
-                    <div class="text-2xl sm:text-3xl font-black text-rose-600 tracking-tight">
-                        <%= kpis.cancellationRate %>%
-                    </div>
-                    <div class="text-[11px] text-gray-400 mt-1 font-medium">
-                        <%= kpis.cancelledOrders %> cancelled (&#8377;<%= kpis.cancelledAmount.toLocaleString('en-IN') %> lost)
-                    </div>
-                </div>
-            </div>
-
-            <!-- 6. Return Rate -->
-            <div class="bg-white p-5 rounded-3xl border border-gray-100 shadow-xs flex flex-col justify-between hover:shadow-md transition-shadow">
-                <div class="flex items-center justify-between text-gray-500 mb-2">
-                    <span class="text-xs font-bold uppercase tracking-wider">Return Rate</span>
-                    <span class="w-8 h-8 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center text-sm">
-                        <i class="fa-solid fa-rotate-left"></i>
-                    </span>
-                </div>
-                <div>
-                    <div class="text-2xl sm:text-3xl font-black text-amber-600 tracking-tight">
-                        <%= kpis.returnRate %>%
-                    </div>
-                    <div class="text-[11px] text-gray-400 mt-1 font-medium">
-                        <%= kpis.returnApprovedOrders %> approved of <%= kpis.deliveredOrders %> delivered
-                    </div>
-                </div>
-            </div>
-
-            <!-- 7. Refunds Processed -->
-            <div class="bg-white p-5 rounded-3xl border border-gray-100 shadow-xs flex flex-col justify-between hover:shadow-md transition-shadow">
-                <div class="flex items-center justify-between text-gray-500 mb-2">
-                    <span class="text-xs font-bold uppercase tracking-wider">Refunded Amount</span>
-                    <span class="w-8 h-8 rounded-xl bg-orange-50 text-orange-600 flex items-center justify-center text-sm">
-                        <i class="fa-solid fa-money-bill-transfer"></i>
-                    </span>
-                </div>
-                <div>
-                    <div class="text-2xl sm:text-3xl font-black text-gray-800 tracking-tight">
-                        &#8377;<%= kpis.refundedAmount.toLocaleString('en-IN') %>
-                    </div>
-                    <div class="text-[11px] text-gray-400 mt-1 font-medium">
-                        Approved customer return refunds
-                    </div>
-                </div>
-            </div>
-
-            <!-- 8. Inventory Health Summary -->
-            <div class="bg-white p-5 rounded-3xl border border-gray-100 shadow-xs flex flex-col justify-between hover:shadow-md transition-shadow">
-                <div class="flex items-center justify-between text-gray-500 mb-2">
-                    <span class="text-xs font-bold uppercase tracking-wider">Inventory Health</span>
-                    <span class="w-8 h-8 rounded-xl bg-teal-50 text-teal-600 flex items-center justify-center text-sm">
-                        <i class="fa-solid fa-warehouse"></i>
-                    </span>
-                </div>
-                <div>
-                    <div class="text-2xl sm:text-3xl font-black text-gray-900 tracking-tight">
-                        <%= inventoryStats.totalProducts %> Products
-                    </div>
-                    <div class="text-[11px] mt-1 font-bold flex items-center gap-2">
-                        <span class="text-emerald-600"><%= inventoryStats.healthyStockCount %> Healthy</span>
-                        <span class="text-amber-500"><%= inventoryStats.lowStockCount %> Low</span>
-                        <span class="text-red-500"><%= inventoryStats.outOfStockCount %> Out</span>
-                    </div>
-                </div>
-            </div>
-        </div>
-
-        <!-- ============================================================= -->
-        <!-- SALES TREND SECTION (Visual Bar + Table) -->
-        <!-- ============================================================= -->
-        <div class="bg-white p-6 sm:p-8 rounded-3xl border border-gray-100 shadow-xs">
-            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-6 pb-4 border-b border-gray-100">
-                <div>
-                    <h2 class="text-lg sm:text-xl font-bold text-gray-900 flex items-center gap-2">
-                        <i class="fa-solid fa-chart-simple text-blue-600"></i> Sales Trend & Velocity
-                    </h2>
-                    <p class="text-xs text-gray-500 mt-0.5">Chronological sales volume and units across the selected <%= dateRange.daysInPeriod %> day period.</p>
-                </div>
-                <span class="text-xs font-bold bg-blue-50 text-blue-700 px-3 py-1 rounded-full w-fit">
-                    <%= salesTrend.length %> Period Buckets
-                </span>
-            </div>
-
-            <% if (!salesTrend || salesTrend.length === 0) { %>
-                <div class="text-center py-12 text-gray-400 text-sm font-medium">
-                    <i class="fa-regular fa-calendar-xmark text-2xl mb-2 block"></i>
-                    No sales data available for this timeframe.
-                </div>
-            <% } else { %>
-                <!-- Responsive Trend Table with Visual Progress Indicators -->
-                <div class="overflow-x-auto">
-                    <table class="w-full text-left text-xs sm:text-sm">
-                        <thead>
-                            <tr class="text-[11px] font-extrabold uppercase text-gray-400 border-b border-gray-100">
-                                <th class="pb-3 w-32">Date / Bucket</th>
-                                <th class="pb-3 w-44">Sales Trend</th>
-                                <th class="pb-3 text-right">Revenue (&#8377;)</th>
-                                <th class="pb-3 text-right">Units Sold</th>
-                                <th class="pb-3 text-right">Orders</th>
-                            </tr>
-                        </thead>
-                        <tbody class="divide-y divide-gray-50 font-medium">
-                            <% for (let point of salesTrend.slice(-15)) { %>
-                                <tr class="hover:bg-gray-50/70 transition-colors">
-                                    <td class="py-3 text-gray-700 font-bold whitespace-nowrap"><%= point.date %></td>
-                                    <td class="py-3 pr-4">
-                                        <div class="w-full bg-gray-100 rounded-full h-2.5 overflow-hidden">
-                                            <div class="bg-blue-600 h-2.5 rounded-full transition-all duration-300" style="width: <%= point.percentage %>%;"></div>
-                                        </div>
-                                    </td>
-                                    <td class="py-3 text-right font-black <%= point.revenue > 0 ? 'text-gray-900' : 'text-gray-400' %>">
-                                        &#8377;<%= point.revenue.toLocaleString('en-IN') %>
-                                    </td>
-                                    <td class="py-3 text-right <%= point.units > 0 ? 'text-indigo-600 font-bold' : 'text-gray-400' %>">
-                                        <%= point.units %>
-                                    </td>
-                                    <td class="py-3 text-right <%= point.orders > 0 ? 'text-gray-900 font-bold' : 'text-gray-400' %>">
-                                        <%= point.orders %>
-                                    </td>
-                                </tr>
-                            <% } %>
-                        </tbody>
-                    </table>
-                </div>
-            <% } %>
-        </div>
-
-        <!-- ============================================================= -->
-        <!-- TWO COLUMN: TOP PRODUCTS & INVENTORY INTELLIGENCE -->
-        <!-- ============================================================= -->
-        <div class="grid grid-cols-1 lg:grid-cols-12 gap-8">
-            
-            <!-- Left Column: Top Performing Products (7 cols) -->
-            <div class="lg:col-span-7 bg-white p-6 sm:p-8 rounded-3xl border border-gray-100 shadow-xs flex flex-col justify-between">
-                <div>
-                    <div class="flex items-center justify-between mb-5 pb-3 border-b border-gray-100">
-                        <div>
-                            <h2 class="text-base sm:text-lg font-bold text-gray-900 flex items-center gap-2">
-                                <i class="fa-solid fa-trophy text-amber-500"></i> Top-Performing Products
-                            </h2>
-                            <p class="text-xs text-gray-500 mt-0.5">Your highest grossing catalog items during this period.</p>
-                        </div>
-                        <a href="/api/seller/analytics/products" class="text-xs font-bold text-blue-600 hover:text-blue-800 transition">
-                            View All <i class="fa-solid fa-arrow-right text-[10px]"></i>
-                        </a>
-                    </div>
-
-                    <% if (!topProducts || topProducts.length === 0) { %>
-                        <div class="text-center py-10 text-gray-400 text-xs font-medium">
-                            No product sales recorded in this timeframe.
-                        </div>
-                    <% } else { %>
-                        <div class="space-y-3.5">
-                            <% for (let [index, prod] of topProducts.entries()) { %>
-                                <div class="flex items-center justify-between p-3 rounded-2xl bg-gray-50/60 hover:bg-gray-100/70 border border-gray-100/60 transition-all gap-3">
-                                    <div class="flex items-center gap-3 min-w-0">
-                                        <span class="w-6 h-6 rounded-full <%= index === 0 ? 'bg-amber-400 text-amber-950 font-black' : 'bg-gray-200 text-gray-700 font-bold' %> text-xs flex items-center justify-center shrink-0">
-                                            <%= index + 1 %>
-                                        </span>
-                                        <% if (prod.image && prod.image.url) { %>
-                                            <img src="<%= prod.image.url %>" alt="<%= prod.title %>" class="w-10 h-10 rounded-xl object-cover border border-gray-200 shrink-0">
-                                        <% } else { %>
-                                            <div class="w-10 h-10 rounded-xl bg-gray-200 flex items-center justify-center text-gray-400 text-xs shrink-0">
-                                                <i class="fa-regular fa-image"></i>
-                                            </div>
-                                        <% } %>
-                                        <div class="min-w-0">
-                                            <h4 class="text-xs sm:text-sm font-bold text-gray-900 truncate" title="<%= prod.title %>">
-                                                <%= prod.title %>
-                                            </h4>
-                                            <div class="text-[11px] text-gray-400 flex items-center gap-2 mt-0.5">
-                                                <span><%= prod.category %></span>
-                                                <span>•</span>
-                                                <span class="<%= prod.stock <= 5 ? 'text-amber-600 font-bold' : 'text-gray-500' %>"><%= prod.stock %> in stock</span>
-                                            </div>
-                                        </div>
-                                    </div>
-                                    <div class="text-right shrink-0">
-                                        <div class="text-xs sm:text-sm font-black text-emerald-600">
-                                            &#8377;<%= prod.revenue.toLocaleString('en-IN') %>
-                                        </div>
-                                        <div class="text-[11px] text-gray-500 font-medium">
-                                            <%= prod.unitsSold %> sold (<%= prod.orderCount %> orders)
-                                        </div>
-                                    </div>
-                                </div>
-                            <% } %>
-                        </div>
-                    <% } %>
-                </div>
-
-                <div class="mt-6 pt-4 border-t border-gray-100 flex items-center justify-between text-xs text-gray-500">
-                    <span>Ranked by period net revenue</span>
-                    <a href="/api/seller/products/add" class="font-bold text-blue-600 hover:underline">+ List More Products</a>
-                </div>
-            </div>
-
-            <!-- Right Column: Inventory Situation & Stock Intelligence (5 cols) -->
-            <div class="lg:col-span-5 bg-white p-6 sm:p-8 rounded-3xl border border-gray-100 shadow-xs flex flex-col justify-between">
-                <div>
-                    <div class="flex items-center justify-between mb-5 pb-3 border-b border-gray-100">
-                        <div>
-                            <h2 class="text-base sm:text-lg font-bold text-gray-900 flex items-center gap-2">
-                                <i class="fa-solid fa-boxes-stacked text-teal-600"></i> Inventory Situation
-                            </h2>
-                            <p class="text-xs text-gray-500 mt-0.5">Current stock availability across your catalog.</p>
-                        </div>
-                        <span class="text-xs font-black text-gray-800 bg-gray-100 px-2.5 py-1 rounded-full">
-                            <%= inventoryStats.totalStock %> Units
-                        </span>
-                    </div>
-
-                    <div class="space-y-4">
-                        <!-- Healthy Stock -->
-                        <div class="p-4 rounded-2xl bg-emerald-50/70 border border-emerald-100/80 flex items-center justify-between">
-                            <div class="flex items-center gap-3">
-                                <span class="w-9 h-9 rounded-xl bg-emerald-500 text-white flex items-center justify-center text-sm shadow-xs">
-                                    <i class="fa-solid fa-check"></i>
-                                </span>
-                                <div>
-                                    <div class="text-sm font-bold text-gray-900">Healthy Stock</div>
-                                    <div class="text-xs text-gray-500">Products with > 5 units</div>
-                                </div>
-                            </div>
-                            <div class="text-right">
-                                <span class="text-lg font-black text-emerald-700"><%= inventoryStats.healthyStockCount %></span>
-                                <span class="text-xs text-emerald-600 block">listings</span>
-                            </div>
-                        </div>
-
-                        <!-- Low Stock Alert -->
-                        <div class="p-4 rounded-2xl bg-amber-50/70 border border-amber-100/80 flex items-center justify-between">
-                            <div class="flex items-center gap-3">
-                                <span class="w-9 h-9 rounded-xl bg-amber-500 text-white flex items-center justify-center text-sm shadow-xs">
-                                    <i class="fa-solid fa-triangle-exclamation"></i>
-                                </span>
-                                <div>
-                                    <div class="text-sm font-bold text-gray-900">Low Stock Alert</div>
-                                    <div class="text-xs text-gray-500">1 to 5 units remaining</div>
-                                </div>
-                            </div>
-                            <div class="text-right">
-                                <span class="text-lg font-black text-amber-700"><%= inventoryStats.lowStockCount %></span>
-                                <span class="text-xs text-amber-600 block">replenish soon</span>
-                            </div>
-                        </div>
-
-                        <!-- Out of Stock -->
-                        <div class="p-4 rounded-2xl bg-rose-50/70 border border-rose-100/80 flex items-center justify-between">
-                            <div class="flex items-center gap-3">
-                                <span class="w-9 h-9 rounded-xl bg-rose-500 text-white flex items-center justify-center text-sm shadow-xs">
-                                    <i class="fa-solid fa-circle-xmark"></i>
-                                </span>
-                                <div>
-                                    <div class="text-sm font-bold text-gray-900">Out of Stock</div>
-                                    <div class="text-xs text-gray-500">0 units (hidden from buyers)</div>
-                                </div>
-                            </div>
-                            <div class="text-right">
-                                <span class="text-lg font-black text-rose-700"><%= inventoryStats.outOfStockCount %></span>
-                                <span class="text-xs text-rose-600 block">restock now</span>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-
-                <div class="mt-6 pt-4 border-t border-gray-100">
-                    <a href="/api/seller/analytics/products?stockStatus=low" class="w-full flex items-center justify-center gap-2 py-2.5 bg-gray-900 hover:bg-black text-white text-xs font-bold rounded-xl transition-all shadow-xs">
-                        Filter Low Stock Catalog <i class="fa-solid fa-arrow-right text-[10px]"></i>
-                    </a>
-                </div>
-            </div>
-        </div>
-
-        <!-- ============================================================= -->
-        <!-- DISCOUNT & LIFECYCLE BREAKDOWN -->
-        <!-- ============================================================= -->
-        <div class="grid grid-cols-1 md:grid-cols-2 gap-8">
-            
-            <!-- Discount & Coupon Attribution Card -->
-            <div class="bg-white p-6 sm:p-7 rounded-3xl border border-gray-100 shadow-xs space-y-4">
-                <div class="pb-3 border-b border-gray-100">
-                    <h3 class="text-base font-bold text-gray-900 flex items-center gap-2">
-                        <i class="fa-solid fa-tags text-indigo-600"></i> Discount & Coupon Impact
-                    </h3>
-                    <p class="text-xs text-gray-500 mt-0.5">Breakdown of promotional deductions applied to your orders.</p>
-                </div>
-
-                <div class="space-y-3 text-xs sm:text-sm">
-                    <div class="flex items-center justify-between p-3 rounded-xl bg-gray-50">
-                        <span class="text-gray-600 font-medium">Product-Level Discounts</span>
-                        <span class="font-black text-gray-900">&#8377;<%= kpis.productDiscounts.toLocaleString('en-IN') %></span>
-                    </div>
-                    <div class="flex items-center justify-between p-3 rounded-xl bg-gray-50">
-                        <span class="text-gray-600 font-medium">Attributed Coupon Discounts</span>
-                        <span class="font-black text-gray-900">&#8377;<%= kpis.couponDiscounts.toLocaleString('en-IN') %></span>
-                    </div>
-                    <div class="flex items-center justify-between p-3.5 rounded-xl bg-indigo-50/70 border border-indigo-100 font-bold">
-                        <span class="text-indigo-900">Total Promotional Savings Given</span>
-                        <span class="text-indigo-700 text-base font-black">&#8377;<%= kpis.totalDiscounts.toLocaleString('en-IN') %></span>
-                    </div>
-                </div>
-            </div>
-
-            <!-- Cancellation & Return Lifecycle Breakdown -->
-            <div class="bg-white p-6 sm:p-7 rounded-3xl border border-gray-100 shadow-xs space-y-4">
-                <div class="pb-3 border-b border-gray-100">
-                    <h3 class="text-base font-bold text-gray-900 flex items-center gap-2">
-                        <i class="fa-solid fa-arrow-rotate-left text-amber-600"></i> Return & Cancellation Health
-                    </h3>
-                    <p class="text-xs text-gray-500 mt-0.5">Customer dispute and return status breakdown.</p>
-                </div>
-
-                <div class="space-y-3 text-xs sm:text-sm">
-                    <div class="flex items-center justify-between p-3 rounded-xl bg-gray-50">
-                        <span class="text-gray-600 font-medium">Cancelled Orders</span>
-                        <span class="font-black text-rose-600"><%= kpis.cancelledOrders %> orders (&#8377;<%= kpis.cancelledAmount.toLocaleString('en-IN') %>)</span>
-                    </div>
-                    <div class="flex items-center justify-between p-3 rounded-xl bg-gray-50">
-                        <span class="text-gray-600 font-medium">Return Requested (Pending Review)</span>
-                        <span class="font-black text-amber-600"><%= kpis.returnRequestedOrders %> orders</span>
-                    </div>
-                    <div class="flex items-center justify-between p-3 rounded-xl bg-gray-50">
-                        <span class="text-gray-600 font-medium">Return Approved & Refunded</span>
-                        <span class="font-black text-gray-900"><%= kpis.returnApprovedOrders %> orders (&#8377;<%= kpis.refundedAmount.toLocaleString('en-IN') %>)</span>
-                    </div>
-                </div>
-            </div>
-        </div>
-
-    </div>
+<% layout("./boilerplate/boilerplate.ejs")
+const money = n => "₹"+Number(n).toLocaleString("en-IN",{maximumFractionDigits:2});
+const day = d => [d.getFullYear(),String(d.getMonth()+1).padStart(2,"0"),String(d.getDate()).padStart(2,"0")].join("-");
+const presets = [["today","Today"],["7days","7 days"],["30days","30 days"],["this_month","This month"],["last_month","Last month"]];
+const query = new URLSearchParams({range:dateRange.preset,startDate:day(dateRange.startDate),endDate:day(dateRange.endDate)});
+const performance = "/api/seller/analytics/products?"+query;
+%>
+<div class="seller-overview">
+  <header>
+    <div><small>Seller dashboard</small><h1>Store overview</h1></div>
+    <a class="seller-action" href="/api/seller/reports?<%= query %>"><i class="fa-solid fa-chart-line" aria-hidden="true"></i> Sales report</a>
+  </header>
+  <nav aria-label="Reporting period">
+    <% for(const [key,label] of presets){ %>
+      <a href="?range=<%= key %>" <%= dateRange.preset===key?'aria-current=true':'' %>><%= label %></a>
+    <% } %>
+  </nav>
+  <details class="seller-dates" <%= dateRange.preset==="custom"?"open":"" %>>
+    <summary><%= day(dateRange.startDate) %> – <%= day(dateRange.endDate) %> · Change dates</summary>
+    <form method="get">
+      <input type="hidden" name="range" value="custom">
+      <label>From<input type="date" required name="startDate" value="<%= day(dateRange.startDate) %>"></label>
+      <label>To<input type="date" required name="endDate" value="<%= day(dateRange.endDate) %>"></label>
+      <button class="seller-action">Apply dates</button>
+    </form>
+  </details>
+  <div class="seller-metrics">
+    <% for(const [label,value,info] of [
+        ["Delivered sales",money(kpis.deliveredSales),kpis.deliveredOrders+" delivered orders"],
+        ["Pending sales",money(kpis.pendingSales),"Awaiting delivery"],
+        ["Orders",kpis.totalOrders,kpis.cancelledOrders+" cancelled"],
+        ["Units sold",kpis.unitsSold,money(kpis.aov)+" avg. order"]
+    ]){ %>
+      <section><h2><%= label %></h2><strong><%= value %></strong><small><%= info %></small></section>
+    <% } %>
+  </div>
+  <div class="seller-panels">
+    <section>
+      <header><h2>Inventory now</h2><a href="/api/seller/products">Manage</a></header>
+      <% for(const [status,label,count] of [["out","Out of stock",inventoryStats.outOfStockCount],["low","Low stock (1–5 units)",inventoryStats.lowStockCount],["healthy","In stock (6+ units)",inventoryStats.healthyStockCount]]){ %>
+        <a class="seller-row" href="<%= performance %>&stockStatus=<%= status %>"><span><%= label %></span><b><%= count %></b></a>
+      <% } %>
+      <small><%= inventoryStats.totalProducts %> products · <%= inventoryStats.totalStock %> units</small>
+    </section>
+    <section>
+      <header><h2>Top products</h2><a href="<%= performance %>">View all</a></header>
+      <% if(!topProducts.length){ %><p>No sales for this period.</p><% } %>
+      <% for(const item of topProducts){ %>
+        <div class="seller-row"><span><%= item.title %><small><%= item.unitsSold %> sold</small></span><b><%= money(item.revenue) %></b></div>
+      <% } %>
+    </section>
+  </div>
+  <details class="seller-breakdown">
+    <summary>Sales trend</summary>
+    <% if(!salesTrend.length){ %><p>No sales for this period.</p><% } %>
+    <% for(const point of salesTrend){ %>
+      <div class="seller-row">
+        <span><%= point.date %><small><%= point.orders %> orders · <%= point.units %> units</small></span>
+        <meter value="<%= point.revenue>0?point.percentage:0 %>" min="0" max="100" aria-label="Relative sales"></meter>
+        <b><%= money(point.revenue) %></b>
+      </div>
+    <% } %>
+  </details>
+  <details class="seller-breakdown">
+    <summary>Discounts, cancellations and returns</summary>
+    <% for(const [label,value] of [["Gross sales",money(kpis.grossSales)],["Product discounts",money(kpis.productDiscounts)],["Coupon discounts",money(kpis.couponDiscounts)],["Net sales",money(kpis.netSales)],["Cancelled orders",kpis.cancelledOrders+" · "+money(kpis.cancelledAmount)],["Cancellation rate",kpis.cancellationRate+"%"],["Pending returns",kpis.returnRequestedOrders],["Approved returns",kpis.returnApprovedOrders],["Return rate",kpis.returnRate+"%"],["Refunds",money(kpis.refundedAmount)]]){ %>
+      <div class="seller-row"><span><%= label %></span><b><%= value %></b></div>
+    <% } %>
+  </details>
 </div>

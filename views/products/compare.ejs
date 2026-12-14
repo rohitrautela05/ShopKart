@@ -15,7 +15,7 @@
                     <span class="w-10 h-10 rounded-xl bg-purple-600 text-white flex items-center justify-center text-base shadow-sm">
                         <i class="fa-solid fa-code-compare"></i>
                     </span>
-                    Product Comparison
+                    Compare products
                     <span class="text-sm font-bold text-gray-500 bg-gray-200/80 px-2.5 py-1 rounded-full">
                         <%= (products || []).length %>/<%= comparisonLimit %>
                     </span>
@@ -34,7 +34,7 @@
                     </form>
                 <% } %>
                 <a href="/api/products" class="inline-flex items-center gap-2 px-4 py-2.5 bg-white hover:bg-gray-100 text-gray-700 text-xs sm:text-sm font-bold rounded-xl border border-gray-200 transition shadow-xs">
-                    <i class="fa-solid fa-plus"></i> Add More Products
+                    <% if (products.length === 1) { %><i class="fa-solid fa-plus"></i> Add second product<% } else { %>Browse products<% } %>
                 </a>
             </div>
         </div>
@@ -59,7 +59,7 @@
             <!-- Comparison Grid / Table -->
             <div class="bg-white rounded-3xl shadow-sm border border-gray-200 overflow-hidden">
                 <div class="overflow-x-auto">
-                    <table class="w-full text-left border-collapse min-w-[700px]">
+                    <table aria-label="Product comparison" class="compare-pair w-full text-left border-collapse min-w-[700px]">
                         <thead>
                             <tr class="border-b border-gray-100 bg-gray-50/50">
                                 <th class="w-48 p-5 text-xs font-bold uppercase tracking-wider text-gray-400 align-top">
@@ -67,10 +67,10 @@
                                 </th>
                                 <% for (let p of products) { %>
                                     <th class="p-5 w-64 align-top">
-                                        <div class="flex flex-col h-full justify-between">
+                                        <div class="flex flex-col h-full">
                                             <div class="flex justify-end mb-2">
                                                 <form action="/api/products/compare/<%= p._id %>/remove" method="POST" class="m-0">
-                                                    <button type="submit" class="text-gray-400 hover:text-red-500 p-1 rounded-lg hover:bg-red-50 transition cursor-pointer" title="Remove from comparison" aria-label="Remove <%= p.title %> from comparison">
+                                                    <button type="submit" class="text-gray-600 hover:text-red-500 p-1 w-10 rounded-lg hover:bg-red-50 transition cursor-pointer" title="Remove from comparison" aria-label="Remove <%= p.title %> from comparison">
                                                         <i class="fa-solid fa-xmark text-sm"></i>
                                                     </button>
                                                 </form>
@@ -82,7 +82,7 @@
                                                      class="max-h-36 max-w-full object-contain mix-blend-multiply">
                                             </div>
 
-                                            <a href="/api/products/<%= p._id %>" class="text-sm font-bold text-gray-900 hover:text-blue-600 line-clamp-2 transition leading-tight mb-2">
+                                            <a href="/api/products/<%= p._id %>" class="text-sm font-bold text-gray-900 hover:text-blue-600 line-clamp-2 transition leading-tight mb-2 min-h-[2.5em]">
                                                 <%= p.title %>
                                             </a>
 
@@ -128,9 +128,9 @@
                             
                             <!-- Category Row -->
                             <tr>
-                                <td class="p-5 font-bold text-gray-500 bg-gray-50/30 text-xs uppercase tracking-wider">
+                                <th scope="row" class="p-5 font-bold text-gray-500 bg-gray-50/30 text-xs uppercase tracking-wider">
                                     Category
-                                </td>
+                                </th>
                                 <% for (let p of products) { %>
                                     <td class="p-5 text-gray-800 font-semibold">
                                         <span class="bg-blue-50 text-blue-700 text-xs px-2.5 py-1 rounded-lg font-bold">
@@ -145,9 +145,9 @@
 
                             <!-- Rating Row -->
                             <tr>
-                                <td class="p-5 font-bold text-gray-500 bg-gray-50/30 text-xs uppercase tracking-wider">
+                                <th scope="row" class="p-5 font-bold text-gray-500 bg-gray-50/30 text-xs uppercase tracking-wider">
                                     Customer Rating
-                                </td>
+                                </th>
                                 <% for (let p of products) { %>
                                     <td class="p-5">
                                         <% if (p.averageRating > 0) { %>
@@ -172,9 +172,9 @@
 
                             <!-- Stock Status Row -->
                             <tr>
-                                <td class="p-5 font-bold text-gray-500 bg-gray-50/30 text-xs uppercase tracking-wider">
+                                <th scope="row" class="p-5 font-bold text-gray-500 bg-gray-50/30 text-xs uppercase tracking-wider">
                                     Availability
-                                </td>
+                                </th>
                                 <% for (let p of products) { %>
                                     <td class="p-5">
                                         <% if (p.stock > 10) { %>
@@ -199,9 +199,9 @@
 
                             <!-- Total Sold Row -->
                             <tr>
-                                <td class="p-5 font-bold text-gray-500 bg-gray-50/30 text-xs uppercase tracking-wider">
+                                <th scope="row" class="p-5 font-bold text-gray-500 bg-gray-50/30 text-xs uppercase tracking-wider">
                                     Popularity
-                                </td>
+                                </th>
                                 <% for (let p of products) { %>
                                     <td class="p-5 text-sm text-gray-700 font-medium">
                                         <%= p.sold || 0 %> units sold
@@ -214,9 +214,9 @@
 
                             <!-- Description Row -->
                             <tr>
-                                <td class="p-5 font-bold text-gray-500 bg-gray-50/30 text-xs uppercase tracking-wider">
+                                <th scope="row" class="p-5 font-bold text-gray-500 bg-gray-50/30 text-xs uppercase tracking-wider">
                                     Description
-                                </td>
+                                </th>
                                 <% for (let p of products) { %>
                                     <td class="p-5 text-xs text-gray-600 leading-relaxed">
                                         <p class="line-clamp-4">
@@ -231,9 +231,9 @@
 
                             <!-- Action Row (Add to Cart / Buy Now) -->
                             <tr class="bg-gray-50/50">
-                                <td class="p-5 font-bold text-gray-500 bg-gray-50/30 text-xs uppercase tracking-wider">
+                                <th scope="row" class="p-5 font-bold text-gray-500 bg-gray-50/30 text-xs uppercase tracking-wider">
                                     Actions
-                                </td>
+                                </th>
                                 <% for (let p of products) { %>
                                     <td class="p-5">
                                         <div class="flex flex-col gap-2">

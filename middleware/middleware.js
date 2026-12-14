@@ -34,8 +34,9 @@ module.exports.isLoggedIn = (req, res, next) => {
     let currUser = req.session.user;
     
     if (!currUser) {
-        // FIX: Only save the redirect URL if the user is actually being blocked!
-        req.session.redirectUrl = req.originalUrl;
+        // A sign-in redirect can only return to a page, never resubmit a form.
+        if (req.method === "GET") req.session.redirectUrl = req.originalUrl;
+        else delete req.session.redirectUrl;
         req.flash("error", "You are not logged in");
         return res.redirect("/api/auth/login");
     }
@@ -47,8 +48,8 @@ module.exports.isSeller = (req, res, next) => {
     let currUser = req.session.user;
     // FIX: Check if currUser exists first to prevent app crashes
     if (!currUser || currUser.role !== "seller") {
-        req.flash("error", "You're Not the Seller.");
-        return res.redirect("/api/products");
+        req.flash("error", "This page is for sellers.");
+        return res.redirect(require("../utility/roleHome")(currUser?.role));
     }
     return next();
 };
@@ -57,8 +58,8 @@ module.exports.isBuyer = (req, res, next) => {
     let currUser = req.session.user;
     // FIX: Check if currUser exists first to prevent app crashes
     if (!currUser || currUser.role !== "buyer") {
-        req.flash("error", "You're Not the Buyer.");
-        return res.redirect("/api/products");
+        req.flash("error", "Shopping actions are available to buyer accounts.");
+        return res.redirect(require("../utility/roleHome")(currUser?.role));
     }
     return next();
 };

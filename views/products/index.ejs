@@ -20,7 +20,7 @@ const picks = recommendedProducts.filter(p => !shown.has(String(p._id)));
       <h1><%= f.q ? "Results for “" + f.q + "”" : activeCategory || "All products" %></h1>
       <p><%= totalProducts.toLocaleString("en-IN") %> <%= totalProducts === 1 ? "product" : "products" %><% if (activeCategory && f.q) { %> in <%= activeCategory %><% } %></p>
     </div>
-    <a href="/api/products/recent"><i class="fa-solid fa-clock-rotate-left"></i> Recently viewed</a>
+    <% if (!currUser || buyer) { %><a href="/api/products/recent"><i class="fa-solid fa-clock-rotate-left"></i> Recently viewed</a><% } %>
   </header>
   <form method="get" action="/api/products" class="catalog-form">
     <input type="hidden" name="limit" value="<%= limit %>">

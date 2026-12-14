@@ -106,7 +106,7 @@ module.exports.allProducts = asyncWrapper(async (req, res) => {
             { $skip: (currentPage - 1) * limit }, { $limit: limit },
             { $project: { title:1, image:1, category:1, price:1, discountPrice:1, discountPercentage:1,
                 averageRating:1, reviewCount:1, stock:1 } }]),
-        totalProducts && !sanitizedQuery && currentPage === 1 ? recommendations.getPersonalizedRecommendations(req, { limit: 4 }) : []
+        (!req.session.user || req.session.user.role === "buyer") && totalProducts && !sanitizedQuery && !req.query.category && currentPage === 1 ? recommendations.getPersonalizedRecommendations(req, { limit: 4 }) : []
     ]);
 
     // Construct URL query parameters string excluding 'page' to preserve all filters during pagination
@@ -175,15 +175,15 @@ module.exports.showProduct = asyncWrapper(async (req, res) => {
         return res.redirect("/api/products");
     }
 
-    // Record product to user's recently viewed session history
-    recommendations.recordRecentlyViewed(req, product._id);
+    const shopping = !req.session.user || req.session.user.role === "buyer";
+    if (shopping) recommendations.recordRecentlyViewed(req, product._id);
 
     // Fetch related products and recently viewed products in parallel
-    const [relatedProducts, recentlyViewedProducts, variants] = await Promise.all([
-        product.variantGroup ? Product.find({ owner:product.owner, variantGroup:product.variantGroup })
+    const [variants, relatedProducts, recentlyViewedProducts] = await Promise.all([
+        product.variantGroup ? Product.find({ owner:product.populated('owner') || product.owner, variantGroup:product.variantGroup })
             .select("title variantLabel stock").sort({variantLabel:1}).lean() : [],
-        recommendations.getRelatedProducts(product._id, { category: product.category, limit: 4 }),
-        recommendations.getRecentlyViewedProducts(req, { excludeId: product._id, limit: 6 })
+        shopping ? recommendations.getRelatedProducts(product._id, { category: product.category, limit: 4 }) : [],
+        shopping ? recommendations.getRecentlyViewedProducts(req, { excludeId: product._id, limit: 6 }) : []
     ]);
 
     // Check if current product is already in comparison
