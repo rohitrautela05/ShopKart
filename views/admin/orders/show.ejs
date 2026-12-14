@@ -1,409 +1,58 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Order #<%= String(order._id).slice(-8) %> Details — ShopKart Admin</title>
-    <meta name="csrf-token" content="<%= typeof csrfToken !== 'undefined' ? csrfToken : '' %>">
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.7.2/css/all.min.css" crossorigin="anonymous" />
-    <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
-</head>
-<body class="bg-gray-50/50 text-gray-900 font-sans antialiased">
-    <div class="flex min-h-screen">
-        <!-- Sidebar Navigation -->
-        <%- include("../partials/sidebar.ejs") %>
-
-        <!-- Main Wrapper -->
-        <div class="flex-1 flex flex-col min-w-0">
-            <!-- Header Topbar -->
-            <%- include("../partials/header.ejs", { pageTitle: `Order #${String(order._id).slice(-8)}` }) %>
-
-            <!-- Body Content -->
-            <main class="flex-1 p-4 sm:p-8 space-y-6 max-w-5xl w-full mx-auto">
-                
-                <!-- Breadcrumbs -->
-                <div class="flex items-center gap-2 text-xs font-semibold text-gray-400">
-                    <a href="/api/admin/orders" class="hover:text-blue-600 transition">Orders</a>
-                    <span>/</span>
-                    <span class="text-blue-600 font-bold font-mono">#<%= String(order._id) %></span>
-                </div>
-
-                <!-- Flash Messages -->
-                <% if (typeof error !== 'undefined' && error && error.length) { %>
-                    <div class="p-4 bg-rose-50 border border-rose-200 text-rose-800 rounded-2xl text-sm font-semibold flex items-center gap-2">
-                        <i class="fa-solid fa-circle-exclamation text-rose-500"></i>
-                        <span><%= error %></span>
-                    </div>
-                <% } %>
-                <% if (typeof success !== 'undefined' && success && success.length) { %>
-                    <div class="p-4 bg-emerald-50 border border-emerald-200 text-emerald-800 rounded-2xl text-sm font-semibold flex items-center gap-2">
-                        <i class="fa-solid fa-circle-check text-emerald-500"></i>
-                        <span><%= success %></span>
-                    </div>
-                <% } %>
-
-                <!-- Status Update Action Bar -->
-                <div class="bg-white p-5 sm:p-6 rounded-2xl shadow-xs border border-gray-100 flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
-                    <div>
-                        <span class="text-xs font-bold uppercase tracking-wider text-gray-400 block mb-1">Current Fulfillment State</span>
-                        <div class="flex items-center gap-2.5 flex-wrap">
-                            <span class="inline-flex items-center px-3 py-1 rounded-full text-xs font-black uppercase tracking-wider <%= order.orderStatus === 'Delivered' ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : (order.orderStatus === 'Cancelled' ? 'bg-rose-50 text-rose-700 border border-rose-200' : 'bg-blue-50 text-blue-700 border border-blue-200') %>">
-                                <%= order.orderStatus || 'Placed' %>
-                            </span>
-                            <span class="inline-flex items-center px-3 py-1 rounded-full text-xs font-bold <%= order.paymentStatus === 'Paid' ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : (order.paymentStatus === 'Refunded' ? 'bg-purple-50 text-purple-700 border border-purple-200' : 'bg-amber-50 text-amber-700 border border-amber-200') %>">
-                                Payment: <%= order.paymentStatus %>
-                            </span>
-                            <% if (order.returnStatus && order.returnStatus !== 'None') { %>
-                                <span class="inline-flex items-center px-3 py-1 rounded-full text-xs font-bold <%= order.returnStatus === 'Return Approved' ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : (order.returnStatus === 'Return Rejected' ? 'bg-rose-50 text-rose-700 border border-rose-200' : 'bg-amber-50 text-amber-700 border border-amber-200') %>">
-                                    Return: <%= order.returnStatus %>
-                                </span>
-                            <% } %>
-                        </div>
-                    </div>
-
-                    <!-- Status Transition Form -->
-                    <form action="/api/admin/orders/<%= order._id %>/status?_method=PUT" method="POST" class="flex flex-wrap items-center gap-3 w-full md:w-auto">
-                        <input type="hidden" name="_csrf" value="<%= typeof csrfToken !== 'undefined' ? csrfToken : '' %>">
-                        
-                        <div class="flex items-center gap-2">
-                            <label for="orderStatus" class="text-xs font-bold text-gray-500 uppercase">Fulfillment:</label>
-                            <select name="orderStatus" id="orderStatus" onchange="toggleCancelReason(this.value)" class="px-3 py-2 bg-gray-50 border border-gray-200 rounded-xl text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-blue-500 cursor-pointer">
-                                <option value="Placed" <%= order.orderStatus === 'Placed' ? 'selected' : '' %>>Placed</option>
-                                <option value="Packed" <%= order.orderStatus === 'Packed' ? 'selected' : '' %>>Packed</option>
-                                <option value="Shipped" <%= order.orderStatus === 'Shipped' ? 'selected' : '' %>>Shipped</option>
-                                <option value="Delivered" <%= order.orderStatus === 'Delivered' ? 'selected' : '' %>>Delivered</option>
-                                <option value="Cancelled" <%= order.orderStatus === 'Cancelled' ? 'selected' : '' %>>Cancelled</option>
-                            </select>
-                        </div>
-
-                        <div class="flex items-center gap-2">
-                            <label for="paymentStatus" class="text-xs font-bold text-gray-500 uppercase">Payment:</label>
-                            <select name="paymentStatus" id="paymentStatus" class="px-3 py-2 bg-gray-50 border border-gray-200 rounded-xl text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-blue-500 cursor-pointer">
-                                <option value="Pending" <%= order.paymentStatus === 'Pending' ? 'selected' : '' %>>Pending</option>
-                                <option value="Processing" <%= order.paymentStatus === 'Processing' ? 'selected' : '' %>>Processing</option>
-                                <option value="Paid" <%= order.paymentStatus === 'Paid' ? 'selected' : '' %>>Paid</option>
-                                <option value="Failed" <%= order.paymentStatus === 'Failed' ? 'selected' : '' %>>Failed</option>
-                                <option value="Refunded" <%= order.paymentStatus === 'Refunded' ? 'selected' : '' %>>Refunded</option>
-                            </select>
-                        </div>
-
-                        <div id="cancellationReasonWrapper" class="hidden flex items-center gap-2">
-                            <input type="text" name="cancellationReason" placeholder="Reason for cancellation..." class="px-3 py-2 bg-gray-50 border border-gray-200 rounded-xl text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-rose-500">
-                        </div>
-
-                        <button type="submit" class="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-xl text-xs transition shadow-xs cursor-pointer shrink-0">
-                            Update Order
-                        </button>
-                    </form>
-                </div>
-
-                <script>
-                    function toggleCancelReason(val) {
-                        const wrapper = document.getElementById('cancellationReasonWrapper');
-                        if (wrapper) {
-                            if (val === 'Cancelled') wrapper.classList.remove('hidden');
-                            else wrapper.classList.add('hidden');
-                        }
-                    }
-                </script>
-
-                <!-- Return Request Review Card -->
-                <% if (order.returnStatus && order.returnStatus !== 'None') { %>
-                    <div class="bg-white p-6 rounded-2xl shadow-xs border <%= order.returnStatus === 'Return Requested' ? 'border-amber-200 bg-amber-50/20' : (order.returnStatus === 'Return Approved' ? 'border-emerald-200 bg-emerald-50/20' : 'border-rose-200 bg-rose-50/20') %> space-y-4">
-                        <div class="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-gray-100">
-                            <div class="flex items-center gap-2.5">
-                                <i class="fa-solid fa-arrow-rotate-left <%= order.returnStatus === 'Return Requested' ? 'text-amber-600' : (order.returnStatus === 'Return Approved' ? 'text-emerald-600' : 'text-rose-600') %> text-lg"></i>
-                                <h3 class="font-bold text-gray-900 text-sm">Customer Return Request</h3>
-                            </div>
-                            <span class="px-3 py-1 rounded-full text-xs font-black uppercase tracking-wider <%= order.returnStatus === 'Return Approved' ? 'bg-emerald-100 text-emerald-800' : (order.returnStatus === 'Return Rejected' ? 'bg-rose-100 text-rose-800' : 'bg-amber-100 text-amber-800') %>">
-                                <%= order.returnStatus %>
-                            </span>
-                        </div>
-
-                        <div class="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
-                            <div>
-                                <span class="text-gray-400 font-bold uppercase tracking-wider block mb-1">Customer Reason:</span>
-                                <p class="text-gray-800 font-semibold bg-white p-3 rounded-xl border border-gray-200">
-                                    "<%= order.returnReason || 'No specific reason provided' %>"
-                                </p>
-                            </div>
-                            <div>
-                                <span class="text-gray-400 font-bold uppercase tracking-wider block mb-1">Admin Audit Notes:</span>
-                                <p class="text-gray-800 font-medium bg-white p-3 rounded-xl border border-gray-200">
-                                    <%= order.returnAdminComment || 'Awaiting administrator action.' %>
-                                </p>
-                            </div>
-                        </div>
-
-                        <% if (order.refundTransactionId && order.returnStatus === 'Return Approved') { %>
-                            <div class="bg-emerald-50 p-3 rounded-xl border border-emerald-200 flex items-center justify-between text-xs text-emerald-800">
-                                <span class="font-semibold">Simulated Refund Processed</span>
-                                <span class="font-mono font-bold"><%= order.refundTransactionId %></span>
-                            </div>
-                        <% } %>
-
-                        <!-- Action Form for Pending Return Requests -->
-                        <% if (order.returnStatus === 'Return Requested') { %>
-                            <div class="pt-3 border-t border-gray-100 flex flex-col md:flex-row items-stretch md:items-center justify-between gap-4">
-                                <p class="text-xs text-amber-800 font-medium">
-                                    Approving will automatically mark payment as Refunded, issue simulated refund ID, and restore inventory.
-                                </p>
-                                <div class="flex items-center gap-3">
-                                    <!-- Approve Form -->
-                                    <form action="/api/admin/orders/<%= order._id %>/return-review" method="POST">
-                                        <input type="hidden" name="_csrf" value="<%= typeof csrfToken !== 'undefined' ? csrfToken : '' %>">
-                                        <input type="hidden" name="action" value="approve">
-                                        <input type="hidden" name="adminComment" value="Return verified and approved by admin.">
-                                        <button type="submit" class="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-xl text-xs transition shadow-xs cursor-pointer inline-flex items-center gap-1.5">
-                                            <i class="fa-solid fa-check"></i> Approve Return & Refund
-                                        </button>
-                                    </form>
-
-                                    <!-- Reject Modal Trigger Button -->
-                                    <button type="button" onclick="document.getElementById('rejectReturnModal').classList.remove('hidden')" class="px-4 py-2 bg-white hover:bg-rose-50 text-rose-700 border border-rose-200 hover:border-rose-300 font-bold rounded-xl text-xs transition shadow-xs cursor-pointer inline-flex items-center gap-1.5">
-                                        <i class="fa-solid fa-xmark"></i> Decline Return
-                                    </button>
-                                </div>
-                            </div>
-
-                            <!-- Modal: Decline Return with Reason -->
-                            <div id="rejectReturnModal" class="hidden fixed inset-0 z-50 bg-black/40 backdrop-blur-xs flex items-center justify-center p-4">
-                                <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-gray-100 space-y-4">
-                                    <div class="flex justify-between items-center pb-3 border-b border-gray-100">
-                                        <h3 class="text-base font-bold text-gray-900">Decline Return Request</h3>
-                                        <button type="button" onclick="document.getElementById('rejectReturnModal').classList.add('hidden')" class="text-gray-400 hover:text-gray-600">
-                                            <i class="fa-solid fa-xmark text-lg"></i>
-                                        </button>
-                                    </div>
-                                    <form action="/api/admin/orders/<%= order._id %>/return-review" method="POST" class="space-y-4">
-                                        <input type="hidden" name="_csrf" value="<%= typeof csrfToken !== 'undefined' ? csrfToken : '' %>">
-                                        <input type="hidden" name="action" value="reject">
-                                        <div>
-                                            <label class="block text-xs font-bold uppercase tracking-wider text-gray-700 mb-1">Reason for Declining:</label>
-                                            <textarea name="adminComment" required rows="3" placeholder="Provide feedback to buyer explaining why return was declined..." class="w-full px-3 py-2 bg-gray-50 border border-gray-200 rounded-xl text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-rose-500"></textarea>
-                                        </div>
-                                        <div class="flex items-center justify-end gap-3 pt-2">
-                                            <button type="button" onclick="document.getElementById('rejectReturnModal').classList.add('hidden')" class="px-4 py-2 bg-gray-100 text-gray-700 font-bold text-xs rounded-xl transition">
-                                                Cancel
-                                            </button>
-                                            <button type="submit" class="px-4 py-2 bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs rounded-xl transition shadow-xs">
-                                                Confirm Decline
-                                            </button>
-                                        </div>
-                                    </form>
-                                </div>
-                            </div>
-                        <% } %>
-                    </div>
-                <% } %>
-
-                <!-- Cancellation Audit Card -->
-                <% if (order.orderStatus === 'Cancelled') { %>
-                    <div class="bg-rose-50/40 p-6 rounded-2xl shadow-xs border border-rose-200 space-y-3">
-                        <div class="flex items-center justify-between pb-3 border-b border-rose-100">
-                            <h3 class="font-bold text-rose-900 text-sm flex items-center gap-2">
-                                <i class="fa-solid fa-ban text-rose-600"></i> Cancellation Audit Log
-                            </h3>
-                            <span class="text-xs font-semibold text-rose-700">
-                                Cancelled on <%= order.cancelledAt ? new Date(order.cancelledAt).toLocaleString('en-IN') : 'N/A' %>
-                            </span>
-                        </div>
-                        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 text-xs">
-                            <div>
-                                <span class="text-gray-400 block font-bold uppercase tracking-wider">Cancelled By</span>
-                                <span class="font-bold text-gray-900 capitalize"><%= order.cancellationInitiator || 'User' %></span>
-                            </div>
-                            <div>
-                                <span class="text-gray-400 block font-bold uppercase tracking-wider">Reason</span>
-                                <span class="font-semibold text-gray-800"><%= order.cancellationReason || 'No reason recorded' %></span>
-                            </div>
-                            <div>
-                                <span class="text-gray-400 block font-bold uppercase tracking-wider">Refund Reference</span>
-                                <span class="font-mono text-xs font-bold text-emerald-700"><%= order.refundTransactionId || 'N/A' %></span>
-                            </div>
-                        </div>
-                        <div class="flex items-center gap-4 text-xs pt-2 border-t border-rose-100 text-gray-600">
-                            <span>Inventory Restored: <strong class="<%= order.isInventoryRestored ? 'text-emerald-600' : 'text-amber-600' %>"><%= order.isInventoryRestored ? 'Yes (Restocked)' : 'No' %></strong></span>
-                            <% if (order.coupon && order.coupon.code) { %>
-                                <span>Coupon Restored: <strong class="<%= order.isCouponRestored ? 'text-emerald-600' : 'text-amber-600' %>"><%= order.isCouponRestored ? 'Yes (Rolled back)' : 'No' %></strong></span>
-                            <% } %>
-                        </div>
-                    </div>
-                <% } %>
-
-                <!-- 2-Column Info Cards (Customer & Address + Payment Details) -->
-                <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
-                    <!-- Customer & Shipping Details -->
-                    <div class="bg-white p-6 rounded-2xl shadow-xs border border-gray-100 space-y-4">
-                        <h3 class="text-xs font-bold uppercase tracking-wider text-gray-400 flex items-center gap-2">
-                            <i class="fa-solid fa-user text-blue-600"></i> Customer & Delivery Details
-                        </h3>
-                        <div class="text-sm space-y-2">
-                            <div>
-                                <span class="text-xs text-gray-400 block">Customer Account</span>
-                                <p class="font-bold text-gray-900"><%= (order.buyer && order.buyer.name) ? order.buyer.name : 'Unknown' %> (<%= (order.buyer && order.buyer.username) ? order.buyer.username : 'N/A' %>)</p>
-                                <p class="text-xs text-gray-500"><%= (order.buyer && order.buyer.email) || 'N/A' %></p>
-                            </div>
-                            <div class="pt-2 border-t border-gray-50">
-                                <span class="text-xs text-gray-400 block">Shipping Address (Snapshot)</span>
-                                <p class="font-semibold text-gray-800"><%= order.shippingAddress?.name %></p>
-                                <p class="text-gray-600 text-xs"><%= order.shippingAddress?.address %></p>
-                                <p class="text-gray-600 text-xs"><%= order.shippingAddress?.city %>, <%= order.shippingAddress?.state %> - <%= order.shippingAddress?.zip_code %></p>
-                                <p class="text-gray-600 text-xs">Country: <%= order.shippingAddress?.country || 'India' %></p>
-                                <% if (order.shippingAddress?.mobile_number) { %>
-                                    <p class="text-xs text-blue-600 font-semibold mt-1"><i class="fa-solid fa-phone text-[10px]"></i> <%= order.shippingAddress.mobile_number %></p>
-                                <% } %>
-                            </div>
-                        </div>
-                    </div>
-
-                    <!-- Payment & Transaction Details -->
-                    <div class="bg-white p-6 rounded-2xl shadow-xs border border-gray-100 space-y-4">
-                        <h3 class="text-xs font-bold uppercase tracking-wider text-gray-400 flex items-center gap-2">
-                            <i class="fa-solid fa-credit-card text-emerald-600"></i> Payment & Order Meta
-                        </h3>
-                        <div class="text-sm space-y-3">
-                            <div>
-                                <span class="text-xs text-gray-400 block">Payment Method</span>
-                                <p class="font-bold text-gray-900"><%= order.paymentMethod %></p>
-                            </div>
-                            <div>
-                                <span class="text-xs text-gray-400 block">Transaction Reference</span>
-                                <p class="font-mono text-xs text-gray-700 bg-gray-50 px-2.5 py-1.5 rounded-lg border border-gray-100 inline-block"><%= order.transactionId || 'N/A' %></p>
-                            </div>
-                            <% if (order.maskedCard) { %>
-                                <div>
-                                    <span class="text-xs text-gray-400 block">Card Ending</span>
-                                    <p class="font-mono text-xs text-gray-700"><%= order.maskedCard %></p>
-                                </div>
-                            <% } %>
-                            <% if (order.emiDuration) { %>
-                                <div>
-                                    <span class="text-xs text-gray-400 block">EMI Plan</span>
-                                    <p class="text-xs text-gray-700"><%= order.emiDuration %> Months @ &#8377;<%= order.emiMonthlyAmount %>/mo</p>
-                                </div>
-                            <% } %>
-                            <div class="pt-2 border-t border-gray-50 text-xs text-gray-400">
-                                <span>Order Placed: <%= new Date(order.createdAt).toLocaleString('en-IN') %></span>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-
-                <!-- Items Table -->
-                <div class="bg-white rounded-2xl shadow-xs border border-gray-100 overflow-hidden">
-                    <div class="px-6 py-4 border-b border-gray-100">
-                        <h3 class="text-xs font-bold uppercase tracking-wider text-gray-400 flex items-center gap-2">
-                            <i class="fa-solid fa-basket-shopping text-blue-600"></i> Purchased Items (<%= (order.items && order.items.length) || 0 %>)
-                        </h3>
-                    </div>
-
-                    <div class="overflow-x-auto">
-                        <table class="min-w-full text-left text-sm divide-y divide-gray-100">
-                            <thead class="bg-gray-50/75 text-xs font-bold uppercase tracking-wider text-gray-400">
-                                <tr>
-                                    <th class="py-3 px-6">Product</th>
-                                    <th class="py-3 px-4">Category</th>
-                                    <th class="py-3 px-4">Unit Price</th>
-                                    <th class="py-3 px-4">Quantity</th>
-                                    <th class="py-3 px-6 text-right">Subtotal</th>
-                                </tr>
-                            </thead>
-                            <tbody class="divide-y divide-gray-50">
-                                <% if (order.items && order.items.length > 0) { %>
-                                    <% for (let item of order.items) { %>
-                                        <tr class="hover:bg-gray-50/50 transition">
-                                            <td class="py-3.5 px-6">
-                                                <div class="flex items-center gap-3">
-                                                    <% if (item.product && item.product.image && item.product.image.length > 0 && item.product.image[0].url) { %>
-                                                        <img src="<%= item.product.image[0].url %>" alt="" class="w-10 h-10 rounded-xl object-cover border border-gray-100 bg-gray-50">
-                                                    <% } else { %>
-                                                        <div class="w-10 h-10 rounded-xl bg-gray-100 text-gray-400 flex items-center justify-center text-xs">
-                                                            <i class="fa-solid fa-box"></i>
-                                                        </div>
-                                                    <% } %>
-                                                    <div>
-                                                        <p class="font-bold text-gray-900 text-xs">
-                                                            <%= (item.product && item.product.title) ? item.product.title : 'Product (Deleted)' %>
-                                                        </p>
-                                                        <% if (item.product && item.product._id) { %>
-                                                            <a href="/api/products/<%= item.product._id %>" class="text-[11px] text-blue-600 hover:underline">View Product &rarr;</a>
-                                                        <% } %>
-                                                    </div>
-                                                </div>
-                                            </td>
-                                            <td class="py-3.5 px-4 text-xs text-gray-500">
-                                                <%= (item.product && item.product.category) || 'General' %>
-                                            </td>
-                                            <td class="py-3.5 px-4 font-semibold text-gray-700">
-                                                &#8377;<%= item.price ? item.price.toLocaleString('en-IN') : '0' %>
-                                            </td>
-                                            <td class="py-3.5 px-4 font-bold text-gray-900">
-                                                × <%= item.quantity || 1 %>
-                                            </td>
-                                            <td class="py-3.5 px-6 font-black text-gray-900 text-right">
-                                                &#8377;<%= ((item.price || 0) * (item.quantity || 1)).toLocaleString('en-IN') %>
-                                            </td>
-                                        </tr>
-                                    <% } %>
-                                <% } %>
-                            </tbody>
-                            <tfoot class="bg-gray-50/50 divide-y divide-gray-100">
-                                <% if (order.originalAmount && order.originalAmount > order.totalAmount) { %>
-                                    <tr>
-                                        <td colspan="4" class="py-2.5 px-6 text-right font-medium text-gray-500 text-xs">
-                                            Gross Subtotal:
-                                        </td>
-                                        <td class="py-2.5 px-6 text-right font-semibold text-xs text-gray-700">
-                                            &#8377;<%= order.originalAmount.toLocaleString('en-IN') %>
-                                        </td>
-                                    </tr>
-                                <% } %>
-                                <% if (order.productDiscountAmount && order.productDiscountAmount > 0) { %>
-                                    <tr>
-                                        <td colspan="4" class="py-2 px-6 text-right font-medium text-emerald-600 text-xs">
-                                            Product Discounts:
-                                        </td>
-                                        <td class="py-2 px-6 text-right font-semibold text-xs text-emerald-600">
-                                            - &#8377;<%= order.productDiscountAmount.toLocaleString('en-IN') %>
-                                        </td>
-                                    </tr>
-                                <% } %>
-                                <% if (order.coupon && order.coupon.code && order.coupon.discount > 0) { %>
-                                    <tr class="bg-emerald-50/40">
-                                        <td colspan="4" class="py-2 px-6 text-right font-bold text-emerald-800 text-xs">
-                                            Coupon (<%= order.coupon.code %>):
-                                        </td>
-                                        <td class="py-2 px-6 text-right font-bold text-xs text-emerald-800">
-                                            - &#8377;<%= order.coupon.discount.toLocaleString('en-IN') %>
-                                        </td>
-                                    </tr>
-                                <% } %>
-                                <tr>
-                                    <td colspan="4" class="py-4 px-6 text-right font-bold text-gray-700 text-xs uppercase tracking-wider">
-                                        Total Order Paid:
-                                    </td>
-                                    <td class="py-4 px-6 text-right font-black text-lg text-green-700">
-                                        &#8377;<%= order.totalAmount ? order.totalAmount.toLocaleString('en-IN') : '0' %>
-                                    </td>
-                                </tr>
-                            </tfoot>
-                        </table>
-                    </div>
-                </div>
-
-                <!-- Footer Back Navigation -->
-                <div class="flex items-center justify-between pt-4">
-                    <a href="/api/admin/orders" class="px-5 py-2.5 bg-white border border-gray-200 hover:bg-gray-50 text-gray-700 font-semibold rounded-xl text-xs transition">
-                        &larr; Back to All Orders
-                    </a>
-                    <a href="/api/payment/confirmation/<%= order._id %>" class="px-4 py-2 bg-blue-50 hover:bg-blue-100 text-blue-700 font-bold rounded-xl text-xs transition inline-flex items-center gap-1.5">
-                        <i class="fa-solid fa-receipt text-xs"></i> View Customer Receipt
-                    </a>
-                </div>
-
-            </main>
-        </div>
-    </div>
-</body>
-</html>
+<% layout("admin/partials/shell")
+const address=order.shippingAddress||{};
+const stages=["Placed","Packed","Shipped","Delivered"];
+const furthest=Math.max(stages.indexOf(order.orderStatus),...order.items.map(i=>stages.indexOf(i.fulfillment)));
+const closed=order.orderStatus==="Cancelled"||order.returnStatus==="Return Approved";
+%>
+<%- include("../partials/title",{title:"Order "+ui.id(order._id),subtitle:ui.date(order.createdAt)+" · "+order._id,target:"/api/admin/orders",symbol:"arrow-left",actionLabel:"All orders"}) %>
+<% if(order.returnStatus==="Return Requested"){ %>
+<section class="panel editor">
+  <h2>Review return request</h2><p><%= order.returnReason %></p>
+  <form method="post" action="/api/admin/orders/<%= order._id %>/return-review">
+    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+    <label>Note to buyer<textarea rows="2" name="adminComment" placeholder="Explain your decision"></textarea></label>
+    <div class="actions"><button class="primary" name="action" value="approve" data-confirm="Approve this return, restore inventory and issue a simulated refund?">Approve return</button>
+    <button name="action" value="reject" data-confirm="Decline this return request?">Decline</button></div>
+  </form>
+</section>
+<% } %>
+<div class="split details">
+  <div class="stack">
+    <section class="panel">
+      <div class="panel-title"><h2>Order items</h2><%- include("../partials/badge",{value:order.orderStatus}) %></div>
+      <table><thead><tr><th>Product</th><th>Shipment</th><th>Qty</th><th>Unit price</th><th>Total</th></tr></thead>
+      <tbody><% for(const item of order.items){ %><tr>
+        <td><%= item.title || item.product?.title || "Unavailable" %></td><td><%= closed?order.orderStatus:item.fulfillment||order.orderStatus %></td><td><%= item.quantity %></td><td><%= ui.money(item.price) %></td><td><%= ui.money(item.price*item.quantity) %></td>
+      </tr><% } %></tbody></table>
+      <div class="rank"><span>Subtotal after item discounts</span><strong><%= ui.money(order.subtotalAmount ?? order.items.reduce((sum,i)=>sum+i.price*i.quantity,0)) %></strong></div>
+      <% if(order.coupon?.code){ %><div class="rank"><span>Coupon · <%= order.coupon.code %></span><strong>−<%= ui.money(order.coupon.discount) %></strong></div><% } %>
+      <div class="rank"><strong>Order total</strong><strong><%= ui.money(order.totalAmount) %></strong></div>
+    </section>
+    <section class="panel editor"><h2>Customer and delivery</h2>
+      <%- include("../partials/person",{person:order.buyer}) %>
+      <p><%= [address.name,address.address,address.city,address.state,address.zip_code,address.country,address.mobile_number].filter(Boolean).join(", ") %></p>
+    </section>
+  </div>
+  <div class="stack">
+    <section class="panel editor"><h2>Order status</h2>
+      <div class="inline"><%= order.paymentMethod %><%- include("../partials/badge",{value:order.paymentStatus}) %></div>
+      <% if(order.transactionId){ %><small>Transaction · <%= order.transactionId %></small><% } %>
+      <% if(order.returnStatus && order.returnStatus!=="None"){ %><p><strong><%= order.returnStatus %></strong> · <%= order.returnAdminComment || order.returnReason %></p><% } %>
+      <% if(order.refundTransactionId){ %><small>Simulated refund · <%= order.refundTransactionId %></small><% } %>
+      <% if(closed){ %><p><%= order.cancellationReason || "Inventory restored." %></p><% }else{ %>
+      <form class="stack" action="/api/admin/orders/<%= order._id %>/status?_method=PUT" method="post">
+        <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+        <input type="hidden" name="version" value="<%= order.__v %>">
+        <label>Fulfillment<select name="orderStatus">
+          <% for(const [index,stage] of stages.entries()){ %><option <%= order.orderStatus===stage?"selected":index<furthest?"disabled":"" %>><%= stage %></option><% } %>
+          <% if(furthest<2){ %><option>Cancelled</option><% } %>
+        </select></label>
+        <label id="reason" hidden>Cancellation reason<input name="cancellationReason"></label>
+        <label>Payment<select name="paymentStatus"><% for(const status of ["Pending","Processing","Paid","Failed","Refunded","Refund Received"]){ %><option <%= order.paymentStatus===status?"selected":"" %>><%= status %></option><% } %></select></label>
+        <small>Fulfillment changes apply to all shipments in this order.</small>
+        <button class="primary">Update order</button>
+      </form>
+      <% } %>
+    </section>
+  </div>
+</div>

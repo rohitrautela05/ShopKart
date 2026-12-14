@@ -1,196 +1,24 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Order Management — ShopKart Admin</title>
-    <meta name="csrf-token" content="<%= typeof csrfToken !== 'undefined' ? csrfToken : '' %>">
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.7.2/css/all.min.css" crossorigin="anonymous" />
-    <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
-</head>
-<body class="bg-gray-50/50 text-gray-900 font-sans antialiased">
-    <div class="flex min-h-screen">
-        <!-- Sidebar Navigation -->
-        <%- include("../partials/sidebar.ejs") %>
+<% layout("admin/partials/shell") %>
+<%- include("../partials/title",{title:"Orders",subtitle:totalOrders+" matching records"}) %>
 
-        <!-- Main Wrapper -->
-        <div class="flex-1 flex flex-col min-w-0">
-            <!-- Header Topbar -->
-            <%- include("../partials/header.ejs", { pageTitle: "Marketplace Order Management" }) %>
-
-            <!-- Body Content -->
-            <main class="flex-1 p-4 sm:p-8 space-y-6 max-w-7xl w-full mx-auto">
-                
-                <!-- Flash Messages -->
-                <% if (typeof error !== 'undefined' && error && error.length) { %>
-                    <div class="p-4 bg-rose-50 border border-rose-200 text-rose-800 rounded-2xl text-sm font-semibold flex items-center gap-2">
-                        <i class="fa-solid fa-circle-exclamation text-rose-500"></i>
-                        <span><%= error %></span>
-                    </div>
-                <% } %>
-                <% if (typeof success !== 'undefined' && success && success.length) { %>
-                    <div class="p-4 bg-emerald-50 border border-emerald-200 text-emerald-800 rounded-2xl text-sm font-semibold flex items-center gap-2">
-                        <i class="fa-solid fa-circle-check text-emerald-500"></i>
-                        <span><%= success %></span>
-                    </div>
-                <% } %>
-
-                <!-- Filter Toolbar -->
-                <div class="bg-white p-4 sm:p-5 rounded-2xl shadow-xs border border-gray-100">
-                    <form action="/api/admin/orders" method="GET" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
-                        
-                        <!-- Search by ID or Buyer -->
-                        <div class="lg:col-span-2 relative">
-                            <i class="fa-solid fa-magnifying-glass absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400 text-sm"></i>
-                            <input
-                                type="text"
-                                name="search"
-                                value="<%= typeof searchQuery !== 'undefined' ? searchQuery : '' %>"
-                                placeholder="Search by Order ID, customer name, email..."
-                                class="w-full pl-10 pr-4 py-2 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:bg-white transition"
-                            />
-                        </div>
-
-                        <!-- Order Status Filter -->
-                        <div>
-                            <select name="orderStatus" class="w-full px-3 py-2 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 transition cursor-pointer">
-                                <option value="all">All Order Statuses</option>
-                                <option value="Placed" <%= (typeof selectedOrderStatus !== 'undefined' && selectedOrderStatus === 'Placed') ? 'selected' : '' %>>Placed</option>
-                                <option value="Packed" <%= (typeof selectedOrderStatus !== 'undefined' && selectedOrderStatus === 'Packed') ? 'selected' : '' %>>Packed</option>
-                                <option value="Shipped" <%= (typeof selectedOrderStatus !== 'undefined' && selectedOrderStatus === 'Shipped') ? 'selected' : '' %>>Shipped</option>
-                                <option value="Delivered" <%= (typeof selectedOrderStatus !== 'undefined' && selectedOrderStatus === 'Delivered') ? 'selected' : '' %>>Delivered</option>
-                                <option value="Cancelled" <%= (typeof selectedOrderStatus !== 'undefined' && selectedOrderStatus === 'Cancelled') ? 'selected' : '' %>>Cancelled</option>
-                            </select>
-                        </div>
-
-                        <!-- Payment Status Filter -->
-                        <div>
-                            <select name="paymentStatus" class="w-full px-3 py-2 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 transition cursor-pointer">
-                                <option value="all">All Payment Statuses</option>
-                                <option value="Paid" <%= (typeof selectedPaymentStatus !== 'undefined' && selectedPaymentStatus === 'Paid') ? 'selected' : '' %>>Paid</option>
-                                <option value="Pending" <%= (typeof selectedPaymentStatus !== 'undefined' && selectedPaymentStatus === 'Pending') ? 'selected' : '' %>>Pending</option>
-                                <option value="Failed" <%= (typeof selectedPaymentStatus !== 'undefined' && selectedPaymentStatus === 'Failed') ? 'selected' : '' %>>Failed</option>
-                            </select>
-                        </div>
-
-                        <!-- Submit Button -->
-                        <div class="flex items-center gap-2">
-                            <select name="paymentMethod" class="w-full px-3 py-2 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 transition cursor-pointer">
-                                <option value="all">All Payment Methods</option>
-                                <option value="Card" <%= (typeof selectedPaymentMethod !== 'undefined' && selectedPaymentMethod === 'Card') ? 'selected' : '' %>>Card</option>
-                                <option value="UPI" <%= (typeof selectedPaymentMethod !== 'undefined' && selectedPaymentMethod === 'UPI') ? 'selected' : '' %>>UPI</option>
-                                <option value="EMI" <%= (typeof selectedPaymentMethod !== 'undefined' && selectedPaymentMethod === 'EMI') ? 'selected' : '' %>>EMI</option>
-                                <option value="Cash on Delivery" <%= (typeof selectedPaymentMethod !== 'undefined' && (selectedPaymentMethod === 'Cash on Delivery' || selectedPaymentMethod === 'COD')) ? 'selected' : '' %>>COD</option>
-                            </select>
-                            <button type="submit" class="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white font-semibold rounded-xl text-sm transition shadow-xs cursor-pointer shrink-0">
-                                Filter
-                            </button>
-                        </div>
-                    </form>
-                </div>
-
-                <!-- Orders Table Card -->
-                <div class="bg-white rounded-2xl shadow-xs border border-gray-100 overflow-hidden">
-                    <% if (!orders || orders.length === 0) { %>
-                        <div class="py-16 text-center text-gray-400">
-                            <i class="fa-solid fa-box-open text-4xl text-gray-300 block mb-3"></i>
-                            <h3 class="text-base font-bold text-gray-700">No customer orders found</h3>
-                            <p class="text-xs text-gray-400 mt-1">Orders placed across ShopKart will be listed here.</p>
-                            <% if (typeof searchQuery !== 'undefined' && searchQuery) { %>
-                                <a href="/api/admin/orders" class="inline-block mt-3 px-4 py-1.5 bg-gray-100 hover:bg-gray-200 text-gray-700 text-xs font-semibold rounded-xl transition">
-                                    Clear Filters
-                                </a>
-                            <% } %>
-                        </div>
-                    <% } else { %>
-                        <div class="overflow-x-auto">
-                            <table class="min-w-full text-left text-sm divide-y divide-gray-100">
-                                <thead class="bg-gray-50/75 text-xs font-bold uppercase tracking-wider text-gray-400">
-                                    <tr>
-                                        <th class="py-3.5 px-4">Order Ref</th>
-                                        <th class="py-3.5 px-4">Customer</th>
-                                        <th class="py-3.5 px-4">Date</th>
-                                        <th class="py-3.5 px-4">Items</th>
-                                        <th class="py-3.5 px-4">Amount</th>
-                                        <th class="py-3.5 px-4">Payment</th>
-                                        <th class="py-3.5 px-4">Fulfillment</th>
-                                        <th class="py-3.5 px-4 text-right">Actions</th>
-                                    </tr>
-                                </thead>
-                                <tbody class="divide-y divide-gray-50">
-                                    <% for (let order of orders) { %>
-                                        <tr class="hover:bg-gray-50/50 transition">
-                                            <!-- Order ID -->
-                                            <td class="py-3.5 px-4 font-mono text-xs font-bold text-gray-800">
-                                                #<%= String(order._id).slice(-8) %>
-                                            </td>
-
-                                            <!-- Buyer -->
-                                            <td class="py-3.5 px-4">
-                                                <div class="truncate max-w-[180px]">
-                                                    <p class="font-bold text-gray-900 text-xs truncate">
-                                                        <%= (order.buyer && order.buyer.name) ? order.buyer.name : ((order.buyer && order.buyer.username) ? order.buyer.username : 'Customer') %>
-                                                    </p>
-                                                    <p class="text-[11px] text-gray-400 truncate"><%= (order.buyer && order.buyer.email) || '' %></p>
-                                                </div>
-                                            </td>
-
-                                            <!-- Date -->
-                                            <td class="py-3.5 px-4 text-xs text-gray-500 whitespace-nowrap">
-                                                <%= new Date(order.createdAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }) %>
-                                            </td>
-
-                                            <!-- Items count -->
-                                            <td class="py-3.5 px-4 text-xs text-gray-600 font-medium whitespace-nowrap">
-                                                <%= (order.items && order.items.length) || 0 %> <%= (order.items && order.items.length === 1) ? 'item' : 'items' %>
-                                            </td>
-
-                                            <!-- Amount -->
-                                            <td class="py-3.5 px-4 font-black text-gray-900 whitespace-nowrap">
-                                                &#8377;<%= order.totalAmount ? order.totalAmount.toLocaleString('en-IN') : '0' %>
-                                            </td>
-
-                                            <!-- Payment -->
-                                            <td class="py-3.5 px-4 whitespace-nowrap">
-                                                <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-bold <%= order.paymentStatus === 'Paid' ? 'bg-emerald-50 text-emerald-700' : (order.paymentStatus === 'Failed' ? 'bg-rose-50 text-rose-700' : 'bg-amber-50 text-amber-700') %>">
-                                                    <span class="w-1.5 h-1.5 rounded-full <%= order.paymentStatus === 'Paid' ? 'bg-emerald-500' : (order.paymentStatus === 'Failed' ? 'bg-rose-500' : 'bg-amber-500') %>"></span>
-                                                    <%= order.paymentStatus %> • <%= order.paymentMethod %>
-                                                </span>
-                                            </td>
-
-                                            <!-- Fulfillment Status -->
-                                            <td class="py-3.5 px-4 whitespace-nowrap">
-                                                <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold <%= order.orderStatus === 'Delivered' ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : (order.orderStatus === 'Cancelled' ? 'bg-rose-50 text-rose-700 border border-rose-200' : (order.orderStatus === 'Shipped' ? 'bg-indigo-50 text-indigo-700 border border-indigo-200' : 'bg-blue-50 text-blue-700 border border-blue-200')) %>">
-                                                    <%= order.orderStatus || 'Placed' %>
-                                                </span>
-                                                <% if (order.returnStatus && order.returnStatus !== 'None') { %>
-                                                    <span class="block mt-1 text-[10px] font-black uppercase px-2 py-0.5 rounded text-center <%= order.returnStatus === 'Return Requested' ? 'bg-amber-100 text-amber-800' : (order.returnStatus === 'Return Approved' ? 'bg-emerald-100 text-emerald-800' : 'bg-rose-100 text-rose-800') %>">
-                                                        <%= order.returnStatus %>
-                                                    </span>
-                                                <% } %>
-                                            </td>
-
-                                            <!-- Action -->
-                                            <td class="py-3.5 px-4 text-right whitespace-nowrap">
-                                                <a href="/api/admin/orders/<%= order._id %>" class="px-3 py-1.5 bg-blue-50 hover:bg-blue-100 text-blue-700 font-bold rounded-xl text-xs transition inline-flex items-center gap-1.5">
-                                                    <span>Manage</span> &rarr;
-                                                </a>
-                                            </td>
-                                        </tr>
-                                    <% } %>
-                                </tbody>
-                            </table>
-                        </div>
-
-                        <!-- Server-Side Pagination -->
-                        <div class="p-4 border-t border-gray-100">
-                            <%- include("../partials/pagination.ejs") %>
-                        </div>
-                    <% } %>
-                </div>
-
-            </main>
-        </div>
-    </div>
-</body>
-</html>
+<section class="panel list">
+  <%- include("../partials/filters",{placeholder:"Order ID or customer",filters:[["orderStatus","All stages",["Placed","Packed","Shipped","Delivered","Cancelled"]],["paymentStatus","All payments",["Pending","Processing","Paid","Failed","Refunded","Refund Received"]],["paymentMethod","All methods",["COD","Card","UPI","EMI"]],["returns","All returns",[["requested","Needs review"]]]]}) %>
+  <% if(orders.length){ %>
+  <table>
+    <thead><tr><th scope="col">Order</th><th scope="col">Customer</th><th scope="col">Total</th><th scope="col">Payment</th><th scope="col">Stage</th><th scope="col">Actions</th></tr></thead>
+    <tbody>
+    <% for(const row of orders){ %>
+      <tr>
+        <td><a href="/api/admin/orders/<%= row._id %>"><%= ui.id(row._id) %></a><small><%= ui.date(row.createdAt) %></small></td>
+        <td><%= row.buyer?.name || row.shippingAddress?.name %></td>
+        <td><strong><%= ui.money(row.totalAmount) %></strong></td>
+        <td><%= row.paymentStatus %><small><%= row.paymentMethod %></small></td>
+        <td><%- include("../partials/badge",{value:row.orderStatus}) %><% if(row.returnStatus && row.returnStatus!=="None"){ %><small><%= row.returnStatus %></small><% } %></td>
+        <td><a class="btn" href="/api/admin/orders/<%= row._id %>"><%= row.returnStatus==="Return Requested"?"Review":"View" %></a></td>
+      </tr>
+    <% } %>
+    </tbody>
+  </table>
+  <% } else { %><%- include("../partials/empty") %><% } %>
+  <%- include("../partials/pagination",{total:totalOrders}) %>
+</section>

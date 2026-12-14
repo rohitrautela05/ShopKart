@@ -20,9 +20,6 @@ router.get("/", isLoggedIn, isBuyer, async (req, res) => {
             const originalLength = currUser.wishlist.items.length;
             const validItems = currUser.wishlist.items.filter(item => item !== null && item !== undefined && item._id);
             if (validItems.length !== originalLength) {
-                await Wishlist.findByIdAndUpdate(currUser.wishlist._id, {
-                    items: validItems.map(item => item._id)
-                });
                 currUser.wishlist.items = validItems;
             }
         }
@@ -48,29 +45,7 @@ router.post("/:id", isLoggedIn, isBuyer, async (req, res) => {
             return res.redirect("/api/products");
         }
 
-        let currUser = await User.findById(req.session.user._id);
-
-        let wishlist;
-        if (!currUser.wishlist) {
-            wishlist = new Wishlist({
-                items: [product._id],
-                user: currUser._id
-            });
-
-            let newWishlist = await wishlist.save();
-            currUser.wishlist = newWishlist._id;
-        } else {
-            wishlist = await Wishlist.findById(currUser.wishlist);
-            const alreadyInWishlist = wishlist.items.some(
-                itemId => String(itemId && itemId._id ? itemId._id : itemId) === String(product._id)
-            );
-            if (!alreadyInWishlist) {
-                wishlist.items.push(product._id);
-                await wishlist.save();
-            }
-        }
-
-        await currUser.save();
+        await require("../services/basket").saveToWishlist(req.session.user._id, product._id);
         req.flash("success", "Product Added successfully");
         return res.redirect(`/api/products/${id}`);
     } catch (err) {

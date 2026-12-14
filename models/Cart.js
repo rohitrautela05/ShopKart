@@ -9,6 +9,7 @@ const cartItemSchema = new Schema({
     },
     quantity: {
         type: Number,
+        validate: Number.isSafeInteger,
         default: 1,
         min: 1
     }

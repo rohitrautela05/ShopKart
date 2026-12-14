@@ -1,105 +1,16 @@
-<!-- Admin Sidebar Partial -->
-<aside id="admin-sidebar" class="w-64 bg-white border-r border-gray-200 flex flex-col shrink-0 min-h-screen transition-transform duration-300 z-30 md:translate-x-0 -translate-x-full fixed md:static inset-y-0 left-0 shadow-sm md:shadow-none">
-    
-    <!-- Brand / Logo Area -->
-    <div class="h-16 px-6 flex items-center justify-between border-b border-gray-100 bg-white">
-        <a href="/api/admin/dashboard" class="flex items-center gap-2.5 font-black text-xl tracking-tight text-gray-900 hover:opacity-90 transition">
-            <span class="w-8 h-8 rounded-xl bg-gradient-to-tr from-blue-600 to-indigo-600 flex items-center justify-center text-white text-sm shadow-xs">
-                <i class="fa-solid fa-shield-halved"></i>
-            </span>
-            <span>ShopKart <span class="text-xs font-bold px-1.5 py-0.5 rounded bg-blue-50 text-blue-700 uppercase tracking-wider ml-1">Admin</span></span>
-        </a>
-        <button id="close-sidebar-btn" type="button" aria-label="Close sidebar menu" class="md:hidden text-gray-400 hover:text-gray-700 p-1.5 rounded-lg text-lg cursor-pointer">
-            <i class="fa-solid fa-xmark"></i>
-        </button>
-    </div>
-
-    <!-- Navigation Menu -->
-    <nav class="flex-1 px-4 py-6 space-y-1.5 overflow-y-auto">
-        <p class="px-3 text-[11px] font-bold uppercase tracking-wider text-gray-400 mb-2">Core Management</p>
-
-        <!-- Dashboard -->
-        <a href="/api/admin/dashboard" class="flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-semibold transition <%= (typeof currentTab !== 'undefined' && currentTab === 'dashboard') ? 'bg-blue-600 text-white shadow-xs' : 'text-gray-600 hover:bg-gray-50 hover:text-gray-900' %>">
-            <i class="fa-solid fa-chart-pie w-5 text-center text-sm <%= (typeof currentTab !== 'undefined' && currentTab === 'dashboard') ? 'text-white' : 'text-gray-400' %>"></i>
-            <span>Dashboard</span>
-        </a>
-
-        <!-- Products -->
-        <a href="/api/admin/products" class="flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-semibold transition <%= (typeof currentTab !== 'undefined' && currentTab === 'products') ? 'bg-blue-600 text-white shadow-xs' : 'text-gray-600 hover:bg-gray-50 hover:text-gray-900' %>">
-            <i class="fa-solid fa-boxes-stacked w-5 text-center text-sm <%= (typeof currentTab !== 'undefined' && currentTab === 'products') ? 'text-white' : 'text-gray-400' %>"></i>
-            <span>Products</span>
-        </a>
-
-        <!-- Orders -->
-        <a href="/api/admin/orders" class="flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-semibold transition <%= (typeof currentTab !== 'undefined' && currentTab === 'orders') ? 'bg-blue-600 text-white shadow-xs' : 'text-gray-600 hover:bg-gray-50 hover:text-gray-900' %>">
-            <i class="fa-solid fa-bag-shopping w-5 text-center text-sm <%= (typeof currentTab !== 'undefined' && currentTab === 'orders') ? 'text-white' : 'text-gray-400' %>"></i>
-            <span>Orders</span>
-        </a>
-
-        <!-- Users -->
-        <a href="/api/admin/users" class="flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-semibold transition <%= (typeof currentTab !== 'undefined' && currentTab === 'users') ? 'bg-blue-600 text-white shadow-xs' : 'text-gray-600 hover:bg-gray-50 hover:text-gray-900' %>">
-            <i class="fa-solid fa-users w-5 text-center text-sm <%= (typeof currentTab !== 'undefined' && currentTab === 'users') ? 'text-white' : 'text-gray-400' %>"></i>
-            <span>Users</span>
-        </a>
-
-        <!-- Sellers -->
-        <a href="/api/admin/sellers" class="flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-semibold transition <%= (typeof currentTab !== 'undefined' && currentTab === 'sellers') ? 'bg-blue-600 text-white shadow-xs' : 'text-gray-600 hover:bg-gray-50 hover:text-gray-900' %>">
-            <i class="fa-solid fa-store w-5 text-center text-sm <%= (typeof currentTab !== 'undefined' && currentTab === 'sellers') ? 'text-white' : 'text-gray-400' %>"></i>
-            <span>Sellers</span>
-        </a>
-
-        <!-- Reviews -->
-        <a href="/api/admin/reviews" class="flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-semibold transition <%= (typeof currentTab !== 'undefined' && currentTab === 'reviews') ? 'bg-blue-600 text-white shadow-xs' : 'text-gray-600 hover:bg-gray-50 hover:text-gray-900' %>">
-            <i class="fa-solid fa-star-half-stroke w-5 text-center text-sm <%= (typeof currentTab !== 'undefined' && currentTab === 'reviews') ? 'text-white' : 'text-gray-400' %>"></i>
-            <span>Reviews</span>
-        </a>
-
-        <!-- Coupons -->
-        <a href="/api/admin/coupons" class="flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-semibold transition <%= (typeof currentTab !== 'undefined' && currentTab === 'coupons') ? 'bg-blue-600 text-white shadow-xs' : 'text-gray-600 hover:bg-gray-50 hover:text-gray-900' %>">
-            <i class="fa-solid fa-ticket w-5 text-center text-sm <%= (typeof currentTab !== 'undefined' && currentTab === 'coupons') ? 'text-white' : 'text-gray-400' %>"></i>
-            <span>Coupons</span>
-        </a>
-
-        <!-- Sales Report -->
-        <a href="/api/admin/sales-report" class="flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-semibold transition <%= (typeof currentTab !== 'undefined' && currentTab === 'sales') ? 'bg-blue-600 text-white shadow-xs' : 'text-gray-600 hover:bg-gray-50 hover:text-gray-900' %>">
-            <i class="fa-solid fa-chart-line w-5 text-center text-sm <%= (typeof currentTab !== 'undefined' && currentTab === 'sales') ? 'text-white' : 'text-gray-400' %>"></i>
-            <span>Sales Report</span>
-        </a>
-
-        <!-- Store Link -->
-        <div class="pt-6 pb-2">
-            <p class="px-3 text-[11px] font-bold uppercase tracking-wider text-gray-400 mb-2">Customer Facing</p>
-            <a href="/api/products" class="flex items-center justify-between px-3.5 py-2.5 rounded-xl text-sm font-medium text-gray-600 hover:bg-blue-50 hover:text-blue-700 transition group">
-                <span class="flex items-center gap-3">
-                    <i class="fa-solid fa-store w-5 text-center text-sm text-gray-400 group-hover:text-blue-600"></i>
-                    <span>View Public Store</span>
-                </span>
-                <i class="fa-solid fa-arrow-up-right-from-square text-xs text-gray-300 group-hover:text-blue-500"></i>
-            </a>
-        </div>
-    </nav>
-
-    <!-- Bottom User Profile Pill -->
-    <div class="p-4 border-t border-gray-100 bg-gray-50/50">
-        <div class="flex items-center justify-between">
-            <div class="flex items-center gap-2.5 min-w-0">
-                <div class="w-8 h-8 rounded-full bg-blue-600 text-white flex items-center justify-center font-bold text-xs shrink-0">
-                    <%= (typeof currUser !== 'undefined' && currUser && currUser.name) ? currUser.name.charAt(0).toUpperCase() : 'A' %>
-                </div>
-                <div class="truncate text-xs">
-                    <p class="font-bold text-gray-800 truncate"><%= (typeof currUser !== 'undefined' && currUser && currUser.name) ? currUser.name : 'Administrator' %></p>
-                    <p class="text-gray-400 truncate">Admin Role</p>
-                </div>
-            </div>
-            <form action="/api/auth/logout" method="POST" class="inline">
-                <input type="hidden" name="_csrf" value="<%= typeof csrfToken !== 'undefined' ? csrfToken : '' %>">
-                <button type="submit" title="Logout" class="p-1.5 text-gray-400 hover:text-rose-600 rounded-lg hover:bg-rose-50 transition cursor-pointer">
-                    <i class="fa-solid fa-arrow-right-from-bracket text-xs"></i>
-                </button>
-            </form>
-        </div>
-    </div>
+<div id="shade" hidden></div>
+<aside id="rail" aria-label="Admin navigation">
+  <div class="brand"><a href="/api/admin/dashboard"><i class="fa-solid fa-bag-shopping"></i>ShopKart</a>
+    <button class="icon mobile" id="close-nav" aria-label="Close navigation"><i class="fa-solid fa-xmark"></i></button>
+  </div>
+  <nav>
+    <% ui.sections.forEach(([key,label,icon,path],i)=>{ %>
+      <% if ([0,2,5].includes(i)) { %><h2><%= ({0:"Workspace",2:"Commerce",5:"Community"})[i] %></h2><% } %>
+      <a href="/api/admin/<%= path %>" <%= currentTab===key?"aria-current=page":"" %>><i class="fa-solid fa-<%= icon %>"></i><%= label %></a>
+    <% }) %>
+  </nav>
+  <div class="rail-bottom">
+    <a href="/api/products"><i class="fa-solid fa-arrow-up-right-from-square"></i>View store</a>
+    <form action="/api/auth/logout" method="post"><input type="hidden" name="_csrf" value="<%= csrfToken %>"><button><i class="fa-solid fa-arrow-right-from-bracket"></i>Sign out</button></form>
+  </div>
 </aside>
-
-<!-- Mobile Overlay Backdrop -->
-<div id="sidebar-backdrop" class="fixed inset-0 bg-gray-900/50 backdrop-blur-xs z-20 hidden md:hidden"></div>

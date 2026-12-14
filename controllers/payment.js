@@ -6,7 +6,7 @@ const { asyncWrapper } = require("../utility/wrapAsync");
 const { calculateOrderPricing } = require("../utility/pricing");
 const mongoose = require("mongoose");
 const crypto = require("crypto");
-const notificationService = require("../utility/notifications");
+
 
 // Helper: Normalize shipping address from request
 function extractShippingAddress(req, buyer) {
@@ -248,7 +248,11 @@ module.exports.processPayment = asyncWrapper(async (req, res) => {
     const buyerId = req.session.user._id;
 
     const token = req.body.orderToken;
-    if (typeof token !== "string") return res.redirect("/api/payment");
+    if (typeof token !== "string" || !token) return res.redirect("/api/payment");
+    // A previous response may have been lost after commit, even when the cart is now empty.
+    const receipt = () => Order.findOne({ buyer: buyerId, checkoutToken:token }).select("_id").lean();
+    const prior = await receipt();
+    if (prior) return res.redirect("/api/payment/confirmation/" + prior._id);
     const buyer = await Buyer.findById(buyerId).populate({
         path: "cart",
         populate: { path: "items.product" }
@@ -263,6 +267,8 @@ module.exports.processPayment = asyncWrapper(async (req, res) => {
     const { rawItems, isBuyNow } = await getRawCheckoutItems(req, buyer);
 
     if (rawItems.length === 0) {
+        const completed = await receipt();
+        if (completed) return res.redirect("/api/payment/confirmation/" + completed._id);
         req.flash("error", "Your cart is empty.");
         return res.redirect("/api/cart");
     }
@@ -417,92 +423,14 @@ module.exports.processPayment = asyncWrapper(async (req, res) => {
                 maskedCard, emiDuration, emiMonthlyAmount }
         });
     } catch (error) {
+        const committed = await receipt();
+        if (committed) return res.redirect("/api/payment/confirmation/" + committed._id);
         if (!(error instanceof CheckoutError)) throw error;
         req.flash("error", error.message);
         return res.redirect("/api/payment");
     }
 
-    // --- Phase 10: In-App Notifications for Order Placement ---
-    if (mongoose.connection.readyState === 1) {
-        try {
-            const shortOrderId = String(order._id).slice(-8);
-
-            // 1. Notify Buyer
-            await notificationService.createNotification({
-                recipient: buyer._id,
-                type: "ORDER_PLACED",
-                title: `Order Placed Successfully (#${shortOrderId})`,
-                message: `Thank you for your order! Your purchase of ${order.items.length} item(s) totaling ₹${order.totalAmount.toLocaleString('en-IN')} has been placed.`,
-                link: "/api/user/orders",
-                relatedOrder: order._id
-            });
-
-            // 2. Fetch product details with owners for seller notifications & low stock checks
-            const itemProductIds = pricing.items.map(i => i.productId);
-            const orderedProducts = await Product.find({ _id: { $in: itemProductIds } }).select("_id title owner stock").lean();
-            const productMap = new Map(orderedProducts.map(p => [p._id.toString(), p]));
-
-            // Group by seller
-            const sellerItemsMap = new Map();
-            for (const item of pricing.items) {
-                const prod = productMap.get(item.productId.toString());
-                if (prod && prod.owner) {
-                    const ownerStr = prod.owner.toString();
-                    if (!sellerItemsMap.has(ownerStr)) {
-                        sellerItemsMap.set(ownerStr, []);
-                    }
-                    sellerItemsMap.get(ownerStr).push({
-                        title: prod.title,
-                        quantity: item.quantity,
-                        subtotal: (item.effectivePrice || 0) * item.quantity,
-                        stock: prod.stock,
-                        productId: prod._id
-                    });
-                }
-            }
-
-            // Notify each seller
-            for (const [sellerId, sItems] of sellerItemsMap.entries()) {
-                const sellerTotal = sItems.reduce((acc, it) => acc + it.subtotal, 0);
-                await notificationService.createNotification({
-                    recipient: sellerId,
-                    type: "NEW_SELLER_ORDER",
-                    title: `New Order Received (#${shortOrderId})`,
-                    message: `You have received a new order for ${sItems.length} product(s) totaling ₹${sellerTotal.toLocaleString('en-IN')}.`,
-                    link: "/api/seller/customers",
-                    relatedOrder: order._id
-                });
-
-                // Low stock alerts: check if stock <= 5 and previous stock was > 5
-                for (const sItem of sItems) {
-                    const previousStock = sItem.stock + sItem.quantity;
-                    if (sItem.stock <= 5 && previousStock > 5) {
-                        await notificationService.createNotification({
-                            recipient: sellerId,
-                            type: "LOW_STOCK",
-                            title: `Low Stock Alert: ${sItem.title}`,
-                            message: `"${sItem.title}" has reached a low stock level (${sItem.stock} units left). Please replenish your inventory.`,
-                            link: "/api/seller/products",
-                            relatedProduct: sItem.productId
-                        });
-                    }
-                }
-            }
-
-            // 3. Notify Admins
-            await notificationService.notifyAdmins({
-                type: "ORDER_PLACED",
-                title: `New Order Placed (#${shortOrderId})`,
-                message: `Order #${shortOrderId} for ₹${order.totalAmount.toLocaleString('en-IN')} placed by ${buyer.name || buyer.username}.`,
-                link: `/api/admin/orders/${order._id}`,
-                relatedOrder: order._id
-            });
-        } catch (notifErr) {
-            console.error("[NOTIFICATION FAILURE] Order placement notifications error:", notifErr.message);
-        }
-    }
-
-    // --- 8. Clean Up Cart or Buy Now Session Only After Success ---
+    // The order, cart, coupon and in-app messages have committed together.
     delete req.session.appliedCoupon;
 
     if (isBuyNow) {

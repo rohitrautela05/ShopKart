@@ -1,3 +1,4 @@
+const { transact } = require("../services/database");
 const express = require("express");
 const Cart = require("../models/Cart");
 const Product = require("../models/Product");
@@ -7,12 +8,7 @@ const { isLoggedIn, isBuyer } = require("../middleware/middleware");
 const mongoose = require("mongoose");
 const router = express.Router();
 
-const { migrateLegacyCartItems } = require("../models/Cart");
-
-// Helper: Normalize and sanitize cart items for backward compatibility
-function normalizeCartItems(items) {
-    return migrateLegacyCartItems(items);
-}
+const { addItem } = require("../services/basket");
 
 // 1. View Cart
 router.get("/", isLoggedIn, isBuyer, async (req, res) => {
@@ -30,43 +26,9 @@ router.get("/", isLoggedIn, isBuyer, async (req, res) => {
         // Clear any leftover Buy Now session when explicitly visiting cart
         delete req.session.buyNowProduct;
 
-        // Initialize cart if none exists
-        if (!buyer.cart) {
-            const newCart = new Cart({ user: buyer._id, items: [] });
-            await newCart.save();
-            buyer.cart = newCart;
-            await buyer.save();
-        }
-
-        let cart = buyer.cart;
-
-        // Clean up stale/deleted products (where product is null) and backward-compatible normalization
-        if (cart && cart.items) {
-            let modified = false;
-            const validItems = [];
-
-            for (let item of cart.items) {
-                // If populated product is missing/deleted, discard it
-                if (!item || !item.product) {
-                    modified = true;
-                    continue;
-                }
-
-                // Ensure positive quantity
-                if (!item.quantity || item.quantity < 1) {
-                    item.quantity = 1;
-                    modified = true;
-                }
-
-                validItems.push(item);
-            }
-
-            if (modified || validItems.length !== cart.items.length) {
-                cart.items = validItems;
-                await cart.save();
-            }
-        }
-
+        // A read never creates a competing empty cart or overwrites a concurrent edit.
+        const cart = buyer.cart;
+        if (cart) cart.items = cart.items.filter(line => line.product);
         const pricing = await require("../utility/pricing").calculateOrderPricing({items:cart?.items || []});
         res.render("user/Cart/userCarts.ejs", { buyer, pricing });
     } catch (err) {
@@ -86,81 +48,10 @@ router.post("/:id", isLoggedIn, isBuyer, async (req, res) => {
             return res.redirect("/api/products");
         }
 
-        const product = await Product.findById(id);
-        if (!product) {
-            req.flash("error", "Product not found");
-            return res.redirect("/api/products");
-        }
-
-        if (product.stock <= 0) {
-            req.flash("error", "Sorry, this product is currently out of stock.");
-            return res.redirect(`/api/products/${id}`);
-        }
-
-        const requestedQty = Math.max(1, parseInt(req.body.quantity, 10) || 1);
-        let buyer = await Buyer.findById(req.session.user._id);
-        let cart;
-
-        if (!buyer.cart) {
-            const addQty = Math.min(requestedQty, product.stock);
-            cart = new Cart({
-                items: [{ product: product._id, quantity: addQty }],
-                user: buyer._id
-            });
-            await cart.save();
-            buyer.cart = cart._id;
-            await buyer.save();
-        } else {
-            cart = await Cart.findById(buyer.cart);
-            if (!cart) {
-                cart = new Cart({ items: [], user: buyer._id });
-                await cart.save();
-                buyer.cart = cart._id;
-                await buyer.save();
-            }
-
-            // Normalize legacy items if needed
-            cart.items = normalizeCartItems(cart.items);
-
-            // Check if product is already in the cart
-            const existingIndex = cart.items.findIndex(item => {
-                const existingProdId = item.product && item.product._id ? item.product._id : item.product;
-                return String(existingProdId) === String(product._id);
-            });
-
-            if (existingIndex !== -1) {
-                // Increment quantity, capped by product stock
-                const currentQty = cart.items[existingIndex].quantity || 1;
-                if (currentQty + requestedQty > product.stock) {
-                    req.flash("error", `Cannot add more. Available stock limit is ${product.stock}.`);
-                    return res.redirect("/api/cart");
-                }
-                cart.items[existingIndex].quantity = currentQty + requestedQty;
-            } else {
-                const addQty = Math.min(requestedQty, product.stock);
-                cart.items.push({
-                    product: product._id,
-                    quantity: addQty
-                });
-            }
-
-            await cart.save();
-        }
-
-        // Remove from wishlist if requested from wishlist page
-        const referer = req.get("Referer") || "";
-        if (referer.includes("/wishlist") && buyer.wishlist) {
-            const wishlist = await Wishlist.findById(buyer.wishlist);
-            if (wishlist && wishlist.items) {
-                wishlist.items = wishlist.items.filter(
-                    itemId => String(itemId && itemId._id ? itemId._id : itemId) !== String(product._id)
-                );
-                await wishlist.save();
-            }
-        }
-
-        req.flash("success", "Product added to your cart!");
-        return res.redirect(referer || `/api/products/${id}`);
+        const fromWishlist = req.body?.fromWishlist === "1";
+        const error = await addItem(req.session.user._id, id, Number(req.body?.quantity ?? 1), fromWishlist);
+        req.flash(error ? "error" : "success", error || "Product added to your cart!");
+        return res.redirect(fromWishlist ? "/api/wishlist" : (req.get("Referer") || "/api/cart"));
     } catch (err) {
         console.error("Add to cart error:", err);
         req.flash("error", "Something went wrong adding to cart.");
@@ -169,7 +60,7 @@ router.post("/:id", isLoggedIn, isBuyer, async (req, res) => {
 });
 
 router.post("/:itemId/save", isLoggedIn, isBuyer, async (req, res) => {
-    const moved = await mongoose.connection.transaction(async session => {
+    const moved = await transact(async session => {
         const buyer = await Buyer.findById(req.session.user._id).session(session);
         const cart = await Cart.findById(buyer.cart).session(session);
         const line = cart?.items.id(req.params.itemId);

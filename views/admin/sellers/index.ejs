@@ -1,175 +1,24 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Seller Management — ShopKart Admin</title>
-    <meta name="csrf-token" content="<%= typeof csrfToken !== 'undefined' ? csrfToken : '' %>">
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.7.2/css/all.min.css" crossorigin="anonymous" />
-    <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
-</head>
-<body class="bg-gray-50/50 text-gray-900 font-sans antialiased">
-    <div class="flex min-h-screen">
-        <!-- Sidebar Navigation -->
-        <%- include("../partials/sidebar.ejs") %>
+<% layout("admin/partials/shell") %>
+<%- include("../partials/title",{title:"Sellers",subtitle:totalSellers+" matching records"}) %>
 
-        <!-- Main Content Area -->
-        <div class="flex-1 flex flex-col min-w-0">
-            <!-- Header Topbar -->
-            <%- include("../partials/header.ejs", { pageTitle: "Seller Marketplace Directory" }) %>
-
-            <!-- Body Content -->
-            <main class="flex-1 p-4 sm:p-8 space-y-6 max-w-7xl w-full mx-auto">
-                
-                <!-- Flash Messages -->
-                <% if (typeof error !== 'undefined' && error && error.length) { %>
-                    <div class="p-4 bg-rose-50 border border-rose-200 text-rose-800 rounded-2xl text-sm font-semibold flex items-center gap-2">
-                        <i class="fa-solid fa-circle-exclamation text-rose-500"></i>
-                        <span><%= error %></span>
-                    </div>
-                <% } %>
-                <% if (typeof success !== 'undefined' && success && success.length) { %>
-                    <div class="p-4 bg-emerald-50 border border-emerald-200 text-emerald-800 rounded-2xl text-sm font-semibold flex items-center gap-2">
-                        <i class="fa-solid fa-circle-check text-emerald-500"></i>
-                        <span><%= success %></span>
-                    </div>
-                <% } %>
-
-                <!-- Filter & Search Toolbar -->
-                <div class="bg-white p-4 sm:p-5 rounded-2xl shadow-xs border border-gray-100">
-                    <form action="/api/admin/sellers" method="GET" class="flex flex-col sm:flex-row items-center gap-3">
-                        <div class="flex-1 relative w-full">
-                            <i class="fa-solid fa-magnifying-glass absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400 text-sm"></i>
-                            <input
-                                type="text"
-                                name="search"
-                                value="<%= typeof searchQuery !== 'undefined' ? searchQuery : '' %>"
-                                placeholder="Search sellers by store name, username, or email..."
-                                class="w-full pl-10 pr-4 py-2 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:bg-white transition"
-                            />
-                        </div>
-                        <div class="flex items-center gap-2 w-full sm:w-auto">
-                            <button type="submit" class="px-5 py-2 bg-blue-600 hover:bg-blue-700 text-white font-semibold rounded-xl text-sm transition shadow-xs cursor-pointer flex items-center gap-2 w-full sm:w-auto justify-center">
-                                <i class="fa-solid fa-filter text-xs"></i>
-                                <span>Search</span>
-                            </button>
-                            <% if (typeof searchQuery !== 'undefined' && searchQuery) { %>
-                                <a href="/api/admin/sellers" class="px-3 py-2 bg-gray-100 hover:bg-gray-200 text-gray-600 rounded-xl text-sm font-medium transition shrink-0" title="Reset Search">
-                                    <i class="fa-solid fa-rotate-left"></i>
-                                </a>
-                            <% } %>
-                        </div>
-                    </form>
-                </div>
-
-                <!-- Sellers Table -->
-                <div class="bg-white rounded-2xl shadow-xs border border-gray-100 overflow-hidden">
-                    <% if (!sellers || sellers.length === 0) { %>
-                        <div class="py-16 text-center text-gray-400">
-                            <i class="fa-solid fa-store-slash text-4xl text-gray-300 block mb-3"></i>
-                            <h3 class="text-base font-bold text-gray-700">No sellers found</h3>
-                            <p class="text-xs text-gray-400 mt-1">There are no registered seller accounts matching your search.</p>
-                        </div>
-                    <% } else { %>
-                        <div class="overflow-x-auto">
-                            <table class="w-full text-left border-collapse text-sm">
-                                <thead>
-                                    <tr class="border-b border-gray-100 bg-gray-50/50 text-[11px] font-bold uppercase tracking-wider text-gray-500">
-                                        <th class="py-3 px-4">Seller Store</th>
-                                        <th class="py-3 px-4">Email Address</th>
-                                        <th class="py-3 px-4 text-center">Active Products</th>
-                                        <th class="py-3 px-4 text-center">Units Sold</th>
-                                        <th class="py-3 px-4 text-right">Catalog Stock Value</th>
-                                        <th class="py-3 px-4">Joined</th>
-                                        <th class="py-3 px-4 text-right">Actions</th>
-                                    </tr>
-                                </thead>
-                                <tbody class="divide-y divide-gray-100">
-                                    <% for (let s of sellers) { %>
-                                        <tr class="hover:bg-gray-50/60 transition group">
-                                            
-                                            <!-- Seller Store & Avatar -->
-                                            <td class="py-3.5 px-4">
-                                                <div class="flex items-center gap-3">
-                                                    <div class="w-10 h-10 rounded-full overflow-hidden bg-amber-50 border border-amber-200 shrink-0 flex items-center justify-center">
-                                                        <img
-                                                            src="<%= (s.image && s.image.url) ? s.image.url : 'https://ui-avatars.com/api/?name=' + encodeURIComponent(s.name || s.username || 'Seller') + '&background=fef3c7&color=b45309&size=128' %>"
-                                                            alt="<%= s.name || s.username %>"
-                                                            class="w-full h-full object-cover"
-                                                            loading="lazy"
-                                                        />
-                                                    </div>
-                                                    <div class="min-w-0">
-                                                        <a href="/api/admin/sellers/<%= s._id %>" class="font-bold text-gray-900 hover:text-blue-600 transition truncate block">
-                                                            <%= s.name || s.username %>
-                                                        </a>
-                                                        <div class="text-xs text-gray-400 truncate">
-                                                            @<%= s.username %>
-                                                        </div>
-                                                    </div>
-                                                </div>
-                                            </td>
-
-                                            <!-- Email -->
-                                            <td class="py-3.5 px-4">
-                                                <span class="text-gray-700 font-medium select-all"><%= s.email %></span>
-                                            </td>
-
-                                            <!-- Active Products -->
-                                            <td class="py-3.5 px-4 text-center">
-                                                <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold <%= s.productCount > 0 ? 'bg-blue-50 text-blue-700 border border-blue-200' : 'bg-gray-100 text-gray-500' %>">
-                                                    <%= s.productCount %> <%= s.productCount === 1 ? 'item' : 'items' %>
-                                                </span>
-                                            </td>
-
-                                            <!-- Units Sold -->
-                                            <td class="py-3.5 px-4 text-center">
-                                                <span class="font-bold text-emerald-600">
-                                                    <%= (s.totalUnitsSold || 0).toLocaleString() %>
-                                                </span>
-                                            </td>
-
-                                            <!-- Catalog Value -->
-                                            <td class="py-3.5 px-4 text-right font-semibold text-gray-800">
-                                                ₹<%= (s.catalogValue || 0).toLocaleString() %>
-                                            </td>
-
-                                            <!-- Joined Date -->
-                                            <td class="py-3.5 px-4 text-xs text-gray-500 whitespace-nowrap">
-                                                <%= s.createdAt ? new Date(s.createdAt).toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' }) : 'N/A' %>
-                                            </td>
-
-                                            <!-- Actions -->
-                                            <td class="py-3.5 px-4 text-right whitespace-nowrap">
-                                                <div class="flex items-center justify-end gap-1.5">
-                                                    <% if (s.approvalPending) { %>
-                                                    <form method="post" action="/api/admin/sellers/<%= s._id %>/approve">
-                                                        <input type="hidden" name="_csrf" value="<%= csrfToken %>">
-                                                        <button class="text-green-700 font-bold">Approve</button>
-                                                    </form>
-                                                    <% } %>
-                                                    <a href="/api/admin/sellers/<%= s._id %>" class="px-3 py-1.5 bg-blue-50 hover:bg-blue-100 text-blue-700 text-xs font-bold rounded-xl transition flex items-center gap-1.5">
-                                                        <i class="fa-solid fa-eye text-xs"></i>
-                                                        <span>View Catalog</span>
-                                                    </a>
-                                                    <a href="/api/admin/users/<%= s._id %>/edit" class="p-1.5 text-gray-400 hover:text-gray-700 hover:bg-gray-100 rounded-xl transition" title="Edit Profile">
-                                                        <i class="fa-solid fa-pen-to-square text-xs"></i>
-                                                    </a>
-                                                </div>
-                                            </td>
-                                        </tr>
-                                    <% } %>
-                                </tbody>
-                            </table>
-                        </div>
-
-                        <!-- Reusable Pagination Partial -->
-                        <%- include("../partials/pagination.ejs") %>
-                    <% } %>
-                </div>
-
-            </main>
-        </div>
-    </div>
-</body>
-</html>
+<section class="panel list">
+  <%- include("../partials/filters",{placeholder:"Name, username or email",filters:[["approval","All sellers",[["pending","Awaiting approval"]]]]}) %>
+  <% if(sellers.length){ %>
+  <table>
+    <thead><tr><th scope="col">Seller</th><th scope="col">Products</th><th scope="col">Units sold</th><th scope="col">Inventory value</th><th scope="col">Status</th><th scope="col">Actions</th></tr></thead>
+    <tbody>
+    <% for(const row of sellers){ %>
+      <tr>
+        <td><%- include("../partials/person",{person:row}) %></td>
+        <td><%= row.productCount %></td>
+        <td><%= row.totalUnitsSold %></td>
+        <td><%= ui.money(row.catalogValue) %></td>
+        <td><%- include("../partials/badge",{value:row.approvalPending?"Awaiting approval":"Approved"}) %></td>
+        <td><div class="actions"><% if(row.approvalPending){ %><form action="/api/admin/sellers/<%= row._id %>/approve" method="post"><input type="hidden" name="_csrf" value="<%= csrfToken %>"><button class="primary">Approve</button></form><% } %><a class="btn" href="/api/admin/sellers/<%= row._id %>">View</a></div></td>
+      </tr>
+    <% } %>
+    </tbody>
+  </table>
+  <% } else { %><%- include("../partials/empty") %><% } %>
+  <%- include("../partials/pagination",{total:totalSellers}) %>
+</section>

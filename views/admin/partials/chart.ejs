@@ -1,0 +1,15 @@
+<section class="panel chart">
+  <div class="panel-title"><div><h2>Paid sales</h2><small>Last six months · INR</small></div><span class="key">Revenue</span></div>
+  <% const max = Math.max(1,...monthlyData.map(d=>d.revenue)); %>
+  <div class="bars">
+    <% for(const month of monthlyData){ %>
+    <div class="bar-col" tabindex="0" aria-label="<%= month.label %>, <%= ui.money(month.revenue) %>, <%= month.orders %> paid orders">
+      <div class="bar-space"><div class="bar" style="height:<%= 86*month.revenue/max %>%">
+        <span><%= month.revenue>=1000?new Intl.NumberFormat("en",{notation:"compact",maximumFractionDigits:1}).format(month.revenue):Math.round(month.revenue) %></span>
+      </div></div>
+      <small><%= month.label.split(" ")[0] %></small>
+      <div class="tooltip"><%= month.label %> · <%= ui.money(month.revenue) %><br><%= month.orders %> paid orders</div>
+    </div>
+    <% } %>
+  </div>
+</section>

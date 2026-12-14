@@ -1,228 +1,33 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Product Management — ShopKart Admin</title>
-    <meta name="csrf-token" content="<%= typeof csrfToken !== 'undefined' ? csrfToken : '' %>">
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.7.2/css/all.min.css" crossorigin="anonymous" />
-    <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
-</head>
-<body class="bg-gray-50/50 text-gray-900 font-sans antialiased">
-    <div class="flex min-h-screen">
-        <!-- Sidebar Navigation -->
-        <%- include("../partials/sidebar.ejs") %>
-
-        <!-- Main Wrapper -->
-        <div class="flex-1 flex flex-col min-w-0">
-            <!-- Header Topbar -->
-            <%- include("../partials/header.ejs", { pageTitle: "Product Catalog Management" }) %>
-
-            <!-- Body Content -->
-            <main class="flex-1 p-4 sm:p-8 space-y-6 max-w-7xl w-full mx-auto">
-                
-                <details class="bg-white rounded-xl p-4">
-                    <summary class="font-bold cursor-pointer">Manage categories and view recent changes</summary>
-                    <form class="flex flex-wrap gap-3 py-4" method="post" action="/api/admin/categories/rename" onsubmit="return confirm('Change the category on all matching listings?')">
-                        <input type="hidden" name="_csrf" value="<%= csrfToken %>">
-                        <input required class="border rounded p-2" name="from" placeholder="Current category" aria-label="Current category">
-                        <input required class="border rounded p-2" name="to" placeholder="New category" aria-label="New category" maxlength="80">
-                        <button class="bg-blue-600 text-white p-2 rounded">Rename or merge</button>
-                    </form>
-                    <% for (const event of (typeof recentActivity !== "undefined" ? recentActivity : [])) { %>
-                        <p class="text-sm py-1"><%= event.at.toLocaleString("en-IN") %> &middot; <%= event.actor?.username || "Admin" %> &middot; <%= event.summary %></p>
-                    <% } %>
-                </details>
-                <!-- Flash Messages -->
-                <% if (typeof error !== 'undefined' && error && error.length) { %>
-                    <div class="p-4 bg-rose-50 border border-rose-200 text-rose-800 rounded-2xl text-sm font-semibold flex items-center gap-2">
-                        <i class="fa-solid fa-circle-exclamation text-rose-500"></i>
-                        <span><%= error %></span>
-                    </div>
-                <% } %>
-                <% if (typeof success !== 'undefined' && success && success.length) { %>
-                    <div class="p-4 bg-emerald-50 border border-emerald-200 text-emerald-800 rounded-2xl text-sm font-semibold flex items-center gap-2">
-                        <i class="fa-solid fa-circle-check text-emerald-500"></i>
-                        <span><%= success %></span>
-                    </div>
-                <% } %>
-
-                <!-- Filter & Search Toolbar -->
-                <div class="bg-white p-4 sm:p-5 rounded-2xl shadow-xs border border-gray-100">
-                    <form action="/api/admin/products" method="GET" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
-                        
-                        <!-- Search Input -->
-                        <div class="lg:col-span-2 relative">
-                            <i class="fa-solid fa-magnifying-glass absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400 text-sm"></i>
-                            <input
-                                type="text"
-                                name="search"
-                                value="<%= typeof searchQuery !== 'undefined' ? searchQuery : '' %>"
-                                placeholder="Search by title, description..."
-                                class="w-full pl-10 pr-4 py-2 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:bg-white transition"
-                            />
-                        </div>
-
-                        <!-- Category Filter -->
-                        <div>
-                            <select name="category" class="w-full px-3 py-2 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 transition cursor-pointer">
-                                <option value="all">All Categories</option>
-                                <% if (typeof availableCategories !== 'undefined' && availableCategories) { %>
-                                    <% for (let cat of availableCategories) { %>
-                                        <option value="<%= cat %>" <%= (typeof selectedCategory !== 'undefined' && selectedCategory === cat) ? 'selected' : '' %>>
-                                            <%= cat %>
-                                        </option>
-                                    <% } %>
-                                <% } %>
-                            </select>
-                        </div>
-
-                        <!-- Stock Status Filter -->
-                        <div>
-                            <select name="stockStatus" class="w-full px-3 py-2 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 transition cursor-pointer">
-                                <option value="all" <%= (typeof selectedStockStatus !== 'undefined' && selectedStockStatus === 'all') ? 'selected' : '' %>>All Stock Status</option>
-                                <option value="inStock" <%= (typeof selectedStockStatus !== 'undefined' && selectedStockStatus === 'inStock') ? 'selected' : '' %>>In Stock (>5)</option>
-                                <option value="lowStock" <%= (typeof selectedStockStatus !== 'undefined' && selectedStockStatus === 'lowStock') ? 'selected' : '' %>>Low Stock (1-5)</option>
-                                <option value="outOfStock" <%= (typeof selectedStockStatus !== 'undefined' && selectedStockStatus === 'outOfStock') ? 'selected' : '' %>>Out of Stock (0)</option>
-                            </select>
-                        </div>
-
-                        <!-- Sort Options & Submit -->
-                        <div class="flex items-center gap-2">
-                            <select name="sort" class="w-full px-3 py-2 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 transition cursor-pointer">
-                                <option value="newest" <%= (typeof selectedSort !== 'undefined' && selectedSort === 'newest') ? 'selected' : '' %>>Newest First</option>
-                                <option value="sold" <%= (typeof selectedSort !== 'undefined' && selectedSort === 'sold') ? 'selected' : '' %>>Best Selling</option>
-                                <option value="price_asc" <%= (typeof selectedSort !== 'undefined' && selectedSort === 'price_asc') ? 'selected' : '' %>>Price: Low to High</option>
-                                <option value="price_desc" <%= (typeof selectedSort !== 'undefined' && selectedSort === 'price_desc') ? 'selected' : '' %>>Price: High to Low</option>
-                                <option value="stock_asc" <%= (typeof selectedSort !== 'undefined' && selectedSort === 'stock_asc') ? 'selected' : '' %>>Stock: Low to High</option>
-                            </select>
-                            <button type="submit" class="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white font-semibold rounded-xl text-sm transition shadow-xs cursor-pointer shrink-0">
-                                Apply
-                            </button>
-                        </div>
-                    </form>
-                </div>
-
-                <!-- Products Table -->
-                <div class="bg-white rounded-2xl shadow-xs border border-gray-100 overflow-hidden">
-                    <% if (!products || products.length === 0) { %>
-                        <div class="py-16 text-center text-gray-400">
-                            <i class="fa-solid fa-box-open text-4xl text-gray-300 block mb-3"></i>
-                            <h3 class="text-base font-bold text-gray-700">No products found</h3>
-                            <p class="text-xs text-gray-400 mt-1">Try broadening your search or adjusting the filters.</p>
-                            <% if (typeof searchQuery !== 'undefined' && searchQuery) { %>
-                                <a href="/api/admin/products" class="inline-block mt-3 px-4 py-1.5 bg-gray-100 hover:bg-gray-200 text-gray-700 text-xs font-semibold rounded-xl transition">
-                                    Clear Filters
-                                </a>
-                            <% } %>
-                        </div>
-                    <% } else { %>
-                        <div class="overflow-x-auto">
-                            <table class="min-w-full text-left text-sm divide-y divide-gray-100">
-                                <thead class="bg-gray-50/75 text-xs font-bold uppercase tracking-wider text-gray-400">
-                                    <tr>
-                                        <th class="py-3.5 px-4">Product Details</th>
-                                        <th class="py-3.5 px-4">Category</th>
-                                        <th class="py-3.5 px-4">Seller</th>
-                                        <th class="py-3.5 px-4">Price</th>
-                                        <th class="py-3.5 px-4">Stock</th>
-                                        <th class="py-3.5 px-4">Sold</th>
-                                        <th class="py-3.5 px-4 text-right">Actions</th>
-                                    </tr>
-                                </thead>
-                                <tbody class="divide-y divide-gray-50">
-                                    <% for (let product of products) { %>
-                                        <tr class="hover:bg-gray-50/50 transition">
-                                            <!-- Product Info & Thumbnail -->
-                                            <td class="py-3.5 px-4">
-                                                <div class="flex items-center gap-3 min-w-[220px]">
-                                                    <div class="w-12 h-12 rounded-xl bg-gray-50 border border-gray-200 overflow-hidden shrink-0 flex items-center justify-center">
-                                                        <img loading="lazy" decoding="async"
-                                                            src="<%= (product.image && product.image.length > 0 && product.image[0].url) ? product.image[0].url : 'https://ui-avatars.com/api/?name=' + encodeURIComponent(product.title || 'Product') + '&background=6366f1&color=fff&size=128' %>"
-                                                            alt="<%= product.title || 'Product' %>"
-                                                            class="w-full h-full object-cover"
-                                                            onerror="this.onerror=null; this.src='https://ui-avatars.com/api/?name=Product&background=6366f1&color=fff&size=128';"
-                                                        />
-                                                    </div>
-                                                    <div class="truncate max-w-[240px]">
-                                                        <a href="/api/products/<%= product._id %>" class="font-bold text-gray-900 hover:text-blue-600 transition block truncate text-sm">
-                                                            <%= product.title %>
-                                                        </a>
-                                                        <p class="text-xs text-gray-400 truncate"><%= product.description %></p>
-                                                    </div>
-                                                </div>
-                                            </td>
-
-                                            <!-- Category -->
-                                            <td class="py-3.5 px-4">
-                                                <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-gray-100 text-gray-700 capitalize">
-                                                    <%= product.category || 'General' %>
-                                                </span>
-                                            </td>
-
-                                            <!-- Seller -->
-                                            <td class="py-3.5 px-4 text-xs">
-                                                <% if (product.owner) { %>
-                                                    <p class="font-semibold text-gray-900"><%= product.owner.name || product.owner.username %></p>
-                                                    <p class="text-gray-400 text-[11px]"><%= product.owner.email %></p>
-                                                <% } else { %>
-                                                    <span class="text-gray-400 italic">Unassigned</span>
-                                                <% } %>
-                                            </td>
-
-                                            <!-- Price -->
-                                            <td class="py-3.5 px-4 font-bold text-gray-900">
-                                                &#8377;<%= product.price ? product.price.toLocaleString('en-IN') : '0' %>
-                                                <% if (product.discountPercentage > 0) { %>
-                                                    <span class="block text-[11px] text-emerald-600 font-semibold"><%= Number(product.discountPercentage.toFixed(2)) %>% off</span>
-                                                <% } %>
-                                            </td>
-
-                                            <!-- Stock -->
-                                            <td class="py-3.5 px-4">
-                                                <% if (product.stock <= 0) { %>
-                                                    <span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-bold bg-rose-50 text-rose-700">Out of Stock</span>
-                                                <% } else if (product.stock <= 5) { %>
-                                                    <span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-bold bg-amber-50 text-amber-700"><%= product.stock %> left</span>
-                                                <% } else { %>
-                                                    <span class="text-xs font-semibold text-gray-800"><%= product.stock %> units</span>
-                                                <% } %>
-                                            </td>
-
-                                            <!-- Sold -->
-                                            <td class="py-3.5 px-4 text-xs font-bold text-gray-600">
-                                                <%= product.sold || 0 %>
-                                            </td>
-
-                                            <!-- Actions -->
-                                            <td class="py-3.5 px-4 text-right shrink-0">
-                                                <div class="inline-flex items-center gap-1.5">
-                                                    <a href="/api/admin/products/<%= product._id %>/edit" class="p-2 text-gray-500 hover:text-blue-600 hover:bg-blue-50 rounded-xl transition" title="Edit Product">
-                                                        <i class="fa-solid fa-pen-to-square text-xs"></i>
-                                                    </a>
-                                                    <form action="/api/admin/products/<%= product._id %>?_method=DELETE" method="POST" class="inline" onsubmit="return confirm('Are you sure you want to delete product &quot;<%= product.title.replace(/[\'\"]/g, '') %>&quot;? This will permanently delete its reviews and images.');">
-                                                        <input type="hidden" name="_csrf" value="<%= typeof csrfToken !== 'undefined' ? csrfToken : '' %>">
-                                                        <button type="submit" class="p-2 text-gray-400 hover:text-rose-600 hover:bg-rose-50 rounded-xl transition cursor-pointer" title="Delete Product">
-                                                            <i class="fa-solid fa-trash-can text-xs"></i>
-                                                        </button>
-                                                    </form>
-                                                </div>
-                                            </td>
-                                        </tr>
-                                    <% } %>
-                                </tbody>
-                            </table>
-                        </div>
-
-                        <!-- Server-Side Pagination -->
-                        <div class="p-4 border-t border-gray-100">
-                            <%- include("../partials/pagination.ejs") %>
-                        </div>
-                    <% } %>
-                </div>
-
-            </main>
-        </div>
-    </div>
-</body>
-</html>
+<% layout("admin/partials/shell") %>
+<%- include("../partials/title",{title:"Products",subtitle:totalProducts+" matching records"}) %>
+<details class="panel tools">
+  <summary>Categories and recent activity</summary>
+  <form action="/api/admin/categories/rename" class="filters" method="post" data-confirm="Move all products in the selected category to the new category?">
+    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+    <select name="from" aria-label="Category to rename" required><option value="">Select category</option><% for(const c of availableCategories){ %><option><%= c %></option><% } %></select>
+    <input name="to" placeholder="New name" aria-label="New category" required maxlength="80">
+    <button>Rename or merge</button>
+  </form>
+  <% for(const event of recentActivity){ %><p><%= ui.date(event.at) %> · <%= event.actor?.username || "Admin" %> · <%= event.summary %></p><% } %>
+</details>
+<section class="panel list">
+  <%- include("../partials/filters",{placeholder:"Search products",filters:[["category","All categories",availableCategories],["stockStatus","All stock levels",[["inStock","More than 5"],["lowStock","Low stock"],["outOfStock","Out of stock"],["needsStock","5 or fewer"]]],["sort","Newest first",[["price_asc","Price ↑"],["price_desc","Price ↓"],["sold","Most sold"],["stock_asc","Stock ↑"],["stock_desc","Stock ↓"]]]]}) %>
+  <% if(products.length){ %>
+  <table>
+    <thead><tr><th scope="col">Product</th><th scope="col">Seller</th><th scope="col">Price</th><th scope="col">Stock</th><th scope="col">Sold</th><th scope="col">Actions</th></tr></thead>
+    <tbody>
+    <% for(const row of products){ %>
+      <tr>
+        <td><a class="person" href="/api/admin/products/<%= row._id %>/edit"><% if(row.image?.[0]?.url){ %><img src="<%= row.image[0].url %>" alt=""><% }else{ %><i class="fa-solid fa-cube avatar"></i><% } %><div><strong><%= row.title %></strong><small><%= row.category %></small></div></a></td>
+        <td><%= ui.name(row.owner) %></td>
+        <td><strong><%= ui.money(row.discountPrice ?? row.price) %></strong><% if(row.discountPrice!=null){ %><small><del><%= ui.money(row.price) %></del></small><% } %></td>
+        <td><span class="badge <%= row.stock===0?"bad":row.stock<=5?"wait":"good" %>"><%= row.stock %> left</span></td>
+        <td><%= row.sold %></td>
+        <td><div class="actions"><a class="btn" href="/api/admin/products/<%= row._id %>/edit">Edit</a><%- include("../partials/delete",{url:"/api/admin/products/"+row._id,promptText:"Delete "+row.title+" and its reviews?"}) %></div></td>
+      </tr>
+    <% } %>
+    </tbody>
+  </table>
+  <% } else { %><%- include("../partials/empty") %><% } %>
+  <%- include("../partials/pagination",{total:totalProducts}) %>
+</section>

@@ -1,4 +1,4 @@
-const { advance, sellerOf } = require("../services/fulfillment");
+const { sellerOf } = require("../services/fulfillment");
 const { User, Seller } = require("../models/User");
 const Product = require("../models/Product");
 const Order = require("../models/Order");
@@ -6,7 +6,7 @@ const mongoose = require("mongoose");
 const { asyncWrapper } = require("../utility/wrapAsync.js");
 const cloudinary = require("cloudinary").v2;
 const { performOrderCancellation } = require("../utility/orderLifecycle");
-const notificationService = require("../utility/notifications");
+
 const sellerAnalytics = require("../utility/sellerAnalytics");
 
 // Show Seller's Products with Total Sold & Historical Revenue Calculation
@@ -82,20 +82,12 @@ module.exports.createNewProduct = asyncWrapper(async (req, res) => {
         filename: file.filename || file.public_id || file.originalname
     }));
 
-    let productRes = await newProduct.save();
-    
-    if (!productRes) {
-        req.flash("error", "Product could not be saved in Database");
-        return res.redirect(`/api/seller/products/add`);
-    }
-
-    let objectId = productRes._id;
-    let seller = await Seller.findById(id);
-    if (seller) {
-        seller.products.push(objectId);
-        await seller.save();
-    }
-
+    await require("../services/database").transact(async session => {
+        const listing = new Product(newProduct.toObject());
+        await listing.save({session});
+        const result = await Seller.updateOne({_id:id}, {$addToSet:{products:listing._id}}, {session});
+        if (!result.matchedCount) throw new Error("Seller no longer exists.");
+    });
     req.flash("success", "Product Created Successfully");
     return res.redirect(`/api/seller/products`);
 });
@@ -280,7 +272,7 @@ module.exports.updateOrderStatus = asyncWrapper(async (req, res) => {
         return res.redirect("/api/seller/customers");
     }
 
-    const prevStatus = order.orderStatus;
+
     if (orderStatus === "Cancelled" && order.items.some(i => sellerOf(i) !== sellerId)) {
         req.flash("error", "Please contact support for mixed-seller cancellations.");
         return res.redirect("/api/seller/orders");
@@ -290,55 +282,9 @@ module.exports.updateOrderStatus = asyncWrapper(async (req, res) => {
         const reason = req.body.cancellationReason || "Cancelled by seller";
         await performOrderCancellation(order, { initiator: "seller", reason });
     } else {
-        if (!advance(order, orderStatus, sellerId)) {
-            req.flash("error", "Shipment status cannot move backwards.");
-            return res.redirect("/api/seller/orders");
-        }
-        await order.save();
-        if (prevStatus !== order.orderStatus) {
-            const milestone = order.orderStatus;
-
-            // Phase 10: In-App Notification on status transition
-            try {
-                if (order.buyer) {
-                    const shortId = String(order._id).slice(-8);
-                    const buyerId = order.buyer._id || order.buyer;
-
-                    let notifType = null;
-                    let notifTitle = "";
-                    let notifMsg = "";
-
-                    if (milestone === "Packed") {
-                        notifType = "ORDER_PACKED";
-                        notifTitle = `Order Packed (#${shortId})`;
-                        notifMsg = `Your Order #${shortId} has been packed and is ready for dispatch.`;
-                    } else if (milestone === "Shipped") {
-                        notifType = "ORDER_SHIPPED";
-                        notifTitle = `Order Shipped (#${shortId})`;
-                        notifMsg = `Great news! Your Order #${shortId} has been shipped and is on its way.`;
-                    } else if (milestone === "Delivered") {
-                        notifType = "ORDER_DELIVERED";
-                        notifTitle = `Order Delivered (#${shortId})`;
-                        notifMsg = `Your Order #${shortId} has been delivered. Thank you for shopping with us!`;
-                    }
-
-                    if (notifType) {
-                        await notificationService.createNotification({
-                            recipient: buyerId,
-                            type: notifType,
-                            title: notifTitle,
-                            message: notifMsg,
-                            link: "/api/user/orders",
-                            relatedOrder: order._id
-                        });
-                    }
-                }
-            } catch (notifErr) {
-                console.error("[NOTIFICATION FAILURE] Seller status update notification error:", notifErr.message);
-            }
-        }
+        await require("../utility/orderLifecycle").updateShipment(order, {stage:orderStatus, sellerId});
     }
-    
+
     req.flash("success", `Order status updated to ${orderStatus}`);
     res.redirect("/api/seller/customers");
 });

@@ -9,9 +9,26 @@ const Coupon = require("../models/Coupon");
 const cloudinary = require("cloudinary").v2;
 const { asyncWrapper } = require("../utility/wrapAsync");
 const { performOrderCancellation, performReturnApproval, performReturnRejection } = require("../utility/orderLifecycle");
-const notificationService = require("../utility/notifications");
+
 
 // Helper: Escape special regex characters to prevent ReDoS
+const {paid, report} = require("../services/adminSales");
+function couponFilter(status, now = new Date()) {
+    const current = {active:true, expiresAt:{$gt:now}, startsAt:{$lte:now}};
+    const exhausted = { $and:[{$ne:["$usageLimit",null]},{$gte:["$usedCount","$usageLimit"]}] };
+    switch(status) {
+        case "expired": return {expiresAt:{$lte:now}};
+        case "inactive": return {active:false,expiresAt:{$gt:now}};
+        case "scheduled": return {active:true,startsAt:{$gt:now},expiresAt:{$gt:now}};
+        case "exhausted": return {...current,$expr:exhausted};
+        case "active": return {...current,$expr:{$not:[exhausted]}};
+        default: return {};
+    }
+}
+function couponDate(input) {
+    return new Date(/^\d{4}-\d\d-\d\dT\d\d:\d\d$/.test(input) ? input + ":00+05:30" : input);
+}
+
 function escapeRegex(text) {
     if (!text || typeof text !== "string") return "";
     return text.replace(/[-[\]{}()*+?.,\\^$|#\s]/g, "\\$&");
@@ -41,122 +58,21 @@ module.exports.redirectToDashboard = (req, res) => {
 
 module.exports.renderDashboard = asyncWrapper(async (req, res) => {
     // 1. Core KPIs
-    const [
-        totalUsers,
-        totalSellers,
-        totalBuyers,
-        totalProducts,
-        totalOrders,
-        stockAgg,
-        salesAgg,
-        recentOrders,
-        topProducts,
-        ordersByStatusAgg,
-        paymentStatusAgg,
-        totalCoupons,
-        activeCoupons
-    ] = await Promise.all([
-        User.countDocuments(),
-        User.countDocuments({ role: "seller" }),
-        User.countDocuments({ role: "buyer" }),
-        Product.countDocuments(),
-        Order.countDocuments(),
-        Product.aggregate([{ $group: { _id: null, totalStock: { $sum: "$stock" } } }]),
-        Order.aggregate([
-            { $match: { paymentStatus: "Paid" } },
-            { $group: { _id: null, totalSales: { $sum: "$totalAmount" } } }
-        ]),
-        Order.find()
-            .sort({ createdAt: -1 })
-            .limit(6)
-            .populate("buyer", "name username email")
-            .populate("items.product", "title price image")
-            .lean(),
-        Product.find()
-            .sort({ sold: -1 })
-            .limit(5)
-            .populate("owner", "name username email")
-            .lean(),
-        Order.aggregate([
-            { $group: { _id: "$orderStatus", count: { $sum: 1 } } }
-        ]),
-        Order.aggregate([
-            { $group: { _id: "$paymentStatus", count: { $sum: 1 } } }
-        ]),
-        Coupon.countDocuments(),
-        Coupon.countDocuments({ active: true, $or: [{ expiresAt: null }, { expiresAt: { $gt: new Date() } }] })
+    const [sales,totalUsers,totalSellers,totalBuyers,totalProducts,totalCoupons,activeCoupons,
+        recentOrders,statuses,lowStock,returns,approvals,stock,leaders] = await Promise.all([
+        report(), User.countDocuments(), Seller.countDocuments(), Buyer.countDocuments(), Product.countDocuments(),
+        Coupon.countDocuments(),Coupon.countDocuments(couponFilter("active")),
+        Order.find().sort({createdAt:-1,_id:-1}).limit(6).populate("buyer","name username").lean(),
+        Order.aggregate([{ $group:{_id:"$orderStatus",count:{$sum:1}} }]),
+        Product.countDocuments({stock:{$lte:5}}),Order.countDocuments({returnStatus:"Return Requested"}),
+        Seller.countDocuments({approvalPending:true}),
+        Product.aggregate([{$group:{_id:null,total:{$sum:"$stock"}}}]),
+        Product.aggregate([{$group:{_id:"$owner",units:{$sum:"$sold"}}},{$sort:{units:-1}},{$limit:5},
+            {$lookup:{from:"users",localField:"_id",foreignField:"_id",as:"seller"}},{$project:{units:1,name:{$first:"$seller.name"}}}])
     ]);
-
-    const stocks = (stockAgg && stockAgg.length > 0) ? (stockAgg[0].totalStock || 0) : 0;
-    const totalSales = (salesAgg && salesAgg.length > 0) ? (salesAgg[0].totalSales || 0) : 0;
-
-    // Order status map
-    const orderStatusCounts = {
-        Placed: 0,
-        Packed: 0,
-        Shipped: 0,
-        Delivered: 0,
-        Cancelled: 0
-    };
-    if (Array.isArray(ordersByStatusAgg)) {
-        for (const item of ordersByStatusAgg) {
-            if (item._id && orderStatusCounts[item._id] !== undefined) {
-                orderStatusCounts[item._id] = item.count;
-            }
-        }
-    }
-
-    // Payment status map
-    const paymentStatusCounts = {
-        Paid: 0,
-        Pending: 0,
-        Failed: 0
-    };
-    if (Array.isArray(paymentStatusAgg)) {
-        for (const item of paymentStatusAgg) {
-            if (item._id && paymentStatusCounts[item._id] !== undefined) {
-                paymentStatusCounts[item._id] = item.count;
-            }
-        }
-    }
-
-    // Top sellers based on active seller products sold
-    const topSellersAgg = await Product.aggregate([
-        { $group: { _id: "$owner", totalUnitsSold: { $sum: "$sold" }, productCount: { $sum: 1 } } },
-        { $sort: { totalUnitsSold: -1 } },
-        { $limit: 5 }
-    ]);
-    const sellerIds = topSellersAgg.map(s => s._id).filter(Boolean);
-    const sellersData = await User.find({ _id: { $in: sellerIds } }).select("name username email image").lean();
-    const sellerMap = new Map(sellersData.map(u => [String(u._id), u]));
-
-    const topSellers = topSellersAgg.map(s => ({
-        seller: sellerMap.get(String(s._id)) || { name: "Unknown", username: "unknown" },
-        totalUnitsSold: s.totalUnitsSold || 0,
-        productCount: s.productCount || 0
-    }));
-
-    // Pending orders count
-    const pendingOrders = orderStatusCounts.Placed + (paymentStatusCounts.Pending || 0);
-
-    res.render("admin/dashboard.ejs", {
-        currentTab: "dashboard",
-        totalUsers,
-        totalSellers,
-        totalBuyers,
-        totalProducts,
-        totalOrders,
-        stocks,
-        totalSales,
-        pendingOrders,
-        totalCoupons: totalCoupons || 0,
-        activeCoupons: activeCoupons || 0,
-        recentOrders: recentOrders || [],
-        topProducts: topProducts || [],
-        topSellers: topSellers || [],
-        orderStatusCounts,
-        paymentStatusCounts
-    });
+    res.render("admin/dashboard", {currentTab:"dashboard",...sales,totalUsers,totalSellers,totalBuyers,
+        totalProducts,totalCoupons,activeCoupons,recentOrders,lowStock,returns,approvals,leaders,
+        stocks:stock[0]?.total||0,counts:Object.fromEntries(statuses.map(x=>[x._id,x.count]))});
 });
 
 // ==========================================
@@ -187,6 +103,7 @@ module.exports.renderProducts = asyncWrapper(async (req, res) => {
     }
 
     // 3. Stock Status Filter
+    if (stockStatus === "needsStock") filter.stock = {$lte:5};
     if (stockStatus === "inStock") {
         filter.stock = { $gt: 5 };
     } else if (stockStatus === "lowStock") {
@@ -207,7 +124,7 @@ module.exports.renderProducts = asyncWrapper(async (req, res) => {
         Product.countDocuments(filter),
         Product.find(filter)
             .populate("owner", "name username email")
-            .sort(sortObj)
+            .sort({...sortObj,_id:1})
             .skip(skip)
             .limit(limit)
             .lean(),
@@ -215,6 +132,7 @@ module.exports.renderProducts = asyncWrapper(async (req, res) => {
     ]);
 
     const totalPages = Math.ceil(totalProducts / limit) || 1;
+    if (page > totalPages) return res.redirect(req.baseUrl + req.path + buildQueryString(req.query) + "page=" + totalPages);
     const paginationBase = `/api/admin/products${buildQueryString(req.query)}`;
 
     res.render("admin/products/index.ejs", {
@@ -278,9 +196,17 @@ module.exports.updateProduct = asyncWrapper(async (req, res) => {
 
     const parsedPrice = Number(price);
     const parsedStock = Number(stock);
-    const parsedDiscount = Number(discountPercentage) || 0;
+    const parsedDiscount = Number(discountPercentage || 0);
+    if (req.body.initialStock != null && Number(req.body.initialStock) !== product.stock) {
+        req.flash("error", "Stock changed while you were editing. Check the latest quantity and try again.");
+        return res.redirect("/api/admin/products/"+id+"/edit");
+    }
+    if (!String(price).trim() || !String(stock).trim() || !Number.isFinite(parsedDiscount)) {
+        req.flash("error", "Enter valid prices, stock and discount.");
+        return res.redirect("/api/admin/products/"+id+"/edit");
+    }
 
-    if (isNaN(parsedPrice) || parsedPrice < 0 || isNaN(parsedStock) || parsedStock < 0) {
+    if (!Number.isFinite(parsedPrice) || parsedPrice < 0 || !Number.isSafeInteger(parsedStock) || parsedStock < 0) {
         req.flash("error", "Price and stock must be non-negative numbers.");
         return res.redirect(`/api/admin/products/${id}/edit`);
     }
@@ -300,14 +226,8 @@ module.exports.updateProduct = asyncWrapper(async (req, res) => {
     product.discountPercentage = Math.min(100, Math.max(0, parsedDiscount));
 
     // Handle replacement images
-    if (req.files && req.files.length > 0) {
-        if (product.image && product.image.length > 0) {
-            for (let img of product.image) {
-                if (img && img.filename) {
-                    await cloudinary.uploader.destroy(img.filename).catch(() => {});
-                }
-            }
-        }
+    const previousImages = req.files?.length ? product.image.map(img=>img.filename).filter(Boolean) : [];
+    if (req.files?.length) {
         product.image = req.files.map(file => ({
             filename: file.filename || file.public_id || file.originalname,
             url: file.path || file.url || file.secure_url
@@ -315,6 +235,9 @@ module.exports.updateProduct = asyncWrapper(async (req, res) => {
     }
 
     await product.save();
+    for (const filename of previousImages) {
+        if (!product.image.some(img=>img.filename===filename)) await cloudinary.uploader.destroy(filename).catch(()=>{});
+    }
     if (wasEmpty && product.stock > 0) await require("../services/catalog").notifyRestock(product).catch(console.error);
     req.flash("success", `Product "${product.title}" updated successfully.`);
     return res.redirect("/api/admin/products");
@@ -327,39 +250,8 @@ module.exports.deleteProduct = asyncWrapper(async (req, res) => {
         return res.redirect("/api/admin/products");
     }
 
-    const product = await Product.findById(id);
-    if (!product) {
-        req.flash("error", "Product not found.");
-        return res.redirect("/api/admin/products");
-    }
-
-    // 1. Clean up Cloudinary images
-    if (product.image && product.image.length > 0) {
-        for (let img of product.image) {
-            if (img && img.filename) {
-                await cloudinary.uploader.destroy(img.filename).catch(() => {});
-            }
-        }
-    }
-
-    // 2. Delete associated reviews
-    if (product.reviews && product.reviews.length > 0) {
-        await Review.deleteMany({ _id: { $in: product.reviews } });
-    }
-
-    // 3. Pull product references from active Carts & Wishlists
-    await Cart.updateMany({ "items.product": id }, { $pull: { items: { product: id } } });
-    await Cart.updateMany({ items: id }, { $pull: { items: id } });
-    await Wishlist.updateMany({ items: id }, { $pull: { items: id } });
-
-    // 4. Remove from seller's product catalog
-    if (product.owner) {
-        await Seller.findByIdAndUpdate(product.owner, { $pull: { products: id } }).catch(() => {});
-    }
-
-    await Product.findByIdAndDelete(id);
-
-    req.flash("success", `Product "${product.title}" deleted successfully.`);
+    const removed = await require("../services/listings").removeListing(id);
+    req.flash(removed ? "success" : "error", removed ? "Product deleted." : "Product not found.");
     return res.redirect("/api/admin/products");
 });
 
@@ -376,6 +268,7 @@ module.exports.renderOrders = asyncWrapper(async (req, res) => {
     const { search, orderStatus, paymentStatus, paymentMethod } = req.query;
 
     // Status Filters
+    if (req.query.returns === "requested") filter.returnStatus = "Return Requested";
     if (orderStatus && orderStatus !== "all") {
         filter.orderStatus = orderStatus;
     }
@@ -383,7 +276,7 @@ module.exports.renderOrders = asyncWrapper(async (req, res) => {
         filter.paymentStatus = paymentStatus;
     }
     if (paymentMethod && paymentMethod !== "all") {
-        filter.paymentMethod = paymentMethod;
+        filter.paymentMethod = paymentMethod === "COD" ? {$in:["COD","Cash on Delivery"]} : paymentMethod;
     }
 
     // Search by Order ID or buyer details
@@ -401,7 +294,11 @@ module.exports.renderOrders = asyncWrapper(async (req, res) => {
                 ]
             }).select("_id").lean();
             const buyerIds = matchingBuyers.map(b => b._id);
-            filter.buyer = { $in: buyerIds };
+            filter.$or = [{ buyer:{ $in:buyerIds } }, {"shippingAddress.name":{$regex:safeSearch,$options:"i"}}];
+            const shortId = trimmed.replace(/^#/,"");
+            if (/^[a-f0-9]{8}$/i.test(shortId)) {
+                filter.$or.push({$expr:{$eq:[{$substrBytes:[{$toString:"$_id"},16,8]},shortId.toLowerCase()]}});
+            }
         }
     }
 
@@ -410,13 +307,14 @@ module.exports.renderOrders = asyncWrapper(async (req, res) => {
         Order.find(filter)
             .populate("buyer", "name username email")
             .populate("items.product", "title price image category")
-            .sort({ createdAt: -1 })
+            .sort({ createdAt: -1, _id:-1 })
             .skip(skip)
             .limit(limit)
             .lean()
     ]);
 
     const totalPages = Math.ceil(totalOrders / limit) || 1;
+    if (page > totalPages) return res.redirect(req.baseUrl + req.path + buildQueryString(req.query) + "page=" + totalPages);
     const paginationBase = `/api/admin/orders${buildQueryString(req.query)}`;
 
     res.render("admin/orders/index.ejs", {
@@ -470,71 +368,24 @@ module.exports.updateOrderStatus = asyncWrapper(async (req, res) => {
         return res.redirect("/api/admin/orders");
     }
 
+    if (req.body.version != null && Number(req.body.version) !== (order.__v ?? 0)) {
+        req.flash("error", "This order changed. Review the latest status and try again.");
+        return res.redirect("/api/admin/orders/"+order._id);
+    }
     const { orderStatus, paymentStatus } = req.body;
     const validOrderStatuses = ["Placed", "Packed", "Shipped", "Delivered", "Cancelled"];
-    const validPaymentStatuses = ["Pending", "Processing", "Paid", "Failed", "Refunded"];
+    const validPaymentStatuses = ["Pending", "Processing", "Paid", "Failed", "Refunded", "Refund Received"];
 
-    const oldOrderStatus = order.orderStatus;
-
-    if (orderStatus && validOrderStatuses.includes(orderStatus)) {
-        if (orderStatus === "Cancelled" && oldOrderStatus !== "Cancelled") {
-            const reason = req.body.cancellationReason || req.body.reason || "Cancelled by administrator";
-            await performOrderCancellation(order, { initiator: "admin", reason });
-        } else {
-            if (oldOrderStatus !== orderStatus && !require("../services/fulfillment").advance(order, orderStatus)) {
-                req.flash("error", "Cannot reverse a shipment or reopen a cancelled order.");
-                return res.redirect("/api/admin/orders/" + order._id);
-            }
-
-            // Phase 10: In-App Notification on status transition
-            if (oldOrderStatus !== orderStatus) {
-                try {
-                    if (order.buyer) {
-                        const shortId = String(order._id).slice(-8);
-                        const buyerId = order.buyer._id || order.buyer;
-
-                        let notifType = null;
-                        let notifTitle = "";
-                        let notifMsg = "";
-
-                        if (orderStatus === "Packed") {
-                            notifType = "ORDER_PACKED";
-                            notifTitle = `Order Packed (#${shortId})`;
-                            notifMsg = `Your Order #${shortId} has been packed and is ready for dispatch.`;
-                        } else if (orderStatus === "Shipped") {
-                            notifType = "ORDER_SHIPPED";
-                            notifTitle = `Order Shipped (#${shortId})`;
-                            notifMsg = `Great news! Your Order #${shortId} has been shipped and is on its way.`;
-                        } else if (orderStatus === "Delivered") {
-                            notifType = "ORDER_DELIVERED";
-                            notifTitle = `Order Delivered (#${shortId})`;
-                            notifMsg = `Your Order #${shortId} has been delivered. Thank you for shopping with us!`;
-                        }
-
-                        if (notifType) {
-                            await notificationService.createNotification({
-                                recipient: buyerId,
-                                type: notifType,
-                                title: notifTitle,
-                                message: notifMsg,
-                                link: "/api/user/orders",
-                                relatedOrder: order._id
-                            });
-                        }
-                    }
-                } catch (notifErr) {
-                    console.error("[NOTIFICATION FAILURE] Admin status update notification error:", notifErr.message);
-                }
-            }
-        }
+    if (orderStatus === "Cancelled" && order.orderStatus !== "Cancelled") {
+        const reason = req.body.cancellationReason || req.body.reason || "Cancelled by administrator";
+        await performOrderCancellation(order, { initiator:"admin", reason });
+    } else {
+        await require("../utility/orderLifecycle").updateShipment(order, {
+            stage:validOrderStatuses.includes(orderStatus) ? orderStatus : undefined,
+            payment:validPaymentStatuses.includes(paymentStatus) ? paymentStatus : undefined,
+            adminId:req.session.user._id
+        });
     }
-
-    if (order.orderStatus !== "Cancelled" && order.returnStatus !== "Return Approved" && paymentStatus && validPaymentStatuses.includes(paymentStatus)) {
-        order.paymentStatus = paymentStatus;
-    }
-
-    await order.save();
-    await require("../models/Activity").create({ actor:req.session.user._id, summary:"Order " + order._id + " updated to " + order.orderStatus + " / " + order.paymentStatus });
     req.flash("success", `Order #${String(order._id).slice(-8)} status updated.`);
     return res.redirect(`/api/admin/orders/${order._id}`);
 });
@@ -573,7 +424,7 @@ module.exports.reviewOrderReturn = asyncWrapper(async (req, res) => {
         await performReturnRejection(order, { adminComment });
         const msg = `Return request for Order #${String(order._id).slice(-8)} declined.`;
         if (isJson) return res.status(200).json({ success: true, message: msg, order });
-        req.flash("info", msg);
+        req.flash("success", msg);
     } else {
         const msg = "Invalid return review action. Must be 'approve' or 'reject'.";
         if (isJson) return res.status(400).json({ success: false, message: msg });
@@ -619,6 +470,7 @@ module.exports.renderUsers = asyncWrapper(async (req, res) => {
     ]);
 
     const totalPages = Math.ceil(totalUsers / limit) || 1;
+    if (page > totalPages) return res.redirect(req.baseUrl + req.path + buildQueryString(req.query) + "page=" + totalPages);
     const paginationBase = `/api/admin/users${buildQueryString(req.query)}`;
 
     res.render("admin/users/index.ejs", {
@@ -687,22 +539,37 @@ module.exports.updateUser = asyncWrapper(async (req, res) => {
     user.username = String(username).trim();
     user.email = String(email).trim().toLowerCase();
 
-    if (role && ["buyer", "seller", "admin"].includes(role)) {
-        user.role = role;
-    }
-
-    // Replace avatar if provided
-    if (req.file) {
-        if (user.image && user.image.filename) {
-            await cloudinary.uploader.destroy(user.image.filename).catch(() => {});
+    const previousImage = user.image?.filename;
+    if (req.file) user.image = {filename:req.file.filename, url:req.file.path};
+    if (role && role !== user.role) {
+        const linked = String(req.session.user._id) === String(id) || user.cart || user.wishlist ||
+            user.addresses?.length || user.orders?.length || user.products?.length ||
+            await Order.exists({buyer:id}) || await Product.exists({owner:id}) || await Review.exists({user:id});
+        if (linked || !["buyer","seller","admin"].includes(role)) {
+            req.flash("error", "This account must keep its current type.");
+            return res.redirect("/api/admin/users/"+id+"/edit");
         }
-        user.image = {
-            filename: req.file.filename,
-            url: req.file.path
-        };
+        const fields = {name:user.name, username:user.username, email:user.email, role};
+        if (req.file) fields.image = user.image;
+        if (role === "seller") fields.approvalPending = true;
+        // A role change crosses Mongoose discriminators. Validate the profile first.
+        await user.validate();
+        fields.updatedAt = new Date();
+        const update = {$set:fields};
+        if (user.role === "seller") update.$unset = {approvalPending:"",products:""};
+        if (user.role === "buyer") update.$unset = {addresses:"",orders:"",cart:"",wishlist:""};
+        const changed = await User.collection.updateOne(
+            {_id:user._id,role:user.role,updatedAt:user.updatedAt},update);
+        if (!changed.matchedCount) {
+            req.flash("error", "Account changed. Review the latest details and try again.");
+            return res.redirect("/api/admin/users/"+id+"/edit");
+        }
+    } else {
+        await user.save();
     }
-
-    await user.save();
+    if (req.file && previousImage && previousImage !== req.file.filename) {
+        await cloudinary.uploader.destroy(previousImage).catch(()=>{});
+    }
     req.flash("success", `User "${user.name}" updated successfully.`);
     return res.redirect("/api/admin/users");
 });
@@ -726,38 +593,7 @@ module.exports.deleteUser = asyncWrapper(async (req, res) => {
         return res.redirect("/api/admin/users");
     }
 
-    // 1. Destroy avatar in Cloudinary
-    if (user.image && user.image.filename) {
-        await cloudinary.uploader.destroy(user.image.filename).catch(() => {});
-    }
-
-    // 2. If seller, cascade delete products and their images/reviews
-    const userProducts = await Product.find({ owner: id });
-    for (const prod of userProducts) {
-        if (prod.image && prod.image.length > 0) {
-            for (let img of prod.image) {
-                if (img && img.filename) {
-                    await cloudinary.uploader.destroy(img.filename).catch(() => {});
-                }
-            }
-        }
-        if (prod.reviews && prod.reviews.length > 0) {
-            await Review.deleteMany({ _id: { $in: prod.reviews } });
-        }
-        await Cart.updateMany({ "items.product": prod._id }, { $pull: { items: { product: prod._id } } });
-        await Cart.updateMany({ items: prod._id }, { $pull: { items: prod._id } });
-        await Wishlist.updateMany({ items: prod._id }, { $pull: { items: prod._id } });
-        await Product.findByIdAndDelete(prod._id);
-    }
-
-    // 3. Delete reviews written by user
-    await Review.deleteMany({ user: id });
-
-    // 4. Delete user's Cart and Wishlist
-    if (user.cart) await Cart.findByIdAndDelete(user.cart).catch(() => {});
-    if (user.wishlist) await Wishlist.findByIdAndDelete(user.wishlist).catch(() => {});
-
-    await User.findByIdAndDelete(id);
+    await require("../services/listings").removeAccount(id);
 
     req.flash("success", `User "${user.name}" and associated records deleted.`);
     return res.redirect("/api/admin/users");
@@ -773,6 +609,7 @@ module.exports.renderSellers = asyncWrapper(async (req, res) => {
     const skip = (page - 1) * limit;
 
     const filter = { role: "seller" };
+    if (req.query.approval === "pending") filter.approvalPending = true;
     const { search } = req.query;
 
     if (search && typeof search === "string" && search.trim()) {
@@ -788,7 +625,7 @@ module.exports.renderSellers = asyncWrapper(async (req, res) => {
         User.countDocuments(filter),
         User.find(filter)
             .select("-password")
-            .sort({ createdAt: -1 })
+            .sort({ createdAt: -1, _id:-1 })
             .skip(skip)
             .limit(limit)
             .lean()
@@ -821,6 +658,7 @@ module.exports.renderSellers = asyncWrapper(async (req, res) => {
     });
 
     const totalPages = Math.ceil(totalSellers / limit) || 1;
+    if (page > totalPages) return res.redirect(req.baseUrl + req.path + buildQueryString(req.query) + "page=" + totalPages);
     const paginationBase = `/api/admin/sellers${buildQueryString(req.query)}`;
 
     res.render("admin/sellers/index.ejs", {
@@ -848,7 +686,7 @@ module.exports.renderSellerDetail = asyncWrapper(async (req, res) => {
         return res.redirect("/api/admin/sellers");
     }
 
-    const products = await Product.find({ owner: id }).sort({ createdAt: -1 }).lean();
+    const products = await Product.find({ owner: id }).sort({ createdAt: -1, _id:-1 }).lean();
 
     const productIds = products.map(p => p._id);
     const totalUnitsSold = products.reduce((acc, p) => acc + (p.sold || 0), 0);
@@ -857,7 +695,7 @@ module.exports.renderSellerDetail = asyncWrapper(async (req, res) => {
     // Calculate revenue from completed orders
     const ordersWithSellerProducts = await Order.find({
         "items.product": { $in: productIds },
-        paymentStatus: "Paid"
+        ...paid
     }).lean();
 
     let totalRevenue = 0;
@@ -904,7 +742,7 @@ module.exports.renderReviews = asyncWrapper(async (req, res) => {
         Review.countDocuments(filter),
         Review.find(filter)
             .populate("user", "name username email image")
-            .sort({ createdAt: -1 })
+            .sort({ createdAt: -1, _id:-1 })
             .skip(skip)
             .limit(limit)
             .lean()
@@ -913,7 +751,7 @@ module.exports.renderReviews = asyncWrapper(async (req, res) => {
     // Find products containing these reviews to show associated product
     const reviewIds = reviews.map(r => r._id);
     const productsWithReviews = await Product.find({ reviews: { $in: reviewIds } })
-        .select("_id title image price")
+        .select("_id title image price reviews")
         .lean();
 
     const productMap = new Map();
@@ -931,6 +769,7 @@ module.exports.renderReviews = asyncWrapper(async (req, res) => {
     }));
 
     const totalPages = Math.ceil(totalReviews / limit) || 1;
+    if (page > totalPages) return res.redirect(req.baseUrl + req.path + buildQueryString(req.query) + "page=" + totalPages);
     const paginationBase = `/api/admin/reviews${buildQueryString(req.query)}`;
 
     res.render("admin/reviews/index.ejs", {
@@ -960,8 +799,17 @@ module.exports.deleteReview = asyncWrapper(async (req, res) => {
     }
 
     // Pull from Product.reviews
-    await Product.updateMany({ reviews: id }, { $pull: { reviews: id } });
-    await Review.findByIdAndDelete(id);
+    await require("../services/database").transact(async session => {
+        const product = await Product.findOne({reviews:id}).session(session);
+        await Review.deleteOne({_id:id},{session});
+        if (product) {
+            const kept = await Review.find({_id:{$in:product.reviews}}).select("rating").session(session);
+            product.reviews = kept.map(r=>r._id);
+            product.reviewCount = kept.length;
+            product.averageRating = kept.length ? +(kept.reduce((n,r)=>n+r.rating,0)/kept.length).toFixed(1) : 0;
+            await product.save({session});
+        }
+    });
 
     req.flash("success", "Review removed successfully.");
     return res.redirect("/api/admin/reviews");
@@ -971,73 +819,8 @@ module.exports.deleteReview = asyncWrapper(async (req, res) => {
 // 7. SALES REPORT & ANALYTICS
 // ==========================================
 
-module.exports.renderSalesReport = asyncWrapper(async (req, res) => {
-    // 1. Core aggregate metrics from valid paid orders
-    const [revenueAgg, totalOrdersCount, totalUnitsAgg, topProducts, topCategoriesAgg] = await Promise.all([
-        Order.aggregate([
-            { $match: { paymentStatus: "Paid" } },
-            { $group: { _id: null, totalRevenue: { $sum: "$totalAmount" }, paidOrdersCount: { $sum: 1 } } }
-        ]),
-        Order.countDocuments(),
-        Order.aggregate([
-            { $match: { paymentStatus: "Paid" } },
-            { $unwind: "$items" },
-            { $group: { _id: null, totalUnits: { $sum: "$items.quantity" } } }
-        ]),
-        Product.find()
-            .sort({ sold: -1 })
-            .limit(5)
-            .select("title price sold category image")
-            .lean(),
-        Product.aggregate([
-            { $group: { _id: "$category", count: { $sum: 1 }, totalSold: { $sum: "$sold" } } },
-            { $sort: { totalSold: -1 } },
-            { $limit: 6 }
-        ])
-    ]);
-
-    const totalRevenue = (revenueAgg && revenueAgg.length > 0) ? (revenueAgg[0].totalRevenue || 0) : 0;
-    const paidOrders = (revenueAgg && revenueAgg.length > 0) ? (revenueAgg[0].paidOrdersCount || 0) : 0;
-    const totalUnits = (totalUnitsAgg && totalUnitsAgg.length > 0) ? (totalUnitsAgg[0].totalUnits || 0) : 0;
-    const aov = paidOrders > 0 ? Math.round((totalRevenue / paidOrders) * 100) / 100 : 0;
-
-    // Monthly orders distribution for the last 6 months
-    const sixMonthsAgo = new Date();
-    sixMonthsAgo.setMonth(sixMonthsAgo.getMonth() - 6);
-
-    const monthlySalesAgg = await Order.aggregate([
-        { $match: { createdAt: { $gte: sixMonthsAgo }, paymentStatus: "Paid" } },
-        {
-            $group: {
-                _id: {
-                    year: { $year: "$createdAt" },
-                    month: { $month: "$createdAt" }
-                },
-                monthlyRevenue: { $sum: "$totalAmount" },
-                orderCount: { $sum: 1 }
-            }
-        },
-        { $sort: { "_id.year": 1, "_id.month": 1 } }
-    ]);
-
-    const monthNames = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-    const monthlyData = monthlySalesAgg.map(item => ({
-        label: `${monthNames[item._id.month - 1]} ${item._id.year}`,
-        revenue: item.monthlyRevenue,
-        orders: item.orderCount
-    }));
-
-    res.render("admin/salesReport.ejs", {
-        currentTab: "sales",
-        totalRevenue,
-        totalOrders: totalOrdersCount,
-        paidOrders,
-        totalUnits,
-        aov,
-        topProducts: topProducts || [],
-        topCategories: topCategoriesAgg || [],
-        monthlyData: monthlyData || []
-    });
+module.exports.renderSalesReport = asyncWrapper(async (req,res) => {
+    res.render("admin/salesReport", { currentTab:"sales", ...await report() });
 });
 
 // ==========================================
@@ -1057,20 +840,12 @@ module.exports.renderCoupons = asyncWrapper(async (req, res) => {
         filter.code = { $regex: safeSearch, $options: "i" };
     }
 
-    const now = new Date();
-    if (status === "active") {
-        filter.active = true;
-        filter.expiresAt = { $gt: now };
-    } else if (status === "expired") {
-        filter.expiresAt = { $lte: now };
-    } else if (status === "inactive") {
-        filter.active = false;
-    }
+    Object.assign(filter, couponFilter(status));
 
     const [totalCoupons, coupons] = await Promise.all([
         Coupon.countDocuments(filter),
         Coupon.find(filter)
-            .sort({ createdAt: -1 })
+            .sort({ createdAt: -1, _id:-1 })
             .skip(skip)
             .limit(limit)
             .populate("createdBy", "name username")
@@ -1078,6 +853,7 @@ module.exports.renderCoupons = asyncWrapper(async (req, res) => {
     ]);
 
     const totalPages = Math.ceil(totalCoupons / limit) || 1;
+    if (page > totalPages) return res.redirect(req.baseUrl + req.path + buildQueryString(req.query) + "page=" + totalPages);
     const paginationBase = `/api/admin/coupons${buildQueryString(req.query)}`;
 
     res.render("admin/coupons/index.ejs", {
@@ -1141,10 +917,10 @@ module.exports.createCoupon = asyncWrapper(async (req, res) => {
         return res.redirect("/api/admin/coupons/new");
     }
 
-    const startDate = startsAt ? new Date(startsAt) : new Date();
-    const expiryDate = new Date(expiresAt);
+    const startDate = startsAt ? couponDate(startsAt) : new Date();
+    const expiryDate = couponDate(expiresAt);
 
-    if (isNaN(expiryDate.getTime())) {
+    if (isNaN(startDate.getTime()) || isNaN(expiryDate.getTime())) {
         req.flash("error", "Invalid expiration date.");
         return res.redirect("/api/admin/coupons/new");
     }
@@ -1241,10 +1017,10 @@ module.exports.updateCoupon = asyncWrapper(async (req, res) => {
         return res.redirect(`/api/admin/coupons/${id}/edit`);
     }
 
-    const startDate = startsAt ? new Date(startsAt) : coupon.startsAt;
-    const expiryDate = new Date(expiresAt);
+    const startDate = startsAt ? couponDate(startsAt) : coupon.startsAt;
+    const expiryDate = couponDate(expiresAt);
 
-    if (isNaN(expiryDate.getTime())) {
+    if (isNaN(startDate.getTime()) || isNaN(expiryDate.getTime())) {
         req.flash("error", "Invalid expiration date.");
         return res.redirect(`/api/admin/coupons/${id}/edit`);
     }
@@ -1254,7 +1030,14 @@ module.exports.updateCoupon = asyncWrapper(async (req, res) => {
         return res.redirect(`/api/admin/coupons/${id}/edit`);
     }
 
-    coupon.code = normalizedCode;
+    if (coupon.code !== normalizedCode) {
+        if (coupon.usedCount) {
+            req.flash("error","Used coupons cannot be renamed.");
+            return res.redirect("/api/admin/coupons");
+        }
+        coupon.$where = {usedCount:0};
+        coupon.code = normalizedCode;
+    }
     coupon.discountType = ["PERCENTAGE", "FIXED"].includes(discountType) ? discountType : "PERCENTAGE";
     coupon.discountValue = parsedVal;
     coupon.minimumOrderValue = Math.max(0, parseFloat(minimumOrderValue) || 0);
@@ -1303,7 +1086,10 @@ module.exports.deleteCoupon = asyncWrapper(async (req, res) => {
         return res.redirect("/api/admin/coupons");
     }
 
-    await Coupon.findByIdAndDelete(id);
+    if (!await Coupon.findOneAndDelete({_id:id, usedCount:0})) {
+        req.flash("error", "This coupon has usage history. Deactivate it instead.");
+        return res.redirect("/api/admin/coupons");
+    }
     req.flash("success", `Coupon "${coupon.code}" permanently deleted.`);
     return res.redirect("/api/admin/coupons");
 });

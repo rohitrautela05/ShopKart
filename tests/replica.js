@@ -14,11 +14,15 @@ module.exports = async function replica(t) {
     socket.close();
     await once(socket, "close");
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), "shopkart-test-"));
-    const db = spawn("mongod", ["--dbpath", dir, "--bind_ip", "127.0.0.1", "--port", host.split(":")[1],
+    let db, exited;
+    async function launch() {
+        db = spawn("mongod", ["--dbpath", dir, "--bind_ip", "127.0.0.1", "--port", host.split(":")[1],
         "--replSet", "shoptest", "--oplogSize", "50", "--logpath", path.join(dir,"server.log")],
         { windowsHide: true, stdio:"ignore" });
-    await once(db,"spawn");
-    const exited = once(db,"exit");
+        await once(db,"spawn");
+        exited = once(db,"exit");
+    }
+    await launch();
     t.after(async () => {
         await mongoose.disconnect();
         if (db.exitCode === null) db.kill();
@@ -30,5 +34,14 @@ module.exports = async function replica(t) {
     try {
         await admin.db("admin").command({replSetInitiate:{_id:"shoptest",members:[{_id:0,host}]}});
     } finally { await admin.close(); }
-    await mongoose.connect(uri + "?replicaSet=shoptest");
+    const url = uri + "?replicaSet=shoptest";
+    await mongoose.connect(url);
+    async function restart() {
+        await mongoose.disconnect();
+        // Terminate only the ephemeral test server, then recover the same dbpath.
+        db.kill("SIGKILL");
+        await exited;
+        await launch();
+    }
+    return {url,restart};
 };

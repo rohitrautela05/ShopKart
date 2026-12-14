@@ -1,0 +1,3 @@
+<div class="empty"><i class="fa-regular fa-folder-open"></i><h3>No <%= currentTab %> found</h3>
+  <% if(Object.keys(query).length){ %><a href="/api/admin/<%= currentTab %>">Clear search and filters</a><% } else { %><p>New records will appear here.</p><% } %>
+</div>

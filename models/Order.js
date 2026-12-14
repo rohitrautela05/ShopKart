@@ -2,6 +2,7 @@ const mongoose = require("mongoose");
 const { Schema } = mongoose;
 
 const orderSchema = new Schema({
+    checkoutToken: { type: String, select: false },
     deliveredAt: Date,
     buyer: {
         type: Schema.Types.ObjectId,
@@ -22,6 +23,7 @@ const orderSchema = new Schema({
             },
             quantity: {
                 type: Number,
+                validate: Number.isSafeInteger,
                 required: true,
                 min: 1
             },
@@ -164,6 +166,9 @@ orderSchema.pre("validate", function () {
         this.deliveredAt = this.isModified("orderStatus") ? new Date() : (this.updatedAt || this.createdAt);
     }
 });
+
+// Legacy orders do not have a checkout token.
+orderSchema.index({ buyer:1, checkoutToken:1 }, { unique:true, partialFilterExpression:{ checkoutToken:{ $type:"string" } } });
 
 // Database Indexes
 // 1. Accelerates buyer order history: Order.find({ buyer }).sort({ createdAt: -1 })

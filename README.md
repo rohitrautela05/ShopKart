@@ -70,3 +70,9 @@ Trail Tee,Red cotton tee,499,4,Clothing,TEE-RD-M,Trail Tee,Red M
 ## Storefront styling
 
 Run `npm run build:css` after changing Tailwind classes in templates. Commit the generated `public/css/store.min.css` so the storefront can serve styles immediately. Catalog-specific rules live in `public/css/catalog.css`. Font Awesome comes from the installed npm package.
+
+## Admin panel
+
+Sign in as an administrator and open `/api/admin/dashboard`. The overview links to outstanding orders, return requests, seller approvals and products with five or fewer units. Sales reports exclude cancelled orders and approved returns. The six-month chart uses Indian Standard Time. Payment and refund flows are simulated for the college demo.
+
+All admin pages share `views/admin/partials/shell.ejs`, `public/css/admin.css` and `public/js/admin.js`. The integration suite renders all 14 screens against temporary data. To check the layout manually, try a narrow phone viewport, open the navigation drawer, search for an order by its last eight characters and open its details.

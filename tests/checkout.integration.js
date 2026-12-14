@@ -12,7 +12,7 @@ const Order = require("../models/Order");
 const Coupon = require("../models/Coupon");
 
 test("checkout on an isolated replica set", async t => {
-    await replica(t);
+    const {url,restart} = await replica(t);
     await Promise.all(Object.values(mongoose.models).map(m => m.init()));
     const owner = new mongoose.Types.ObjectId();
     const a = await Product.create({owner,title:"A",unitCost:300,price:999,discountPercentage:150/999*100,stock:3});
@@ -46,6 +46,23 @@ test("checkout on an isolated replica set", async t => {
         assert.equal((await Cart.findById(cart)).items.length,2);
         assert.equal((await Product.findById(b)).stock,1);
     });
+    await t.test("a failed inbox write rolls back order, inventory, coupon and cart", async () => {
+        const events = require("../services/orderEvents");
+        const original = events.recordPlacement;
+        events.recordPlacement = async (...params) => {
+            await original(...params);
+            throw new Error("simulated interruption before commit");
+        };
+        try {
+            await assert.rejects(placeOrder(args), /simulated interruption/);
+        } finally { events.recordPlacement = original; }
+        assert.equal(await Order.countDocuments(),0);
+        assert.equal(await require("../models/Notification").countDocuments(),0);
+        assert.equal((await Product.findById(b)).stock,1);
+        assert.equal((await Coupon.findById(coupon)).usedCount,0);
+        assert.equal((await Cart.findById(cart)).items.length,2);
+        assert.equal((await Buyer.findById(buyerId)).orders.length,0);
+    });
     await t.test("two attempts compete for one unit and preserve additional quantity", async () => {
         const results = await Promise.allSettled([placeOrder(args),placeOrder({...args,token:"two"})]);
         assert.equal(results.filter(r=>r.status==="fulfilled").length,1, String(results[0].reason));
@@ -56,7 +73,13 @@ test("checkout on an isolated replica set", async t => {
         assert.equal(String((await Coupon.findById(coupon)).usedBy[0].order),String(order._id));
         await assert.rejects(placeOrder({...args,token:results[0].value?"one":"two"}),/expired/);
         const stale = await Order.findById(order);
+        await Product.updateOne({_id:b._id},{sold:0});
+        await assert.rejects(performOrderCancellation(order),/reconciled/);
+        assert.equal((await Product.findById(a)).stock,2);
+        assert.equal((await Order.findById(order)).orderStatus,"Placed");
+        await Product.updateOne({_id:b._id},{sold:1});
         await performOrderCancellation(order);
+        assert.equal(order.orderStatus,"Cancelled");
         await assert.rejects(performOrderCancellation(stale));
         assert.equal((await Product.findById(b)).stock,1);
         assert.equal((await Coupon.findById(coupon)).usedCount,0);
@@ -136,6 +159,14 @@ test("checkout on an isolated replica set", async t => {
             await request("payment/process",{...shipping,paymentMethod:"COD"},302);
             const placed = await Order.findOne({orderStatus:"Placed"});
             assert.ok(placed);
+            await t.test("repeating checkout after a lost response returns the same receipt",async () => {
+                const response = await fetch("http://127.0.0.1:"+server.address().port+"/api/payment/process",{
+                    method:"POST",redirect:"manual",body:new URLSearchParams({...shipping,paymentMethod:"COD"})
+                });
+                assert.equal(response.headers.get("location"),"/api/payment/confirmation/"+placed._id);
+                assert.equal(await Order.countDocuments({checkoutToken:orderToken}),1);
+                assert.equal(await require("../models/Notification").countDocuments({relatedOrder:placed._id,type:"ORDER_PLACED",recipient:buyerId}),1);
+            });
             assert.match(await request("user/orders/"+placed._id+"/invoice.pdf"),/^%PDF/);
             await request("cart/"+a._id,{quantity:"1"},302);
             const updatedCart = await Cart.findById(cart);
@@ -159,11 +190,74 @@ test("checkout on an isolated replica set", async t => {
             await require("../models/User").Seller.updateOne({_id:owner},{approvalPending:true});
             const admin = await require("../models/User").Admin.create({username:"admin",name:"Admin",email:"admin@example.org",password:"fixture"});
             session.user={_id:String(admin._id),role:"admin",name:"Admin"};
-            for(const url of ["admin/sellers","admin/products"]) await request(url);
+            await t.test("render all 14 admin screens", async () => {
+                const screens = ["dashboard","sales-report","products","products/"+a._id+"/edit",
+                    "orders","orders/"+placed._id,"reviews","coupons","coupons/new","coupons/"+coupon._id+"/edit",
+                    "sellers","sellers/"+owner,"users","users/"+buyerId+"/edit"];
+                for (const screen of screens) assert.match(await request("admin/"+screen),/id="workspace"/,screen);
+            });
             await request("admin/sellers/"+owner+"/approve",{},302);
             await request("admin/categories/rename",{from:"New",to:"Renamed"},302);
             assert.equal((await Product.findOne({sku:"sku01"})).category,"Renamed");
             assert.match(await request("admin/products"),/Approved seller/);
         } finally { server.close(); }
+    });
+    await t.test("parallel first adds create just one linked cart and retain both increments",async () => {
+        const customer = await Buyer.create({username:"parallel",name:"Buyer",email:"parallel@example.org",password:"fixture"});
+        const {addItem} = require("../services/basket");
+        await Product.updateOne({_id:a._id},{stock:5});
+        const results = await Promise.all([addItem(customer._id,a._id,1),addItem(customer._id,a._id,1)]);
+        assert.deepEqual(results,[null,null]);
+        assert.equal(await Cart.countDocuments({user:customer._id}),1);
+        const linked = await Buyer.findById(customer._id).populate("cart");
+        assert.equal(linked.cart.items[0].quantity,2);
+    });
+    await t.test("deleting a product with orders rolls back; removing an unused listing cleans references", async () => {
+        const {removeListing}=require("../services/listings");
+        await assert.rejects(removeListing(a._id), /order history/);
+        assert.ok(await Product.exists({_id:a._id}));
+        const unused=await Product.findOne({sku:"sku01"});
+        await Cart.updateOne({_id:cart._id},{$push:{items:{product:unused._id,quantity:1}}});
+        await removeListing(unused._id);
+        assert.equal(await Product.exists({_id:unused._id}),null);
+        assert.equal(await Cart.exists({"items.product":unused._id}),null);
+    });
+    await t.test("shipment, return request and decision stay consistent with inbox entries",async () => {
+        const lifecycle = require("../utility/orderLifecycle");
+        const placed = await Order.findOne({orderStatus:"Placed"});
+        await lifecycle.updateShipment(placed,{sellerId:String(owner),stage:"Delivered"});
+        assert.ok(placed.deliveredAt);
+        await lifecycle.requestReturn(placed,"Wrong size");
+        await lifecycle.performReturnRejection(placed,{adminComment:"Return declined"});
+        assert.equal(placed.returnStatus,"Return Rejected");
+        const events = await require("../models/Notification").distinct("type",{recipient:buyerId,relatedOrder:placed._id});
+        for(const type of ["ORDER_PLACED","ORDER_DELIVERED","RETURN_REQUESTED","RETURN_REJECTED"]) assert.ok(events.includes(type));
+    });
+    await t.test("committed data survives database restart and production bootstrap serves health probes",async () => {
+        const count = await Order.countDocuments();
+        await restart();
+        process.env.MONGODB_ATLAS_URI = url;
+        process.env.NODE_ENV = "production";
+        process.env.SESSION_SECRET = require("node:crypto").randomUUID();
+        const {server,stop}=await require("../server").start(0,"127.0.0.1");
+        try {
+            const root="http://127.0.0.1:"+server.address().port;
+            assert.equal(await Order.countDocuments(),count);
+            const get = path => new Promise((resolve,reject) => {
+                require("node:http").get(root+path, response => {
+                    response.resume();
+                    resolve({status:response.statusCode,headers:new Headers(response.headers)});
+                }).on("error",reject);
+            });
+            const live=await get("/health/live");
+            assert.equal(live.status,200);
+            assert.ok(live.headers.get("x-request-id"));
+            assert.equal((await get("/health/ready")).status,200);
+            assert.equal((await get("/api/products")).status,200);
+            require("../app").locals.accepting=false;
+            assert.equal((await get("/health/ready")).status,503);
+            assert.equal((await get("/api/products")).status,503);
+        } finally { await stop(); }
+        assert.equal(mongoose.connection.readyState,0);
     });
 });

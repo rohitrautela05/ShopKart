@@ -1,6 +1,7 @@
-const dotenv = require("dotenv").config();
+require("dotenv").config();
 const express = require("express");
 const app = express();
+require("./services/runtime").install(app);
 const path = require("path")
 const mongoose = require("mongoose");
 const ejsMate = require('ejs-mate');
@@ -43,10 +44,7 @@ if (isProduction) {
 }
 
 let sessionOptions = {
-    store: MongoStore.create({
-        mongoUrl: dbUrl,
-        touchAfter: 24 * 3600 // Lazy session update
-    }),
+
     name: "shopkart.sid",
     secret: sessionSecret,
     resave: false,
@@ -60,6 +58,7 @@ let sessionOptions = {
 };
 
 // Serve static files
+app.use("/fonts", express.static(path.join(__dirname,"node_modules/@fontsource-variable/inter/files")));
 app.use("/icons", express.static(path.join(__dirname, "node_modules/@fortawesome/fontawesome-free")));
 app.use(express.static(path.join(__dirname, "public")));
 
@@ -68,7 +67,12 @@ app.use(express.urlencoded({ extended: true }));
 app.use(express.json());
 app.use(methodOverride("_method"));
 
-app.use(session(sessionOptions));
+let sessionHandler;
+app.locals.connected = require("./services/database").connect(dbUrl).then(client => {
+    const store = MongoStore.create({ client, dbName:mongoose.connection.name, autoRemove:"disabled", touchAfter:86400 });
+    sessionHandler = session({ ...sessionOptions, store });
+});
+app.use((req,res,next) => sessionHandler(req,res,next));
 app.use(flash());
 
 // Flash & View Locals Middleware (Configured before CSRF and routes)
@@ -139,16 +143,6 @@ app.set('view engine', 'ejs');
 // Set the views directory
 app.set('views', path.join(__dirname, 'views'));
 
-// Connect to db
-main().then(() => {
-    console.log(`Connected To DB`)
-}).catch(err => console.log(err));
-
-async function main() {
-    await mongoose.connect(dbUrl);
-}
-
-
 app.get("/", (req, res) => {
     res.redirect("/api/products");
 });
@@ -188,22 +182,24 @@ app.get("/api/support", (req, res) => {
 });
 // -----------------------------------------------------
 
-app.get("/health", (req, res) => {
-    res.status(200).send("OK");
-});
+
 
 
 // 404 Catch-All Middleware
 app.use((req, res, next) => {
-    console.log("404:", req.method, req.originalUrl);
+
     next(new ExpressError("Page Not Found", 404));
 });
 
 // Error Handling Middleware
 app.use((err, req, res, next) => {
+    if (res.headersSent) return next(err);
+    if (err.name === "VersionError") {
+        return res.status(409).send("This record changed. Refresh and try again.");
+    }
     let { message = "An error occurred", statusCode = 500 } = err;
     if (statusCode >= 500) {
-        console.error("Internal Server Error:", err);
+        console.error(JSON.stringify({event:"request_error",id:res.getHeader("X-Request-Id"),type:err.name,code:err.code}));
         if (isProduction) {
             message = "An unexpected error occurred. Please try again later.";
         }
@@ -217,21 +213,5 @@ app.use((err, req, res, next) => {
     res.status(statusCode).render("error.ejs", { message, statusCode });
 });
 
-
-
-
-
-const PORT = process.env.PORT || 8080;
-if (require.main === module) {
-    app.listen(PORT, () => {
-        console.log(`Server is listening on PORT ${PORT}`);
-    });
-}
-
 module.exports = app;
-
-
-
-
-
-
+if (require.main === module) require("./server").main();

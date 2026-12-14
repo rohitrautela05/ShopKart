@@ -1,0 +1,29 @@
+<% const section = ui.sections.find(s=>s[0]===currentTab); %>
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="csrf-token" content="<%= csrfToken %>">
+  <title><%= section[1] %> · ShopKart Admin</title>
+  <link rel="stylesheet" href="/icons/css/all.min.css">
+  <link rel="stylesheet" href="/css/admin.css">
+  <script defer src="/js/admin.js"></script>
+</head>
+<body>
+  <a href="#workspace" class="skip">Skip to content</a>
+  <%- include("sidebar") %>
+  <div id="frame">
+    <%- include("header",{section}) %>
+    <main id="workspace" tabindex="-1">
+      <% for (const [kind, messages] of [["error",error],["success",success]]) { for (const message of messages || []) { %>
+        <div class="notice <%= kind %>" role="<%= kind==='error'?'alert':'status' %>"><%= message %><button aria-label="Dismiss" type="button" data-dismiss>×</button></div>
+      <% }} %>
+      <%- body %>
+    </main>
+  </div>
+  <dialog id="confirm" aria-labelledby="confirm-title">
+    <h2 id="confirm-title">Confirm change</h2><p></p>
+    <form method="dialog" class="actions"><button value="cancel" autofocus>Cancel</button><button class="danger" value="confirm">Confirm</button></form>
+  </dialog>
+</body></html>

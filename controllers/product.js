@@ -235,36 +235,8 @@ module.exports.destroyProduct = asyncWrapper(async (req, res) => {
         return res.redirect("/api/products");
     }
 
-    let productToBeDeleted = await Product.findById(id);
-    if (!productToBeDeleted) {
-        req.flash("error", "Product not found");
-        return res.redirect("/api/products");
-    }
-    await Product.findByIdAndDelete(id);
-
-    if (productToBeDeleted.image && productToBeDeleted.image.length > 0) {
-        for (let image of productToBeDeleted.image) {
-            if (image && image.filename) {
-                await cloudinary.uploader.destroy(image.filename).catch(() => {});
-            }
-        }
-    }
-
-    // Clean up reviews on this product
-    if (productToBeDeleted.reviews && productToBeDeleted.reviews.length > 0) {
-        await Review.deleteMany({ _id: { $in: productToBeDeleted.reviews } });
-    }
-
-    // Remove references from carts (structured schema + legacy fallback) and wishlists
-    await Cart.updateMany({ "items.product": id }, { $pull: { items: { product: id } } });
-    await Cart.updateMany({ items: id }, { $pull: { items: id } }); // Legacy fallback
-    await Wishlist.updateMany({ items: id }, { $pull: { items: id } });
-
-    if (productToBeDeleted.owner) {
-        await Seller.findByIdAndUpdate(productToBeDeleted.owner, { $pull: { products: id } });
-    }
-
-    req.flash("success", "Product Deleted successfully");
+    const removed = await require("../services/listings").removeListing(id);
+    req.flash(removed ? "success" : "error", removed ? "Product deleted." : "Product not found.");
     res.redirect("/api/seller/products");
 });
 

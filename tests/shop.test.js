@@ -54,3 +54,10 @@ test("CSV listings validate quantities and preserve commas in titles", () => {
     assert.equal(row.title,"Blue, L");
     assert.throws(()=>parseListings(header+"Tee,Blue,300,-1,Clothing,B1,Tee,Blue"));
 });
+
+test("startup rejects standalone MongoDB and secondaries", () => {
+    const {checkTopology} = require("../services/database");
+    assert.throws(()=>checkTopology({isWritablePrimary:true}));
+    assert.throws(()=>checkTopology({setName:"rs",isWritablePrimary:false}));
+    checkTopology({setName:"rs",isWritablePrimary:true});
+});

@@ -10,8 +10,8 @@ const crypto = require("crypto");
 const mongoose = require("mongoose");
 const { isLoggedIn } = require("../middleware/middleware");
 const { canCancelOrder, canReturnOrder, performOrderCancellation } = require("../utility/orderLifecycle");
-const Product = require("../models/Product");
-const notificationService = require("../utility/notifications");
+
+
 
 // GET /api/user/profile - Get user profile
 router.get("/profile", isLoggedIn, async (req, res, next) => {
@@ -266,53 +266,8 @@ router.post("/orders/:id/return", isLoggedIn, async (req, res) => {
             ? String(req.body.returnReason || req.body.reason).trim()
             : "Product return requested by customer";
 
-        order.returnStatus = "Return Requested";
-        order.returnReason = reason;
-        await order.save();
-
+        await require("../utility/orderLifecycle").requestReturn(order, reason);
         const shortId = String(order._id).slice(-8);
-
-        // Phase 10: In-App Notifications for Return Request
-        try {
-            // 1. Notify Buyer
-            await notificationService.createNotification({
-                recipient: buyerId,
-                type: "RETURN_REQUESTED",
-                title: `Return Requested (#${shortId})`,
-                message: `Your return request for Order #${shortId} has been submitted and is currently being reviewed.`,
-                link: "/api/user/orders",
-                relatedOrder: order._id
-            });
-
-            // 2. Notify Admins
-            await notificationService.notifyAdmins({
-                type: "RETURN_REQUESTED",
-                title: `New Return Request (#${shortId})`,
-                message: `Customer requested a return for Order #${shortId}. Reason: "${reason}".`,
-                link: `/api/admin/orders/${order._id}`,
-                relatedOrder: order._id
-            });
-
-            // 3. Notify Sellers
-            if (Array.isArray(order.items) && order.items.length > 0) {
-                const productIds = order.items.map(it => it.product ? (it.product._id || it.product) : null).filter(Boolean);
-                const prods = await Product.find({ _id: { $in: productIds } }).select("owner").lean();
-                const sellerIds = Array.from(new Set(prods.map(p => p.owner ? p.owner.toString() : null).filter(Boolean)));
-
-                for (const sId of sellerIds) {
-                    await notificationService.createNotification({
-                        recipient: sId,
-                        type: "RETURN_REQUESTED",
-                        title: `Return Requested (#${shortId})`,
-                        message: `Customer requested a return for Order #${shortId} containing items from your store.`,
-                        link: "/api/seller/customers",
-                        relatedOrder: order._id
-                    });
-                }
-            }
-        } catch (notifErr) {
-            console.error("[NOTIFICATION FAILURE] Return request notification error:", notifErr.message);
-        }
         const msg = `Return request for Order #${shortId} has been submitted for review.`;
         if (isJson) {
             return res.json({ success: true, message: msg, order });

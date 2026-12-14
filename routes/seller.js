@@ -1,3 +1,4 @@
+const { transact } = require("../services/database");
 // File: routes/seller.js (or whatever you named your routes file)
 const express = require("express");
 const { isLoggedIn, isSeller, isAdmin, isOwner, validateProduct } = require("../middleware/middleware");
@@ -23,7 +24,7 @@ router.post("/products/import", isLoggedIn, isSeller, approvedToList, async (req
     const owner = req.session.user._id;
     try {
         const rows = require("../services/catalog").parseListings(req.body.csv);
-        await require("mongoose").connection.transaction(async session => {
+        await transact(async session => {
             const docs = await require("../models/Product").insertMany(rows.map(row => ({ ...row, owner })), { session });
             await Seller.updateOne({ _id:owner }, { $push:{ products:{ $each:docs.map(d => d._id) } } }, {session});
         });

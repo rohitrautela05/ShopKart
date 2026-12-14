@@ -7,7 +7,7 @@
   "description": "This is  a e-commerce website we will be building",
   "main": "app.js",
   "scripts": {
-    "start": "node app.js",
+    "start": "node server.js",
     "build:css": "tailwindcss -i public/css/style.css -o public/css/store.min.css --minify",
     "test": "node --test tests/shop.test.js",
     "test:integration": "node --test tests/checkout.integration.js",
@@ -16,6 +16,7 @@
   "author": "Rohit Rautela",
   "license": "ISC",
   "dependencies": {
+    "@fontsource-variable/inter": "^5.3.2",
     "@fortawesome/fontawesome-free": "^6.7.2",
     "@tailwindcss/cli": "^4.1.7",
     "bcrypt": "^6.0.0",
@@ -30,6 +31,7 @@
     "express-session": "^1.18.1",
     "joi": "^17.13.3",
     "method-override": "^3.0.0",
+    "mongodb": "~6.20.0",
     "mongoose": "^8.14.2",
     "multer": "^1.4.5-lts.2",
     "multer-storage-cloudinary": "^2.2.1",

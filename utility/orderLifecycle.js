@@ -1,8 +1,10 @@
+const { transact } = require("../services/database");
 const mongoose = require("mongoose");
 const crypto = require("crypto");
-const Product = require("../models/Product");
-const Coupon = require("../models/Coupon");
-const notificationService = require("./notifications");
+const Order = require("../models/Order");
+const Notification = require("../models/Notification");
+const { restore } = require("../services/inventory");
+const { recordRestoration } = require("../services/orderEvents");
 
 /**
  * Validates whether an order can be cancelled.
@@ -64,281 +66,125 @@ function canReturnOrder(order) {
     return { allowed: true };
 }
 
-/**
- * Atomically performs order cancellation:
- * 1. Updates order status to 'Cancelled'
- * 2. Restores inventory and decrements sold counter idempotently
- * 3. Restores coupon usage idempotently
- * 4. Generates simulated refund record for prepaid orders
- * 
- * @param {Object} order - Mongoose Order document
- * @param {Object} options - { initiator: 'buyer'|'seller'|'admin', reason: string }
- * @returns {Promise<Object>} Updated order document
- */
-async function performOrderCancellation(order, { initiator = "buyer", reason = "Cancelled by user" } = {}) {
-    if (!order) {
-        throw new Error("Order document is required for cancellation.");
-    }
-
-    const check = canCancelOrder(order);
-    if (!check.allowed && order.orderStatus !== "Cancelled") {
-        throw new Error(check.reason);
-    }
-
-    // If order was already cancelled and restored, prevent double-action
-    if (order.orderStatus === "Cancelled" && order.isInventoryRestored && order.isCouponRestored) {
-        return order;
-    }
-
-    // Each driver retry must use the original restoration state.
-    const restoreInventory = !order.isInventoryRestored;
-    const restoreCoupon = !order.isCouponRestored;
-    await mongoose.connection.transaction(async session => {
-        order.orderStatus = "Cancelled";
-        order.cancelledAt = order.cancelledAt || new Date();
-        order.cancellationReason = (reason && String(reason).trim()) ? String(reason).trim() : "Cancelled by user";
-        order.cancellationInitiator = ["buyer", "seller", "admin"].includes(initiator) ? initiator : "buyer";
-
-        // Payment / Simulated Refund
-        if (order.paymentStatus === "Paid") {
-            order.paymentStatus = "Refunded";
-            order.refundedAt = new Date();
-            order.refundTransactionId = `REF_CAN_${Date.now()}_${crypto.randomBytes(3).toString("hex").toUpperCase()}`;
-        } else if (order.paymentMethod === "Cash on Delivery" || order.paymentMethod === "COD") {
-            order.paymentStatus = "Refunded";
+// Re-read on every driver retry. A stale caller must never overwrite a newer shipment.
+async function change(original, apply) {
+    const snapshot = await transact(async session => {
+        const order = await Order.findById(original._id).session(session);
+        if (!order || order.__v !== original.__v) {
+            throw new mongoose.Error.VersionError(original, original.__v, ["orderStatus"]);
         }
-
-        // Idempotent Inventory & Sold Counter Restoration
-        if (restoreInventory && Array.isArray(order.items)) {
-            for (const item of order.items) {
-                if (item && item.product) {
-                    const prodId = item.product._id || item.product;
-                    await Product.findByIdAndUpdate(prodId, {
-                        $inc: { stock: item.quantity, sold: -item.quantity },
-                        $push: { movements: { $each:[{at:new Date(), reason:order.orderStatus === "Cancelled" ? "Cancellation" : "Return", change:item.quantity}], $slice:-50 } }
-                    }, { session });
-                }
-            }
-            order.isInventoryRestored = true;
-        }
-
-        // Idempotent Coupon Restoration
-        if (order.coupon && order.coupon.code && restoreCoupon) {
-            await Coupon.updateOne(
-                { code: order.coupon.code, "usedBy.order": order._id, usedCount: { $gt: 0 } },
-                {
-                    $inc: { usedCount: -1 },
-                    $pull: { usedBy: { order: order._id } }
-                }, { session }
-            );
-            order.isCouponRestored = true;
-        }
-
-        await order.save({ session });
+        await apply(order, session);
+        await order.save({session});
+        return order.toObject();
     });
-
-    // --- Phase 10: In-App Notifications for Order Cancellation ---
-    try {
-        const shortId = String(order._id).slice(-8);
-
-        // 1. Notify Buyer
-        if (order.buyer) {
-            const buyerId = order.buyer._id || order.buyer;
-            let cancelMsg = `Your Order #${shortId} has been cancelled.`;
-            if (initiator === "seller") cancelMsg = `Your Order #${shortId} was cancelled by the seller. Reason: ${reason}.`;
-            else if (initiator === "admin") cancelMsg = `Your Order #${shortId} was cancelled by administration. Reason: ${reason}.`;
-
-            await notificationService.createNotification({
-                recipient: buyerId,
-                type: "ORDER_CANCELLED",
-                title: `Order Cancelled (#${shortId})`,
-                message: cancelMsg,
-                link: "/api/user/orders",
-                relatedOrder: order._id
-            });
-
-            // If refund was processed
-            if (order.paymentStatus === "Refunded" && order.refundTransactionId) {
-                await notificationService.createNotification({
-                    recipient: buyerId,
-                    type: "REFUND_PROCESSED",
-                    title: `Refund Processed (#${shortId})`,
-                    message: `A refund of ₹${order.totalAmount.toLocaleString('en-IN')} for Order #${shortId} has been initiated (Ref: ${order.refundTransactionId}).`,
-                    link: "/api/user/orders",
-                    relatedOrder: order._id
-                });
-            }
-        }
-
-        // 2. Notify Sellers
-        if (Array.isArray(order.items) && order.items.length > 0) {
-            const productIds = order.items.map(it => it.product ? (it.product._id || it.product) : null).filter(Boolean);
-            const prods = await Product.find({ _id: { $in: productIds } }).select("owner").lean();
-            const sellerIds = Array.from(new Set(prods.map(p => p.owner ? p.owner.toString() : null).filter(Boolean)));
-
-            for (const sId of sellerIds) {
-                await notificationService.createNotification({
-                    recipient: sId,
-                    type: "ORDER_CANCELLED",
-                    title: `Order Cancelled (#${shortId})`,
-                    message: `Order #${shortId} containing items from your catalog was cancelled (${initiator}). Inventory has been restored.`,
-                    link: "/api/seller/customers",
-                    relatedOrder: order._id
-                });
-            }
-        }
-    } catch (notifErr) {
-        console.error("[NOTIFICATION FAILURE] Order cancellation notifications error:", notifErr.message);
-    }
-
-    return order;
+    // Callers render the original document. Publish its state only after commit.
+    original.init(snapshot);
+    return original;
 }
 
-/**
- * Approves a customer return request:
- * 1. Sets returnStatus to 'Return Approved'
- * 2. Restores inventory idempotently
- * 3. Sets paymentStatus to 'Refunded' with simulated refund ID
- * 
- * @param {Object} order - Mongoose Order document
- * @param {Object} options - { adminComment: string }
- * @returns {Promise<Object>} Updated order document
- */
-async function performReturnApproval(order, { adminComment = "Return approved upon inspection" } = {}) {
-    if (!order) {
-        throw new Error("Order document is required for return approval.");
-    }
-    if (order.returnStatus !== "Return Requested") {
-        throw new Error(`Order return status must be 'Return Requested' to approve (current: '${order.returnStatus}').`);
-    }
+function refund(order, prefix) {
+    order.paymentStatus = "Refunded";
+    order.refundedAt = new Date();
+    order.refundTransactionId = prefix + crypto.randomUUID();
+}
 
-    // Each driver retry must use the original restoration state.
-    const restoreInventory = !order.isInventoryRestored;
-    await mongoose.connection.transaction(async session => {
+async function performOrderCancellation(original, { initiator = "buyer", reason = "Cancelled by user" } = {}) {
+    if (original.orderStatus === "Cancelled" && original.isInventoryRestored) return original;
+    return change(original, async (order, session) => {
+        const check = canCancelOrder(order);
+        if (!check.allowed) throw new Error(check.reason);
+        order.orderStatus = "Cancelled";
+        order.cancellationReason = String(reason).trim() || "Cancelled by user";
+        order.cancelledAt = new Date();
+        order.cancellationInitiator = initiator;
+        if (order.paymentStatus === "Paid") refund(order, "REF_CAN_");
+        else if (["COD","Cash on Delivery"].includes(order.paymentMethod)) order.paymentStatus = "Refunded";
+        const sellers = await restore(order, session);
+        await recordRestoration(order, sellers, session);
+    });
+}
+
+function checkReturn(order) {
+    if (order.orderStatus !== "Delivered" || order.returnStatus !== "Return Requested") {
+        throw new Error("A delivered order with an open return request is required.");
+    }
+}
+
+async function performReturnApproval(original, {adminComment = "Return approved"} = {}) {
+    return change(original, async (order, session) => {
+        checkReturn(order);
         order.returnStatus = "Return Approved";
         order.returnedAt = new Date();
-        order.returnAdminComment = (adminComment && String(adminComment).trim()) ? String(adminComment).trim() : "Return approved upon review";
-
-        // Issue simulated refund
-        order.paymentStatus = "Refunded";
-        order.refundedAt = new Date();
-        order.refundTransactionId = `REF_RET_${Date.now()}_${crypto.randomBytes(3).toString("hex").toUpperCase()}`;
-
-        // Restore inventory
-        if (restoreInventory && Array.isArray(order.items)) {
-            for (const item of order.items) {
-                if (item && item.product) {
-                    const prodId = item.product._id || item.product;
-                    await Product.findByIdAndUpdate(prodId, {
-                        $inc: { stock: item.quantity, sold: -item.quantity },
-                        $push: { movements: { $each:[{at:new Date(), reason:order.orderStatus === "Cancelled" ? "Cancellation" : "Return", change:item.quantity}], $slice:-50 } }
-                    }, { session });
-                }
-            }
-            order.isInventoryRestored = true;
-        }
-
-        await order.save({ session });
+        order.returnAdminComment = String(adminComment).trim();
+        refund(order, "REF_RET_");
+        const sellers = await restore(order, session);
+        await recordRestoration(order, sellers, session);
     });
-
-    // --- Phase 10: In-App Notifications for Return Approval ---
-    try {
-        const shortId = String(order._id).slice(-8);
-
-        // 1. Notify Buyer
-        if (order.buyer) {
-            const buyerId = order.buyer._id || order.buyer;
-            await notificationService.createNotification({
-                recipient: buyerId,
-                type: "RETURN_APPROVED",
-                title: `Return Approved (#${shortId})`,
-                message: `Your return request for Order #${shortId} has been approved. A refund of ₹${order.totalAmount.toLocaleString('en-IN')} has been initiated.`,
-                link: "/api/user/orders",
-                relatedOrder: order._id
-            });
-
-            if (order.refundTransactionId) {
-                await notificationService.createNotification({
-                    recipient: buyerId,
-                    type: "REFUND_PROCESSED",
-                    title: `Refund Processed (#${shortId})`,
-                    message: `Refund of ₹${order.totalAmount.toLocaleString('en-IN')} for returned Order #${shortId} was processed (Ref: ${order.refundTransactionId}).`,
-                    link: "/api/user/orders",
-                    relatedOrder: order._id
-                });
-            }
-        }
-
-        // 2. Notify Sellers
-        if (Array.isArray(order.items) && order.items.length > 0) {
-            const productIds = order.items.map(it => it.product ? (it.product._id || it.product) : null).filter(Boolean);
-            const prods = await Product.find({ _id: { $in: productIds } }).select("owner").lean();
-            const sellerIds = Array.from(new Set(prods.map(p => p.owner ? p.owner.toString() : null).filter(Boolean)));
-
-            for (const sId of sellerIds) {
-                await notificationService.createNotification({
-                    recipient: sId,
-                    type: "RETURN_APPROVED",
-                    title: `Customer Return Approved (#${shortId})`,
-                    message: `Return request for Order #${shortId} was approved by admin. Item stock has been restored.`,
-                    link: "/api/seller/customers",
-                    relatedOrder: order._id
-                });
-            }
-        }
-    } catch (notifErr) {
-        console.error("[NOTIFICATION FAILURE] Return approval notifications error:", notifErr.message);
-    }
-
-    return order;
 }
 
-/**
- * Rejects a customer return request:
- * 1. Sets returnStatus to 'Return Rejected'
- * 2. Retains 'Delivered' orderStatus without inventory/payment changes
- * 
- * @param {Object} order - Mongoose Order document
- * @param {Object} options - { adminComment: string }
- * @returns {Promise<Object>} Updated order document
- */
-async function performReturnRejection(order, { adminComment = "Return request declined" } = {}) {
-    if (!order) {
-        throw new Error("Order document is required for return rejection.");
-    }
-    if (order.returnStatus !== "Return Requested") {
-        throw new Error(`Order return status must be 'Return Requested' to reject (current: '${order.returnStatus}').`);
-    }
+async function performReturnRejection(original, {adminComment = "Return declined"} = {}) {
+    return change(original, async (order, session) => {
+        checkReturn(order);
+        order.returnStatus = "Return Rejected";
+        order.returnAdminComment = String(adminComment).trim();
+        await Notification.create([{
+            recipient:order.buyer, type:"RETURN_REJECTED",
+            title:"Return declined #" + String(order._id).slice(-8),
+            message:order.returnAdminComment.slice(0,450) || "Your return request was declined.",
+            link:"/api/user/orders", relatedOrder:order._id
+        }], {session});
+    });
+}
 
-    order.returnStatus = "Return Rejected";
-    order.returnAdminComment = (adminComment && String(adminComment).trim()) ? String(adminComment).trim() : "Return request declined upon review";
+async function requestReturn(original, reason) {
+    return change(original, async (order, session) => {
+        const result = canReturnOrder(order);
+        if (!result.allowed) throw new Error(result.reason);
+        order.returnStatus = "Return Requested";
+        order.returnReason = reason;
+        const admins = await require("../models/User").Admin.distinct("_id", {}).session(session);
+        const owners = await require("../models/Product").distinct("owner", {
+            _id:{$in:order.items.map(i => i.product)}
+        }).session(session);
+        const event = {type:"RETURN_REQUESTED", title:"Return requested #" + String(order._id).slice(-8), relatedOrder:order._id};
+        await Notification.insertMany([
+            {...event, recipient:order.buyer, message:"Your request is under review.", link:"/api/user/orders"},
+            ...admins.map(recipient => ({...event, recipient, message:"Return reason: " + reason.slice(0,400), link:"/api/admin/orders/" + order._id})),
+            ...owners.map(recipient => ({...event, recipient, message:"A return was requested for your shipment.", link:"/api/seller/orders"}))
+        ],{session});
+    });
+}
 
-    await order.save();
-
-    // --- Phase 10: In-App Notifications for Return Rejection ---
-    try {
-        const shortId = String(order._id).slice(-8);
-
-        // Notify Buyer
-        if (order.buyer) {
-            const buyerId = order.buyer._id || order.buyer;
-            await notificationService.createNotification({
-                recipient: buyerId,
-                type: "RETURN_REJECTED",
-                title: `Return Request Declined (#${shortId})`,
-                message: `Your return request for Order #${shortId} was declined by administration. Reason: "${order.returnAdminComment}".`,
-                link: "/api/user/orders",
-                relatedOrder: order._id
-            });
+async function updateShipment(original, {stage, sellerId, payment, adminId}) {
+    return change(original, async (order, session) => {
+        const previous = order.orderStatus;
+        if (stage && (stage !== previous || sellerId)) {
+            if (!require("../services/fulfillment").advance(order, stage, sellerId)) {
+                throw Object.assign(new Error("Cannot reverse shipment status."), {statusCode:409});
+            }
         }
-    } catch (notifErr) {
-        console.error("[NOTIFICATION FAILURE] Return rejection notifications error:", notifErr.message);
-    }
-
-    return order;
+        if (payment && order.orderStatus !== "Cancelled" && order.returnStatus !== "Return Approved") {
+            order.paymentStatus = payment;
+        }
+        if (adminId) {
+            await require("../models/Activity").create([{
+                actor:adminId, summary:"Order " + order._id + " updated to " + order.orderStatus + " / " + order.paymentStatus
+            }],{session});
+        }
+        if (previous !== order.orderStatus) {
+            await Notification.create([{
+                recipient: order.buyer, type:"ORDER_" + order.orderStatus.toUpperCase(),
+                title:"Order #" + String(order._id).slice(-8),
+                message:"Your order is now " + order.orderStatus.toLowerCase() + ".",
+                link:"/api/user/orders", relatedOrder:order._id
+            }],{session});
+        }
+    });
 }
 
 module.exports = {
+    requestReturn,
+    updateShipment,
     canCancelOrder,
     canReturnOrder,
     performOrderCancellation,

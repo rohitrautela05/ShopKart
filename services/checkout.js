@@ -1,3 +1,4 @@
+const { transact } = require("./database");
 const mongoose = require("mongoose");
 const Product = require("../models/Product");
 const Cart = require("../models/Cart");
@@ -31,7 +32,7 @@ async function startAttempt(token, buyer, buyNow, pricing) {
 
 // A consumed attempt and its order commit together. There is no persistent buyer lock.
 async function placeOrder({ token, buyerId, isBuyNow, pricing, details, saveAddress }) {
-    return mongoose.connection.transaction(async session => {
+    return transact(async session => {
         const attempt = await Attempt.findOneAndDelete({
             _id: token, buyer: buyerId, buyNow: isBuyNow, expiresAt: { $gt: new Date() }
         }, { session });
@@ -52,8 +53,14 @@ async function placeOrder({ token, buyerId, isBuyNow, pricing, details, saveAddr
         if (!fresh.valid || fresh.couponError || quote(fresh) !== attempt.quote) {
             throw new CheckoutError("Pricing changed. Confirm the new total before ordering.");
         }
+        const paise = amount => Math.round(amount * 100);
+        if (!items.length || items.some(({quantity}) => !Number.isSafeInteger(quantity) || quantity < 1)
+            || !Number.isSafeInteger(paise(fresh.finalTotal)) || fresh.finalTotal < 0
+            || paise(fresh.finalTotal) !== paise(fresh.subtotal) - paise(fresh.couponDiscount)) {
+            throw new CheckoutError("Order totals or quantities are invalid.");
+        }
         const order = new Order({
-            ...details, buyer: buyerId,
+            ...details, buyer: buyerId, checkoutToken:token,
             items: fresh.items.map(i => ({ product: i.productId, seller: i.product.owner,
                 title: i.title, unitCost: i.product.unitCost, price: i.effectivePrice, originalPrice: i.originalPrice, quantity: i.quantity })),
             originalAmount: fresh.originalTotal, productDiscountAmount: fresh.productDiscountTotal,
@@ -85,6 +92,7 @@ async function placeOrder({ token, buyerId, isBuyNow, pricing, details, saveAddr
         buyer.orders.push(order._id);
         await order.save({ session });
         await buyer.save({ session });
+        await require("./orderEvents").recordPlacement(order, items, session);
         return order;
     });
 }

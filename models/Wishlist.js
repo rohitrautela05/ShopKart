@@ -12,7 +12,7 @@ const wishlistSchema = new Schema({
         type: Schema.Types.ObjectId,
         ref: "Buyer"
     }
-});
+}, { optimisticConcurrency:true });
 
 // Index user for fast buyer wishlist lookup
 wishlistSchema.index({ user: 1 });

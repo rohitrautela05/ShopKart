@@ -34,12 +34,14 @@ const productSchema = new Schema({
     },
     stock: {
         type: Number,
+        validate: Number.isSafeInteger,
         required: true,
         min: 0,
         default: 0
     },
     sold: {
         type: Number,
+        validate: Number.isSafeInteger,
         default: 0,
         min: 0
     },

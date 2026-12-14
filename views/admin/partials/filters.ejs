@@ -1,0 +1,13 @@
+<form method="get" class="filters">
+  <label class="search"><i class="fa-solid fa-magnifying-glass"></i><input type="search" name="search" placeholder="<%= placeholder %>" aria-label="<%= placeholder %>" value="<%= searchQuery %>"></label>
+  <% for(const [name,label,options] of filters){ %>
+    <select name="<%= name %>" aria-label="<%= label %>"><option value=""><%= label %></option>
+      <% for(const option of options){const [v,text]=Array.isArray(option)?option:[option,option]; %>
+        <option value="<%= v %>" <%= query[name]===v?"selected":"" %>><%= text %></option>
+      <% } %>
+    </select>
+  <% } %>
+  <input type="hidden" name="limit" value="<%= limit %>">
+  <button class="primary">Apply</button>
+  <% if(searchQuery || filters.some(([name])=>query[name])){ %><a class="btn" href="/api/admin/<%= currentTab %>">Reset</a><% } %>
+</form>

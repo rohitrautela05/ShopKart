@@ -1,0 +1,7 @@
+<section class="metrics" aria-label="Summary">
+  <% cards.forEach(([label,value,icon,note],index)=>{ %>
+    <div class="panel stat"><div><span><%= label %></span><i class="fa-solid fa-<%= icon %>"></i></div>
+      <strong><%= value %></strong><small><%= note %></small>
+    </div>
+  <% }) %>
+</section>

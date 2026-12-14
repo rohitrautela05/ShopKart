@@ -14,11 +14,24 @@ const controllers = require("../controllers/admin");
 
 // Enforce admin authentication & authorization across all admin routes
 router.use(isLoggedIn, isAdmin);
+const { transact } = require("../services/database");
+router.use((req,res,next) => {
+    res.locals.ui = require("../services/adminView");
+    res.locals.query = req.query;
+    res.locals.adminPath = req.path;
+    res.set("Cache-Control","no-store");
+    next();
+});
 
 const Activity = require("../models/Activity");
 router.post("/sellers/:id/approve", async (req,res) => {
-    await Seller.updateOne({_id:req.params.id}, {$set:{approvalPending:false}});
-    await Activity.create({actor:req.session.user._id, summary:"Approved seller " + req.params.id});
+    const approved = await transact(async session => {
+        const result = await Seller.updateOne({_id:req.params.id,approvalPending:true}, {$set:{approvalPending:false}}, {session});
+        if (!result.modifiedCount) return false;
+        await Activity.create([{actor:req.session.user._id, summary:"Approved seller " + req.params.id}],{session});
+        return true;
+    });
+    req.flash(approved ? "success" : "error", approved ? "Seller approved." : "This seller is no longer awaiting approval.");
     res.redirect("/api/admin/sellers");
 });
 
@@ -26,8 +39,11 @@ router.post("/categories/rename", async (req,res) => {
     const from = String(req.body.from || "").trim();
     const to = String(req.body.to || "").trim();
     if (from && to && to !== from && to.length <= 80) {
-        const result = await Product.updateMany({category:from}, {$set:{category:to}});
-        await Activity.create({actor:req.session.user._id, summary:"Changed category from " + from + " to " + to + " on " + result.modifiedCount + " listings"});
+        const result = await transact(async session => {
+            const updated = await Product.updateMany({category:from}, {$set:{category:to}}, {session});
+            if (updated.modifiedCount) await Activity.create([{actor:req.session.user._id, summary:"Changed category from " + from + " to " + to + " on " + updated.modifiedCount + " listings"}],{session});
+            return updated;
+        });
         req.flash("success", result.modifiedCount + " products updated.");
     } else req.flash("error","Enter two different category names.");
     res.redirect("/api/admin/products");

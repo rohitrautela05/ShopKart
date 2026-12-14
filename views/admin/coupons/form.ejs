@@ -1,0 +1,18 @@
+<%- include("../partials/title",{title:c._id?"Edit coupon":"New coupon",subtitle:"Dates and times use India Standard Time (UTC+05:30)."}) %>
+<form method="post" class="panel editor" id="coupon-form" action="/api/admin/coupons<%= c._id?'/'+c._id+'?_method=PUT':'' %>">
+  <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+  <h2>Offer details</h2>
+  <div class="fields">
+    <label>Code<input name="code" required minlength="2" maxlength="30" placeholder="SUMMER20" value="<%= c.code || '' %>" <%= c.usedCount?'readonly':'' %>></label>
+    <label>Availability<select name="active"><option value="true" <%= c.active?"selected":"" %>>Enabled</option><option value="false" <%= !c.active?"selected":"" %>>Paused</option></select></label>
+    <label>Discount type<select name="discountType"><option value="PERCENTAGE">Percentage (%)</option><option value="FIXED" <%= c.discountType==="FIXED"?"selected":"" %>>Fixed amount (₹)</option></select></label>
+    <label>Discount value<input type="number" name="discountValue" required step=".01" min=".01" value="<%= c.discountValue ?? '' %>"></label>
+    <label>Minimum order (₹)<input type="number" name="minimumOrderValue" step=".01" min="0" value="<%= c.minimumOrderValue ?? 0 %>"></label>
+    <label>Maximum discount (₹)<input type="number" name="maximumDiscount" step=".01" min=".01" placeholder="No cap" value="<%= c.maximumDiscount ?? '' %>"></label>
+    <label>Start time<input type="datetime-local" name="startsAt" value="<%= ui.localTime(c.startsAt) %>"><small>Leave blank to start immediately.</small></label>
+    <label>Expiry time<input type="datetime-local" name="expiresAt" required value="<%= ui.localTime(c.expiresAt) %>"></label>
+    <label>Total uses<input type="number" name="usageLimit" min="<%= Math.max(c.usedCount||0,1) %>" placeholder="Unlimited" value="<%= c.usageLimit ?? '' %>"></label>
+    <label>Uses per buyer<input type="number" name="perUserLimit" min="1" value="<%= c.perUserLimit ?? 1 %>" required></label>
+  </div>
+  <%- include("../partials/save",{label:c._id?"Save coupon":"Create coupon"}) %>
+</form>
