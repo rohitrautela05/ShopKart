@@ -1,9 +1,9 @@
 <nav class="sticky top-0 z-50 backdrop-blur-md bg-white/90 border-b border-gray-200/80 shadow-xs transition-all">
     <!-- Removed 'relative' from this container so it doesn't trap the mobile menu -->
-    <div class="max-w-7xl mx-auto flex items-center justify-between px-4 sm:px-8 lg:px-12 py-3.5">
+    <div class="store-header max-w-7xl mx-auto flex items-center justify-between px-4 sm:px-8 lg:px-12 py-3.5">
         
         <!-- Brand Logo -->
-        <a href="/api/products" class="flex items-center gap-2 group">
+        <a href="/api/products" class="store-brand flex items-center gap-2 group">
             <div class="w-10 h-10 rounded-xl bg-blue-600 flex items-center justify-center text-white transition-transform group-hover:scale-105 shadow-xs">
                 <i class="fa-solid fa-cart-shopping text-xl"></i>
             </div>
@@ -12,6 +12,11 @@
 
         <% if (typeof currUser !== "undefined" && currUser?.role === "buyer") { %>
         <a class="xl:hidden ml-auto mr-3 font-semibold text-sm p-2 text-blue-700" href="/api/cart">Cart <%= typeof cartItems !== 'undefined' && cartItems ? '(' + cartItems + ')' : '' %></a>
+        <% } else if (typeof currUser === "undefined" || !currUser) { %>
+        <div class="guest-links">
+            <a href="/api/auth/login">Login</a>
+            <a href="/api/auth/register">Sign Up</a>
+        </div>
         <% } %>
         <!-- Mobile Menu Hamburger Button -->
         <button aria-label="Toggle navigation menu" aria-expanded="false" aria-controls="mobile-menu" id="menu-toggle" class="p-2.5 xl:hidden text-gray-700 hover:text-blue-600 hover:bg-gray-100 rounded-xl transition-colors focus:outline-none">
@@ -109,6 +114,7 @@
                 </a>
             <% } %>
 
+            <% if (typeof currUser !== "undefined" && currUser) { %>
             <!-- Account Dropdown Button -->
             <div class="relative">
                 <button id="dropdownInformationButton" 
@@ -123,7 +129,6 @@
 
                 <!-- Dropdown Menu -->
                 <div id="dropdownInformation" class="z-50 hidden absolute right-0 mt-2 w-52 bg-white divide-y divide-gray-100 rounded-2xl shadow-xl border border-gray-100 overflow-hidden transition-all">
-                    <% if (typeof currUser !== "undefined" && currUser) { %>
                         <!-- User Header -->
                         <div class="px-4 py-3 text-xs text-gray-900 bg-gray-50">
                             <div class="font-bold text-sm text-gray-800"><%= currUser.name || currUser.username %></div>
@@ -173,15 +178,9 @@
                                 </button>
                             </form>
                         </div>
-                    <% } else { %>
-                        <!-- Guest Actions -->
-                        <div class="py-2 px-2 space-y-1">
-                            <a href="/api/auth/login" class="flex items-center justify-center gap-2 w-full py-2 bg-blue-600 text-white rounded-xl text-sm font-bold hover:bg-blue-700 transition-colors">Log In</a>
-                            <a href="/api/auth/register" class="flex items-center justify-center gap-2 w-full py-2 bg-gray-100 text-gray-700 rounded-xl text-sm font-bold hover:bg-gray-200 transition-colors">Sign Up</a>
-                        </div>
-                    <% } %>
                 </div>
             </div>
+            <% } %>
         </div>
     </div>
 
@@ -263,11 +262,6 @@
                     <i class="fa-solid fa-arrow-right-from-bracket"></i> Sign Out
                 </button>
             </form>
-        <% } else { %>
-            <div class="flex gap-3 pt-1 shrink-0">
-                <a href="/api/auth/login" class="flex-1 text-center py-3 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-xl shadow-sm transition-colors">Log In</a>
-                <a href="/api/auth/register" class="flex-1 text-center py-3 border border-gray-200 hover:bg-gray-50 text-gray-700 font-bold rounded-xl transition-colors">Sign Up</a>
-            </div>
         <% } %>
     </div>
 </nav>

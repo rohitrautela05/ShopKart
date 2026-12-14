@@ -245,6 +245,7 @@ module.exports.renderComparePage = asyncWrapper(async (req, res) => {
     const comparisonProducts = await recommendations.getComparisonProducts(req);
     res.render("products/compare.ejs", {
         products: comparisonProducts || [],
+        comparisonLimit: recommendations.comparisonLimit,
         comparisonProducts: comparisonProducts || []
     });
 });

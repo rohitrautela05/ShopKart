@@ -391,24 +391,19 @@ async function runTests() {
         assert.strictEqual(addDup.comparisonCount, 1, "Duplicate product does not create extra slot");
         console.log("✅ 8.2: Duplicate product handled idempotently without extra slot");
 
-        // 8.3 Add up to 4 products
-        await recommendations.addToComparison(compareReq, p2._id);
-        await recommendations.addToComparison(compareReq, p4._id);
-        const add4 = await recommendations.addToComparison(compareReq, p5._id);
-        assert.strictEqual(add4.success, true);
-        assert.strictEqual(add4.comparisonCount, 4);
-        console.log("✅ 8.3: Successfully filled comparison list to maximum 4 items");
+        // 8.3 Fill both comparison slots
+        const second = await recommendations.addToComparison(compareReq, p2._id);
+        assert.strictEqual(second.comparisonCount, 2);
 
-        // 8.4 Attempt 5th product rejected
-        const add5 = await recommendations.addToComparison(compareReq, p6._id);
-        assert.strictEqual(add5.success, false, "5th product must be rejected");
-        assert.strictEqual(compareReq.session.comparison.length, 4, "Comparison length remains strictly 4");
-        console.log("✅ 8.4: 5th product comparison attempt strictly blocked");
+        // 8.4 Reject a third item
+        const third = await recommendations.addToComparison(compareReq, p4._id);
+        assert.strictEqual(third.success, false);
+        assert.strictEqual(compareReq.session.comparison.length, 2);
 
         // 8.5 Remove product
         const rem = recommendations.removeFromComparison(compareReq, p1._id);
         assert.strictEqual(rem.success, true);
-        assert.strictEqual(compareReq.session.comparison.length, 3);
+        assert.strictEqual(compareReq.session.comparison.length, 1);
         assert(!compareReq.session.comparison.includes(p1._id.toString()));
         console.log("✅ 8.5: Product removed from comparison");
 
@@ -425,7 +420,7 @@ async function runTests() {
 
         // 8.8 Fetch comparison products
         const compProducts = await recommendations.getComparisonProducts(compareReq);
-        assert.strictEqual(compProducts.length, 3);
+        assert.strictEqual(compProducts.length, 1);
         assert(compProducts[0].title && compProducts[0].price !== undefined);
         console.log("✅ 8.8: Fetched full safe comparison attributes");
 

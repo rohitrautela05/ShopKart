@@ -1,3 +1,4 @@
+const comparisonLimit = 2;
 const mongoose = require("mongoose");
 const Product = require("../models/Product");
 const Order = require("../models/Order");
@@ -218,7 +219,7 @@ async function getPersonalizedRecommendations(req, { limit = 6 } = {}) {
 
 /**
  * Adds a product to the user's comparison list.
- * Enforces maximum 4 items and prevents duplicates.
+ * Enforces the comparison limit and prevents duplicates.
  * 
  * @param {Object} req - Express request
  * @param {string|ObjectId} productId - Product ID to compare
@@ -245,10 +246,10 @@ async function addToComparison(req, productId) {
         };
     }
 
-    if (req.session.comparison.length >= 4) {
+    if (req.session.comparison.length >= comparisonLimit) {
         return {
             success: false,
-            message: "You can compare a maximum of 4 products at a time.",
+            message: "Remove one of the two products before comparing another.",
             comparisonCount: req.session.comparison.length
         };
     }
@@ -338,6 +339,7 @@ async function getComparisonProducts(req) {
 }
 
 module.exports = {
+    comparisonLimit,
     recordRecentlyViewed,
     getRecentlyViewedProducts,
     getRelatedProducts,

@@ -139,3 +139,18 @@
 @media (forced-colors: active) {
     .login-form input:focus { border-bottom-color: Highlight; }
 }
+
+@media (max-width: 79.999rem) {
+    .store-header { padding: 6px clamp(10px, 3vw, 24px); gap: 6px; }
+    .store-brand > div { display: none; }
+    .store-brand > span { font-size: clamp(18px, 5vw, 22px); }
+    .store-header #menu-toggle { min-width: 44px; min-height: 44px; }
+}
+.guest-links { display: flex; margin-left: auto; align-items: center; gap: 4px; }
+.guest-links a {
+        display: inline-flex; align-items: center; min-height: 40px;
+        padding: 0 8px; font-size: 14px; font-weight: 600;
+        white-space: nowrap; color: #1d4ed8;
+    }
+.guest-links a:last-child { background: #1d4ed8; color: white; border-radius: 10px; padding: 0 12px; }
+@media (min-width: 80rem) { .guest-links { order: 1; margin-left: 12px; } }

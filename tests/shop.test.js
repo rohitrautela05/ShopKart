@@ -61,3 +61,12 @@ test("startup rejects standalone MongoDB and secondaries", () => {
     assert.throws(()=>checkTopology({setName:"rs",isWritablePrimary:false}));
     checkTopology({setName:"rs",isWritablePrimary:true});
 });
+
+test("comparison keeps the selected pair and rejects a third product", async () => {
+    const {addToComparison} = require("../utility/recommendations");
+    const ids = Array.from({length:3}, () => String(new mongoose.Types.ObjectId()));
+    const req = {session:{comparison:ids.slice(0,2)}};
+    assert.equal((await addToComparison(req,ids[0])).success,true);
+    assert.equal((await addToComparison(req,ids[2])).success,false);
+    assert.deepEqual(req.session.comparison,ids.slice(0,2));
+});

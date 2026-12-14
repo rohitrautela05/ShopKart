@@ -82,7 +82,11 @@ app.use(async (req, res, next) => {
     res.locals.success = (req.flash && typeof req.flash === "function") ? req.flash("success") : [];
     res.locals.cartItems = 0;
     res.locals.wishlistItems = 0;
-    res.locals.compareCount = (req.session && Array.isArray(req.session.comparison)) ? req.session.comparison.length : 0;
+    const { comparisonLimit } = require("./utility/recommendations");
+    if (Array.isArray(req.session?.comparison) && req.session.comparison.length > comparisonLimit) {
+        req.session.comparison = req.session.comparison.slice(0, comparisonLimit);
+    }
+    res.locals.compareCount = req.session?.comparison?.length || 0;
     res.locals.unreadNotificationCount = 0;
 
     // Performance optimization: Only lookup badge counts for GET requests rendering pages
