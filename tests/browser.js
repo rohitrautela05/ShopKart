@@ -1,0 +1,113 @@
+const { test } = require("node:test");
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const { chromium } = require("playwright-core");
+const { store, populate } = require("./store");
+
+const widths = [320, 375, 430, 768, 1024, 1440];
+const output = "test-results";
+const checks = process.env.SHOPKART_PAGES?.split(",").filter(Boolean);
+const capture = new Set(["store","detail","login","cart","checkout","orders","profile","inventory","seller","admin","admin-products","inbox"]);
+
+test("responsive storefront and account workspaces", {timeout: 300000}, async t => {
+    const db = await store(t);
+    let browser;
+    try {
+        const { item, order, seller, buyer, admin, origin } = db;
+        const { products, coupon } = await populate(db);
+        const pages = {
+            guest: {
+                store:"products", login:"auth/login", register:"auth/register", categories:"products/categories",
+                results:"products?q=canvas", detail:"products/"+item.id, support:"support", empty:"products?q=noResultsXYZ"
+            },
+            buyer: {
+                catalog:"products", product:"products/"+item.id, compare:"products/compare", recent:"products/recent",
+                cart:"cart", checkout:"payment", receipt:"payment/confirmation/"+order.id, wishlist:"wishlist",
+                profile:"user/profile", edit:"user/profile/edit", password:"user/profile/change-password",
+                orders:"user/orders", addresses:"addresses", inbox:"notifications"
+            },
+            seller: {
+                seller:"seller/dashboard", inventory:"seller/products", create:"seller/products/add",
+                update:"seller/products/"+item.id+"/edit", discounts:"seller/discount", shipments:"seller/orders",
+                performance:"seller/analytics/products", report:"seller/reports"
+            },
+            admin: {
+                admin:"admin/dashboard", "admin-products":"admin/products", "admin-edit":"admin/products/"+item.id+"/edit",
+                "admin-orders":"admin/orders", "admin-order":"admin/orders/"+order.id, "admin-sales":"admin/sales-report",
+                users:"admin/users", "admin-user":"admin/users/"+buyer.id+"/edit", sellers:"admin/sellers",
+                "admin-seller":"admin/sellers/"+seller.id, coupons:"admin/coupons", coupon:"admin/coupons/"+coupon.id+"/edit",
+                "new-coupon":"admin/coupons/new", reviews:"admin/reviews"
+            }
+        };
+        fs.mkdirSync(output, {recursive:true});
+        browser = await chromium.launch({
+            channel:process.env.BROWSER_CHANNEL || (process.platform === "win32" ? "msedge" : "chrome"),
+            chromiumSandbox:true, headless:true
+        });
+        const failures = [], issues = [];
+        let count = 0;
+        for (const [role, routes] of Object.entries(pages)) {
+            const selected = Object.entries(routes).filter(([key]) => !checks || checks.includes(key));
+            if (!selected.length) continue;
+            const page = await browser.newPage({baseURL:origin, reducedMotion:"reduce"});
+            page.setDefaultTimeout(5000);
+            await page.route("**/*", route => {
+                const url = new URL(route.request().url());
+                return url.origin === origin ? route.continue() : route.abort();
+            });
+            page.on("pageerror", err => failures.push(role+" script: "+err.message.slice(0,160)));
+            if (role !== "guest") {
+                await page.goto("/api/auth/login");
+                await page.fill("#userUsername", db[role].username);
+                await page.fill("#userPassword", db.password);
+                await page.locator(".credentials button[type=submit]").click();
+                await page.waitForURL("**"+require("../utility/roleHome")(role));
+            }
+            if (role === "buyer") {
+                const csrf = await page.locator('meta[name=csrf-token]').getAttribute("content");
+                for (const product of products.slice(0,2)) {
+                    await page.request.post("/api/products/compare/"+product.id,{form:{_csrf:csrf},maxRedirects:0});
+                }
+                await page.goto("/api/products/"+products[1].id);
+            }
+            for (const [key, path] of selected) {
+                const response = await page.goto("/api/"+path);
+                if (response.status() !== 200 || new URL(page.url()).pathname !== "/api/"+path.split("?")[0]) {
+                    failures.push(key+" unexpected response: "+response.status()+" "+new URL(page.url()).pathname);
+                    continue;
+                }
+                await page.evaluate(() => document.fonts.ready);
+                for (const width of widths) {
+                    await page.setViewportSize({ width, height:width < 768 ? 812 : 940 });
+                    const result = await page.evaluate(async () => {
+                        await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+                        const overflow = document.documentElement.scrollWidth - innerWidth;
+                        const elements = [...document.querySelectorAll("body *")];
+                        const outside = overflow > 1 ? elements.filter(e=>e.getBoundingClientRect().right>innerWidth+1)
+                            .slice(0,6).map(e=>e.localName+"."+String(e.className).slice(0,30)) : [];
+                        const unlabeled = [...document.querySelectorAll("button,a,input,select,textarea")].filter(e=>
+                            e.getClientRects().length && !e.innerText?.trim() && !e.getAttribute("aria-label") &&
+                            !e.labels?.length && !e.title && !e.querySelector("img[alt]") && !e.getAttribute("aria-labelledby")
+                        ).map(e=>e.id || e.name || e.localName);
+                        const duplicateIds = [...document.querySelectorAll("[id]")].filter(e=>e.id && e!==document.getElementById(e.id)).map(e=>e.id);
+                        return {overflow, outside, unlabeled, duplicateIds};
+                    });
+                    count++;
+                    if (result.overflow>1) failures.push(key+" "+width+"px spills "+result.overflow+"px "+result.outside.join(", "));
+                    if (result.unlabeled.length || result.duplicateIds.length) issues.push({key,width,...result});
+                    if ((checks || capture.has(key)) && [320,430,1440].includes(width)) {
+                        await page.screenshot({path:output+"/"+key+"-"+width+".png",animations:"disabled"});
+                    }
+                }
+            }
+            await page.close();
+        }
+        fs.writeFileSync(output+"/layout.json", JSON.stringify({count,failures,issues},null,2));
+        console.log(count+" layouts, "+issues.length+" with control labels or duplicate IDs to inspect.");
+        assert.ok(count>0);
+        assert.equal(failures.length,0,failures.join("\n"));
+    } finally {
+        await browser?.close();
+        await db.stop();
+    }
+});

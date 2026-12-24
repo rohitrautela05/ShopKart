@@ -11,6 +11,7 @@
     "build:css": "tailwindcss -i public/css/style.css -o public/css/store.min.css --minify",
     "test": "node --test tests/shop.test.js",
     "test:integration": "node --test tests/checkout.integration.js tests/auth.integration.js",
+    "test:browser": "node --test tests/browser.js",
     "db:check": "node test.js"
   },
   "author": "Rohit Rautela",
@@ -42,6 +43,7 @@
   },
   "devDependencies": {
     "autoprefixer": "^10.4.21",
+    "playwright-core": "^1.66.1",
     "postcss": "^8.5.3"
   }
 }

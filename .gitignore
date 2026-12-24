@@ -46,3 +46,4 @@ ehthumbs.db
 coverage/
 .nyc_output/
 .eslintcache
+/test-results/
