@@ -2,6 +2,18 @@
 
 ShopKart is a full-stack e-commerce web application built with Node.js, Express, MongoDB (Mongoose), and EJS.
 
+## Google sign-in
+
+Username and password sign-in remains available with or without Google.
+
+1. Create a Web application OAuth client in [Google Cloud](https://console.cloud.google.com/auth/clients). Configure the consent screen and add test users if required.
+2. Register `http://localhost:8080/api/auth/google/callback` for development. For production, register the exact public HTTPS address ending in `/api/auth/google/callback`.
+3. Set `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` and `GOOGLE_REDIRECT_URI` in the server environment or local ignored `.env`. Match the redirect URI to the environment. Restart ShopKart. Keep secrets out of Git.
+
+New Google users get buyer accounts. For a seller account, register with a password first. Existing users sign in with their password, open Profile and choose **Link Google** with the same verified email. Future sign-ins use Google's stable account ID. Accounts are never merged by email alone.
+
+The Google button stays disabled when configuration is missing. Integration tests use temporary MongoDB instances and simulate the Google token exchange.
+
 ## Features
 
 - **Product Catalog**: Multi-parameter search, category filtering, price range, stock, discount, and sorting.
@@ -14,7 +26,7 @@ ShopKart is a full-stack e-commerce web application built with Node.js, Express,
 ## Authentication Architecture
 
 - **Registration**: Direct account creation with immediate login availability. Account creation does **not** require email verification, and no OTPs are issued.
-- **Login**: Direct username and password authentication without email verification enforcement.
+- **Login**: Username and password, or Google when configured.
 - **Password Management**: Authenticated users can change their password from their profile (`/api/user/profile/change-password`) by providing their existing password. Unauthenticated "Forgot Password" / email-based password recovery is intentionally not supported.
 - **Email Services**: Zero external email dependencies. No SMTP, Brevo, Resend, or Nodemailer services are used.
 

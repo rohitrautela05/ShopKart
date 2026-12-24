@@ -25,7 +25,14 @@ const base = user.role === "buyer" ? "/api/" : "/api/"+user.role+"/";
         <div><small><%= user.role %></small><h1><%= user.name || user.username %></h1><p><%= user.email %></p></div>
         <div class="account-settings">
             <a href="/api/user/profile/edit">Edit profile</a>
-            <a href="/api/user/profile/change-password">Change password</a>
+            <% if (hasPassword) { %><a href="/api/user/profile/change-password">Change password</a><% } %>
+            <% if (user.googleId) { %><span>Google connected</span>
+            <% } else if (googleEnabled) { %>
+              <form method="post" action="/api/auth/google">
+                <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                <button class="link-google">Link Google</button>
+              </form>
+            <% } %>
         </div>
     </section>
     <h2><%= heading %></h2>

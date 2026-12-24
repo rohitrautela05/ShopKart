@@ -15,6 +15,13 @@ const shown = new Set(products.map(p => String(p._id)));
 const picks = recommendedProducts.filter(p => !shown.has(String(p._id)));
 %>
 <main class="catalog">
+  <% if (!f.q && !activeCategory && !refinements && currentPage === 1 && f.sort === "newest") { %>
+    <section class="market-banner">
+      <span class="eyebrow">ShopKart / New arrivals</span>
+      <h2>Fresh finds for every day.</h2>
+      <a href="<%= browse('sort','popular') %>">Shop best sellers &nbsp; &rarr;</a>
+    </section>
+  <% } %>
   <header class="catalog-heading">
     <div>
       <h1><%= f.q ? "Results for “" + f.q + "”" : activeCategory || "All products" %></h1>

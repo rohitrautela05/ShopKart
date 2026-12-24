@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 500 320" fill="none">
+  <defs>
+    <path id="spark" d="M0-30Q2-3 25 0Q2 3 0 30Q-2 3-25 0Q-2-3 0-30" fill="#fff7de"/>
+    <pattern id="lines" width="13" height="13" patternUnits="userSpaceOnUse"><path d="M0 0V13" stroke="#16443c" stroke-width="4"/></pattern>
+  </defs>
+  <circle cx="269" cy="165" r="142" fill="#287263"/>
+  <ellipse cx="252" cy="272" rx="221" ry="22" fill="#092f29"/>
+  <use href="#spark" x="94" y="78"/><use href="#spark" x="430" y="117"/>
+  <g transform="rotate(9 301 179)" stroke="#103d35" stroke-width="4" stroke-linejoin="round">
+    <path d="M211 120Q213-20 312 108" stroke="#fff4d8" stroke-width="11"/>
+    <path d="M178 100L325 78 358 112 396 255 200 276 155 238Z" fill="#ff966b"/>
+    <path d="M202 131L358 112 396 255 200 276Z" fill="#d7f67a"/>
+    <path d="M178 100L202 131 200 276 155 238Z" fill="#9ab956"/>
+    <path d="M245 146C221 26 313 21 320 138" stroke="#fff4d8" stroke-width="11" stroke-linecap="round"/>
+    <path d="M256 194Q287 246 332 188" stroke-width="9" stroke-linecap="round"/>
+  </g>
+  <g transform="rotate(-12 143 232)" stroke="#103d35" stroke-width="4" stroke-linejoin="round">
+    <path d="M67 185L107 160H217L177 185Z" fill="#ffe1b9"/>
+    <path d="M67 185H177V273H67Z" fill="#ffa179"/>
+    <path d="M177 185L217 160V247L177 273Z" fill="#df6345"/>
+    <path d="M109 225V185L149 160H175L136 185V225" fill="#fff3d5" stroke="none"/>
+    <path d="M79 248H121V264H79Z" fill="url(#lines)" stroke="none"/>
+  </g>
+  <use href="#spark" transform="translate(385 245) scale(.7)"/>
+</svg>

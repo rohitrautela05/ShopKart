@@ -117,29 +117,6 @@
   #checkoutForm input:not([type=radio]):not([type=checkbox]) {font-size:16px}
 }
 
-/* The login fields use an underline as their focus indicator. */
-.login-form input:focus {
-    outline: none !important;
-    box-shadow: none;
-    border-bottom: 3px solid #1d4ed8;
-    padding-bottom: calc(0.625rem - 1px);
-}
-.login-form #userPassword { padding-right: 3rem; }
-.login-form #userPassword::-ms-reveal { display: none; }
-.login-form #toggle-password {
-    position: absolute;
-    right: 0;
-    top: 0;
-    width: 44px;
-    height: 44px;
-    color: #475569;
-    cursor: pointer;
-}
-.login-form #toggle-password:is(:hover,:focus-visible) { color: #1d4ed8; }
-@media (forced-colors: active) {
-    .login-form input:focus { border-bottom-color: Highlight; }
-}
-
 @media (max-width: 79.999rem) {
     .store-header { padding: 6px clamp(10px, 3vw, 24px); gap: 6px; }
     .store-brand > div { display: none; }

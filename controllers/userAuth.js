@@ -1,5 +1,5 @@
 const { User, Buyer, Seller } = require("../models/User");
-const ExpressError = require("../utility/ExpressError");
+const { finishLogin } = require("../utility/finishLogin");
 const { asyncWrapper } = require("../utility/wrapAsync");
 
 module.exports.renderRegisterForm = async (req, res) => {
@@ -106,27 +106,7 @@ module.exports.loginUser = async (req, res) => {
             return res.redirect("/api/auth/login");
         }
 
-        const home = require("../utility/roleHome")(user.role);
-        let redirectUrl = res.locals.redirectUrl || home;
-        delete req.session.redirectUrl;
-        if (typeof redirectUrl !== "string" || !redirectUrl.startsWith("/") || redirectUrl.startsWith("//")) {
-            redirectUrl = home;
-        }
-
-        if (req.session && typeof req.session.regenerate === "function") {
-            req.session.regenerate((err) => {
-                if (err) {
-                    console.error("Session regeneration error:", err);
-                }
-                req.session.user = user;
-                req.flash("success", "Login successful");
-                return res.redirect(redirectUrl);
-            });
-        } else {
-            req.session.user = user;
-            req.flash("success", "Login successful");
-            return res.redirect(redirectUrl);
-        }
+        return finishLogin(req, res, user);
     } catch (err) {
         console.error(err);
         req.flash("error", "An error occurred during login");

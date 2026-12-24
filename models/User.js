@@ -6,7 +6,8 @@ const userSchema = new Schema({
     username: { type: String, required: true, unique: true },
     name: { type: String, required: true },
     email: { type: String, required: true, lowercase: true, trim: true },
-    password: { type: String, required: true },
+    password: { type: String, required() { return !this.googleId; } },
+    googleId: { type: String, unique: true, sparse: true },
     role: { type: String, enum: ['admin', 'seller', 'buyer'], required: true },
     image: {
         filename: String,
@@ -16,7 +17,7 @@ const userSchema = new Schema({
 
 // Pre-save hook to hash password before saving
 userSchema.pre('save', async function (next) {
-    if (!this.isModified('password')) return next();  // Only hash if password is new or modified
+    if (!this.password || !this.isModified('password')) return next();  // Only hash if password is new or modified
     const salt = await bcrypt.genSalt(12);  // 12 rounds is a solid standard
     this.password = await bcrypt.hash(this.password, salt);
     next();
@@ -24,7 +25,7 @@ userSchema.pre('save', async function (next) {
 
 // Instance method to compare passwords during login
 userSchema.methods.validatePassword = async function (candidatePassword) {
-    return await bcrypt.compare(candidatePassword, this.password);
+    return !!this.password && await bcrypt.compare(candidatePassword, this.password);
 };
 
 // Index email for fast login and password reset lookups

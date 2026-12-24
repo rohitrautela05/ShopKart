@@ -17,6 +17,10 @@ router.route("/login")
     .get(controllers.renderLoginForm)
     .post(authLimiter, redirectUrl, controllers.loginUser);
 
+const google = require("../controllers/google");
+router.post("/google", authLimiter, google.start);
+router.get("/google/callback", redirectUrl, google.callback);
+
 // --- Logout Route ---
 router.post("/logout", controllers.logout);
 

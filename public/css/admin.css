@@ -1,5 +1,5 @@
 @font-face{font-family:Inter;src:url(/fonts/inter-latin-wght-normal.woff2) format("woff2");font-weight:100 900;font-display:swap}
-:root{--ink:#182135;--sub:#586781;--line:#e1e6ef;--bg:#f5f7fb;--accent:#4841d9;--tint:#eeedff;--rail:232px;--gap:20px;--pad:22px}
+:root{--ink:#113c34;--sub:#506761;--line:#dde4dc;--bg:#f6f6ee;--accent:#116452;--tint:#e2f2e6;--rail:232px;--gap:20px;--pad:22px}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);font:14px/1.5 Inter,system-ui,sans-serif;color:var(--ink);font-variant-numeric:tabular-nums}
 [hidden],.mobile{display:none!important}
@@ -9,7 +9,7 @@ button,input,select,textarea{font:inherit;color:inherit;min-width:0}
 button,.btn,.icon{display:inline-flex;align-items:center;justify-content:center;gap:9px;min-height:39px;padding:0 14px;border:1px solid #d9dfeb;border-radius:9px;background:white;color:#33415a;font-size:13px;font-weight:600;cursor:pointer;transition:background .15s,border-color .15s}
 button:hover,.btn:hover,.icon:hover{background:#f3f5fb;border-color:#bdc5d9;text-decoration:none}
 .primary{background:var(--accent);color:white;border-color:var(--accent);box-shadow:0 2px 3px #3f38aa1c}
-.primary:hover{background:#3831b8;border-color:#3831b8}
+.primary:hover{background:#0c4538;border-color:#0c4538}
 .icon{width:39px;padding:0;border-color:transparent;background:transparent;font-size:16px;position:relative}
 .icon b{position:absolute;top:6px;right:7px;width:8px;height:8px;border-radius:50%;background:#f25e58;border:1px solid white}
 .remove{color:#ae384c;font-size:14px}
@@ -212,3 +212,12 @@ dialog::backdrop,#shade{background:#101a3466;backdrop-filter:blur(3px)}
 }
 
 .bar span{white-space:nowrap}
+
+#rail{background:#103d35;border:0}
+#rail .brand a,#rail nav a,#rail .rail-bottom :is(a,button){color:#f8f7ef;background:transparent}
+#rail h2{color:#abc8bc}
+#rail .brand i,#rail nav a[aria-current]{background:#d7f67a;color:#103d35}
+#rail nav a:hover,#rail .rail-bottom :is(a,button):hover{background:#23594d;color:white}
+#rail .rail-bottom{border-color:#386257}
+#workspace h1{font-family:Georgia,serif;font-size:clamp(28px,3vw,40px);font-weight:500;letter-spacing:-.035em}
+#workspace .primary{border-radius:22px}

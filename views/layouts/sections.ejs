@@ -1,0 +1,30 @@
+<%
+const path = typeof pagePath === "string" ? pagePath.replace(/\/$/, "") : "";
+let links = [];
+if (currUser?.role === "seller" && path.startsWith("/api/seller/")) {
+    links = [
+        ["seller/dashboard","Overview"], ["seller/products","Inventory"],
+        ["seller/products/add","Add product"], ["seller/customers","Orders"],
+        ["seller/discount","Discounts"], ["seller/analytics/products","Performance"],
+        ["seller/reports","Sales report"]
+    ];
+} else if (currUser?.role === "buyer" && /^\/api\/(user|wishlist|addresses|notifications)(\/|$)/.test(path)) {
+    links = [
+        ["user/profile","Profile"], ["user/orders","Orders"], ["wishlist","Wishlist"],
+        ["addresses","Addresses"], ["notifications","Notifications"]
+    ];
+}
+%>
+<% if (links.length) { %>
+  <nav class="section-links" aria-label="Account sections">
+    <% for (const [route, label] of links) { %>
+      <a href="/api/<%= route %>" <%= path === "/api/"+route ? "aria-current=page" : "" %>><%= label %></a>
+    <% } %>
+  </nav>
+<% } else if (path === "/api/cart" || path.startsWith("/api/payment")) { %>
+  <nav class="section-links" aria-label="Order progress">
+    <a href="/api/cart" <%= path === "/api/cart" ? "aria-current=step" : "" %>>1. Cart</a>
+    <span <%= path === "/api/payment" || path === "/api/payment/checkout" ? "aria-current=step" : "" %>>2. Checkout</span>
+    <span <%= path.includes("/confirmation/") ? "aria-current=step" : "" %>>3. Receipt</span>
+  </nav>
+<% } %>

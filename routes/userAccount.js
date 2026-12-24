@@ -17,9 +17,10 @@ const { canCancelOrder, canReturnOrder, performOrderCancellation } = require("..
 router.get("/profile", isLoggedIn, async (req, res, next) => {
     try {
         let currUser = req.session.user;
-        let user = await User.findById(currUser._id).select("name username email image role");
+        let user = await User.findById(currUser._id).select("name username email image role googleId password");
         
         res.render("user/Account/profile.ejs", { 
+            hasPassword: !!user.password,
             user: user,
             currentUser: user 
         });

@@ -10,7 +10,7 @@
     "start": "node server.js",
     "build:css": "tailwindcss -i public/css/style.css -o public/css/store.min.css --minify",
     "test": "node --test tests/shop.test.js",
-    "test:integration": "node --test tests/checkout.integration.js",
+    "test:integration": "node --test tests/checkout.integration.js tests/auth.integration.js",
     "db:check": "node test.js"
   },
   "author": "Rohit Rautela",
@@ -29,6 +29,7 @@
     "ejs-mate": "^4.0.0",
     "express": "^5.1.0",
     "express-session": "^1.18.1",
+    "google-auth-library": "^11.4.1",
     "joi": "^17.13.3",
     "method-override": "^3.0.0",
     "mongodb": "~6.20.0",

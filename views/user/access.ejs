@@ -1,0 +1,42 @@
+<main class="access">
+  <aside>
+    <span class="eyebrow">ShopKart / Account</span>
+    <h2><%= register ? "Make it yours." : "Welcome back." %></h2>
+    <p>Save favourites, compare products and track your orders in one place.</p>
+  </aside>
+  <section>
+    <h1><%= register ? "Create an account" : "Sign in" %></h1>
+    <form action="/api/auth/google" method="post">
+      <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+      <button class="google-option" <%= googleEnabled ? "" : "disabled" %>>
+        <i class="fa-brands fa-google" aria-hidden="true"></i> Continue with Google
+      </button>
+      <% if (!googleEnabled) { %><small>Google sign-in is currently unavailable.</small>
+      <% } else if (register) { %><small>Google creates a buyer account. Sellers can register below.</small><% } %>
+    </form>
+    <div class="or">or use a password</div>
+    <form action="/api/auth/<%= register ? 'register' : 'login' %>" method="post" class="credentials">
+      <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+      <% if (register) { %>
+        <label>Full name<input name="user[name]" autocomplete="name" required></label>
+        <label>Email address<input type="email" name="user[email]" autocomplete="email" required></label>
+      <% } %>
+      <label>Username<input name="user[username]" id="userUsername" autocomplete="username" required></label>
+      <div>
+        <label for="userPassword">Password</label>
+        <div class="password-field">
+          <input type="password" name="user[password]" id="userPassword" autocomplete="<%= register ? 'new-password' : 'current-password' %>" <%= register ? 'minlength=6' : '' %> required>
+          <button id="toggle-password" type="button" aria-label="Show password" aria-controls="userPassword" hidden><i class="fa-solid fa-eye"></i></button>
+        </div>
+      </div>
+      <% if (register) { %>
+        <label>Account type<select name="user[role]"><option value="buyer">Buyer</option><option value="seller">Seller</option></select></label>
+      <% } %>
+      <button type="submit"><%= register ? "Create account" : "Sign in" %> &nbsp; →</button>
+    </form>
+    <p><%= register ? "Already registered?" : "New to ShopKart?" %>
+      <a href="/api/auth/<%= register ? 'login' : 'register' %>"><%= register ? "Sign in" : "Create account" %></a>
+    </p>
+  </section>
+</main>
+<script src="/js/login.js" defer></script>

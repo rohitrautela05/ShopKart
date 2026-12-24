@@ -77,6 +77,8 @@ app.use(flash());
 
 // Flash & View Locals Middleware (Configured before CSRF and routes)
 app.use(async (req, res, next) => {
+    res.locals.pagePath = req.path;
+    res.locals.googleEnabled = require("./controllers/google").enabled();
     res.locals.currUser = req.session ? req.session.user : null;
     res.locals.error = (req.flash && typeof req.flash === "function") ? req.flash("error") : [];
     res.locals.success = (req.flash && typeof req.flash === "function") ? req.flash("success") : [];
