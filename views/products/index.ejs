@@ -17,12 +17,12 @@ const picks = recommendedProducts.filter(p => !shown.has(String(p._id)));
 <main class="catalog">
   <% if (!f.q && !activeCategory && !refinements && currentPage === 1 && f.sort === "newest") { %>
     <section class="market-banner">
-      <span class="eyebrow">ShopKart / New arrivals</span>
-      <h2>Fresh finds for every day.</h2>
+      <span class="eyebrow">New arrivals</span>
+      <h2>Everyday finds</h2>
       <a href="<%= browse('sort','popular') %>">Shop best sellers &nbsp; &rarr;</a>
     </section>
   <% } %>
-  <header class="catalog-heading">
+  <header class="catalog-heading" id="results">
     <div>
       <h1><%= f.q ? "Results for “" + f.q + "”" : activeCategory || "All products" %></h1>
       <p><%= totalProducts.toLocaleString("en-IN") %> <%= totalProducts === 1 ? "product" : "products" %><% if (activeCategory && f.q) { %> in <%= activeCategory %><% } %></p>
@@ -34,11 +34,11 @@ const picks = recommendedProducts.filter(p => !shown.has(String(p._id)));
     <input type="hidden" name="category" value="<%= activeCategory %>">
     <div class="catalog-tools">
       <div class="catalog-search">
-        <input type="search" name="q" value="<%= f.q %>" maxlength="100" list="suggestions" placeholder="Search products and categories" aria-label="Search catalog">
+        <input type="search" name="q" value="<%= f.q %>" maxlength="100" list="suggestions" placeholder="Search the store" aria-label="Search catalog">
         <datalist id="suggestions"></datalist>
         <button aria-label="Search" type="submit"><i class="fa-solid fa-magnifying-glass"></i></button>
       </div>
-      <button type="button" aria-controls="refine" aria-expanded="false" id="refine-toggle">
+      <button type="button" aria-controls="refine" aria-haspopup="dialog" aria-expanded="false" id="refine-toggle">
         <i class="fa-solid fa-sliders"></i> Filters<%= refinements ? " (" + refinements + ")" : "" %>
       </button>
       <select name="sort" aria-label="Sort products">
@@ -48,6 +48,7 @@ const picks = recommendedProducts.filter(p => !shown.has(String(p._id)));
       </select>
     </div>
     <div id="refine">
+      <div class="sheet-head"><h2 id="filter-heading">Filter products</h2><button type="button" data-close aria-label="Close filters"><i class="fa-solid fa-xmark"></i></button></div>
       <label>Min price (₹)<input type="number" min="0" step="0.01" name="minPrice" placeholder="0" value="<%= f.minPrice %>"></label>
       <label>Max price (₹)<input type="number" min="0" step="0.01" name="maxPrice" placeholder="Any" value="<%= f.maxPrice %>"></label>
       <label>Rating<select name="minRating">
@@ -56,6 +57,7 @@ const picks = recommendedProducts.filter(p => !shown.has(String(p._id)));
       </select></label>
       <label><input type="checkbox" name="inStock" value="true" <%= f.inStock?"checked":"" %>> In stock</label>
       <label><input type="checkbox" name="hasDiscount" value="true" <%= f.hasDiscount?"checked":"" %>> On sale</label>
+      <button type="button" id="reset-filters">Reset filters</button>
       <button type="submit" class="primary">Apply filters</button>
     </div>
     <noscript><button type="submit">Apply changes</button></noscript>

@@ -23,6 +23,7 @@
                         
                         <!-- Delete Button -->
                         <form action="/api/addresses/<%= address._id %>?_method=DELETE" method="post" class="mt-4 border-t pt-4">
+                          <input type="hidden" name="_csrf" value="<%= csrfToken %>">
                             <button type="submit" class="w-full flex justify-center items-center gap-2 bg-red-50 hover:bg-red-100 text-red-600 px-4 py-2 rounded-lg font-semibold transition-colors cursor-pointer">
                                 <i class="fa-solid fa-trash-can"></i> Delete Address
                             </button>
@@ -47,6 +48,7 @@
             </div>
             
             <form action="/api/addresses" method="post" id="address-form" class="p-6">
+              <input type="hidden" name="_csrf" value="<%= csrfToken %>">
                 <div class="grid grid-cols-1 md:grid-cols-2 gap-x-8 gap-y-6">
                     
                     <!-- Left Column -->

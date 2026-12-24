@@ -17,10 +17,6 @@
   --shadow-sm:0 5px 20px #103d3509; --shadow-md:0 8px 30px #103d3510;
 }
 body {font:16px/1.5 Inter,system-ui,sans-serif;background:var(--paper);color:var(--ink)}
-body>nav.sticky {background:#fffefa;border-color:var(--rule)}
-.store-brand>div {background:var(--ink);color:var(--lime);border-radius:50%}
-.store-header .guest-links a {color:var(--ink);padding-inline:12px}
-.store-header .guest-links a:last-child {background:var(--ink);color:white;border-radius:30px;padding-inline:21px}
 body>footer.bg-white {background:var(--ink)}
 body>footer>div {color:white;flex-wrap:wrap;gap:16px}
 body>footer nav {display:flex;gap:20px;color:var(--lime)}
@@ -105,7 +101,6 @@ body>footer nav {display:flex;gap:20px;color:var(--lime)}
   .product-tile {padding:3px}
   .tile-info {padding:9px 6px}
   .tile-actions .primary {font-size:12px}
-  .store-header .guest-links a,.store-header .guest-links a:last-child {padding-inline:9px}
 }
 @media(max-width:400px){
   .market-banner {background-position:right -16px bottom 10px}

@@ -21,7 +21,7 @@ const performance = "/api/seller/analytics/products?"+query;
       <input type="hidden" name="range" value="custom">
       <label>From<input type="date" required name="startDate" value="<%= day(dateRange.startDate) %>"></label>
       <label>To<input type="date" required name="endDate" value="<%= day(dateRange.endDate) %>"></label>
-      <button class="seller-action">Apply dates</button>
+      <button type="submit" class="seller-action">Apply dates</button>
     </form>
   </details>
   <div class="seller-metrics">

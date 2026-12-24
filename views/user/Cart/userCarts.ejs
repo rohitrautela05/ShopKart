@@ -41,7 +41,7 @@
           <span class="text-sm text-gray-500 font-medium">
             <%= totalItemCount %> <%= totalItemCount === 1 ? 'Item' : 'Items' %> in Cart
           </span>
-          <form action="/api/cart/clear?_method=DELETE" method="POST" onsubmit="return confirm('Remove all items from your cart?')">
+          <form action="/api/cart/clear?_method=DELETE" method="POST" data-confirm="Remove all items from your cart?">
             <input type="hidden" name="_csrf" value="<%= typeof csrfToken !== 'undefined' ? csrfToken : '' %>">
             <button type="submit" class="text-xs sm:text-sm text-red-500 hover:text-red-700 font-medium flex items-center gap-1.5 transition-colors cursor-pointer">
               <i class="fa-solid fa-trash-arrow-up"></i> Clear Cart
@@ -64,7 +64,7 @@
               <!-- Thumbnail with Safe Fallback -->
               <div class="w-20 h-20 sm:w-24 sm:h-24 shrink-0 rounded-xl overflow-hidden border border-gray-200 bg-white flex items-center justify-center">
                 <img loading="lazy" decoding="async"
-                  src="<%= (prod.image && prod.image.length > 0 && prod.image[0].url) ? prod.image[0].url : 'https://ui-avatars.com/api/?name=' + encodeURIComponent(prod.title || 'Product') + '&background=random&color=fff&size=512' %>" 
+                  src="<%= (prod.image && prod.image.length > 0 && prod.image[0].url) ? prod.image[0].url : '/placeholder.svg' %>"
                   alt="<%= prod.title || 'Product' %>"
                   class="w-full h-full object-contain p-1"
                 >

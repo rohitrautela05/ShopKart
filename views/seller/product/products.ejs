@@ -70,7 +70,7 @@
           <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
             <svg class="h-4 w-4 sm:h-5 sm:w-5 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path></svg>
           </div>
-          <input type="text" id="searchInput" placeholder="Search by product name..." class="w-full pl-9 sm:pl-10 pr-4 py-2 sm:py-2.5 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-shadow text-xs sm:text-sm">
+          <input type="text" id="searchInput" aria-label="Search inventory" placeholder="Search by product name..." class="w-full pl-9 sm:pl-10 pr-4 py-2 sm:py-2.5 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-shadow text-xs sm:text-sm">
         </div>
 
         <!-- Category Dropdown -->
@@ -116,7 +116,7 @@
                 <% if (product.image && product.image.length > 0 && product.image[0].url) { %>
                   <img src="<%= product.image[0].url %>" alt="<%= product.title %>" class="h-12 w-12 rounded-xl object-cover border border-gray-100 shrink-0">
                 <% } else { %>
-                  <img src="https://ui-avatars.com/api/?name=<%= encodeURIComponent(product.title) %>&background=random&color=fff&size=128&rounded=true" alt="<%= product.title %>" class="h-12 w-12 rounded-xl object-cover border border-gray-100 shrink-0">
+                  <img src="/placeholder.svg" alt="<%= product.title %>" class="h-12 w-12 rounded-xl object-cover border border-gray-100 shrink-0">
                 <% } %>
                 
                 <div class="min-w-0 flex-1">
@@ -135,6 +135,7 @@
                   </button>
                 </form>
                 <form action="/api/products/<%= product._id %>?_method=DELETE" method="post" class="m-0" onsubmit="return confirm('Are you sure you want to delete <%= product.title %>?');">
+                  <input type="hidden" name="_csrf" value="<%= csrfToken %>">
                   <button type="submit" class="p-2 text-red-500 hover:text-red-700 hover:bg-red-50 rounded-lg transition-colors" title="Delete Product">
                     <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path></svg>
                   </button>
@@ -215,7 +216,7 @@
                       <% if (product.image && product.image.length > 0 && product.image[0].url) { %>
                         <img src="<%= product.image[0].url %>" alt="<%= product.title %>" class="h-12 w-12 rounded-lg object-cover shadow-xs border border-gray-100 group-hover:shadow-md transition-shadow">
                       <% } else { %>
-                        <img src="https://ui-avatars.com/api/?name=<%= encodeURIComponent(product.title) %>&background=random&color=fff&size=128&rounded=true" alt="<%= product.title %>" class="h-12 w-12 rounded-lg object-cover shadow-xs border border-gray-100 group-hover:shadow-md transition-shadow">
+                        <img src="/placeholder.svg" alt="<%= product.title %>" class="h-12 w-12 rounded-lg object-cover shadow-xs border border-gray-100 group-hover:shadow-md transition-shadow">
                       <% } %>
                       
                       <div class="flex flex-col">
@@ -285,6 +286,7 @@
                         </button>
                       </form>
                       <form action="/api/products/<%= product._id %>?_method=DELETE" method="post" class="m-0" onsubmit="return confirm('Are you sure you want to delete <%= product.title %>?');">
+                        <input type="hidden" name="_csrf" value="<%= csrfToken %>">
                         <button type="submit" class="p-2 text-red-500 hover:text-red-700 hover:bg-red-50 rounded-lg transition-colors cursor-pointer" title="Delete Product">
                           <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path></svg>
                         </button>

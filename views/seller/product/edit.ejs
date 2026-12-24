@@ -14,13 +14,14 @@
         </div>
 
         <!-- Update Form -->
-        <form action="/api/seller/products/<%= product._id %>?_method=PUT" method="POST" enctype="multipart/form-data" class="space-y-6" novalidate>
+        <form action="/api/seller/products/<%= product._id %>?_method=PUT&amp;_csrf=<%= csrfToken %>" method="POST" enctype="multipart/form-data" class="space-y-6" novalidate>
+          <input type="hidden" name="_csrf" value="<%= csrfToken %>">
 
             <!-- Current Product Image Preview -->
             <div class="flex flex-col items-center justify-center mb-6">
                 <span class="text-xs font-bold text-gray-400 uppercase tracking-wider mb-2">Current Product Image</span>
                 <div class="w-28 h-28 rounded-2xl border-2 border-gray-200 overflow-hidden bg-gray-50 flex items-center justify-center p-1 shadow-sm">
-                    <img src="<%= (product.image && product.image.length > 0 && product.image[0].url) ? product.image[0].url : 'https://ui-avatars.com/api/?name=' + encodeURIComponent(product.title) + '&background=random&color=fff&size=128' %>" 
+                    <img src="<%= (product.image && product.image.length > 0 && product.image[0].url) ? product.image[0].url : '/placeholder.svg' %>"
                          alt="<%= product.title %>"
                          class="w-full h-full object-contain rounded-xl">
                 </div>

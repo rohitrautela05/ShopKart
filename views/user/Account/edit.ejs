@@ -1,68 +1,13 @@
 <% layout("./boilerplate/boilerplate.ejs") -%>
-
-<div class="min-h-[85vh] flex flex-col justify-center items-center py-12 px-4 sm:px-6 lg:px-8 bg-gray-50">
-    
-    <!-- Main Card Container -->
-    <div class="max-w-md w-full bg-white rounded-2xl shadow-xl border border-gray-100 p-8 sm:p-10 transition-all duration-300">
-        
-        <!-- Header Section -->
-        <div class="text-center mb-8">
-            <h2 class="font-extrabold text-2xl sm:text-3xl text-slate-800 tracking-tight">
-                Update Profile on <span class="italic text-3xl md:text-4xl text-orange-600 font-bold">ShopKart</span>
-            </h2>
-            <p class="text-sm text-slate-500 mt-2">Modify your personal account details below</p>
-        </div>
-        
-        <!-- Form -->
-        <form action="/api/user/profile?_method=PUT" method="POST" class="space-y-6" novalidate>
-
-            <!-- Auto-Generated Initials Avatar Preview -->
-            <div class="flex flex-col items-center justify-center mb-6">
-                <div class="relative p-1 rounded-full bg-gradient-to-tr from-green-400 to-blue-500 shadow-md">
-                    <img src="https://ui-avatars.com/api/?name=<%= encodeURIComponent(user.name) %>&background=random&color=fff&size=128&rounded=true" 
-                         alt="<%= user.name %>"
-                         class="w-24 h-24 sm:w-28 sm:h-28 rounded-full object-cover bg-white ring-4 ring-white">
-                </div>
-            </div>
-
-            <!-- Name Field -->
-            <div class="relative z-0 w-full group">
-                <input type="text" name="user[name]" id="userName" value="<%= user.name %>"
-                    class="block pt-3 pb-2 px-3 w-full text-sm text-slate-900 bg-gray-50/50 rounded-lg border border-gray-300 appearance-none focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent peer transition-all"
-                    placeholder=" " required />
-                <label for="userName"
-                    class="absolute text-sm text-gray-500 duration-300 transform -translate-y-4 scale-75 top-2 z-10 origin-[0] bg-white px-2 peer-focus:px-2 peer-placeholder-shown:scale-100 peer-placeholder-shown:-translate-y-1/2 peer-placeholder-shown:top-1/2 peer-focus:top-2 peer-focus:scale-75 peer-focus:-translate-y-4 rtl:peer-focus:translate-x-1/4 rtl:peer-focus:left-auto start-1 peer-focus:text-blue-600 font-medium">
-                    User's Name
-                </label>
-            </div>
-            
-            <!-- Username Field -->
-            <div class="relative z-0 w-full group">
-                <input type="text" name="user[username]" id="userUsername" value="<%= user.username %>" readonly
-                    class="block pt-3 pb-2 px-3 w-full text-sm text-slate-500 bg-gray-100 rounded-lg border border-gray-300 appearance-none outline-none cursor-not-allowed peer transition-all"
-                    placeholder=" " />
-                <label for="userUsername"
-                    class="absolute text-sm text-gray-500 duration-300 transform -translate-y-4 scale-75 top-2 z-10 origin-[0] bg-white px-2 peer-focus:px-2 peer-placeholder-shown:scale-100 peer-placeholder-shown:-translate-y-1/2 peer-placeholder-shown:top-1/2 peer-focus:top-2 peer-focus:scale-75 peer-focus:-translate-y-4 rtl:peer-focus:translate-x-1/4 rtl:peer-focus:left-auto start-1 peer-focus:text-blue-600 font-medium">
-                    Username
-                </label>
-            </div>
-            
-            <!-- Email Field -->
-            <div class="relative z-0 w-full group">
-                <input type="text" name="user[email]" id="userEmail" value="<%= user.email %>"
-                    class="block pt-3 pb-2 px-3 w-full text-sm text-slate-900 bg-gray-50/50 rounded-lg border border-gray-300 appearance-none focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent peer transition-all"
-                    placeholder=" " required />
-                <label for="userEmail"
-                    class="absolute text-sm text-gray-500 duration-300 transform -translate-y-4 scale-75 top-2 z-10 origin-[0] bg-white px-2 peer-focus:px-2 peer-placeholder-shown:scale-100 peer-placeholder-shown:-translate-y-1/2 peer-placeholder-shown:top-1/2 peer-focus:top-2 peer-focus:scale-75 peer-focus:-translate-y-4 rtl:peer-focus:translate-x-1/4 rtl:peer-focus:left-auto start-1 peer-focus:text-blue-600 font-medium">
-                    Email Address
-                </label>
-            </div>
-
-            <!-- Submit Button -->
-            <button type="submit"
-                class="w-full text-white bg-blue-600 hover:bg-blue-700 focus:ring-4 focus:outline-none focus:ring-blue-300 font-semibold rounded-xl text-base py-3 px-5 text-center transition-all shadow-md shadow-blue-100 cursor-pointer">
-                Save Changes
-            </button>
-        </form>
-    </div>
-</div>
+<main class="settings-card">
+  <a href="/api/user/profile">← My profile</a>
+  <h1>Edit profile</h1>
+  <form action="/api/user/profile?_method=PUT" method="post" class="credentials">
+    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+    <label>Username<input readonly autocomplete="username" value="<%= user.username %>"></label>
+    <label>Full name<input name="user[name]" required maxlength="50" autocomplete="name" value="<%= user.name %>"></label>
+    <label>Email address<input name="user[email]" required type="email" autocomplete="email" value="<%= user.email %>"></label>
+    <% if(user.googleId){ %><small>Changing the contact email does not change your connected Google account.</small><% } %>
+    <button type="submit">Save changes</button>
+  </form>
+</main>

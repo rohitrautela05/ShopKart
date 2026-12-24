@@ -85,7 +85,7 @@
                                 <!-- Product Image -->
                                 <div class="w-28 h-28 flex-shrink-0 overflow-hidden rounded-xl border border-gray-200 bg-gray-50 flex items-center justify-center p-1">
                                     <img 
-                                        src="<%= (item.product?.image && item.product.image.length > 0 && item.product.image[0].url) ? item.product.image[0].url : 'https://ui-avatars.com/api/?name=Product&background=random&color=fff' %>" 
+                                        src="<%= (item.product?.image && item.product.image.length > 0 && item.product.image[0].url) ? item.product.image[0].url : '/placeholder.svg' %>"
                                         alt="<%= item.product?.title || 'Product' %>"
                                         class="w-full h-full object-contain"
                                     >
@@ -259,7 +259,7 @@
                                 <p class="text-xs text-gray-600">
                                     Are you sure you wish to cancel this order? If you have paid via demo card, a simulated refund reference will be generated immediately and items will be returned to stock.
                                 </p>
-                                <form action="/api/user/orders/<%= order._id %>/cancel" method="POST" class="space-y-4" onsubmit="const btn = this.querySelector('button[type=submit]'); if(btn) { btn.disabled = true; btn.textContent = 'Cancelling...'; }">
+                                <form action="/api/user/orders/<%= order._id %>/cancel" method="POST" class="space-y-4">
                                     <input type="hidden" name="_csrf" value="<%= typeof csrfToken !== 'undefined' ? csrfToken : '' %>">
                                     
                                     <div>
@@ -304,7 +304,7 @@
                                 <p class="text-xs text-gray-600">
                                     Orders delivered within the last 14 days can be returned. Once approved by our team, your simulated payment will be refunded and inventory will be restored.
                                 </p>
-                                <form action="/api/user/orders/<%= order._id %>/return" method="POST" class="space-y-4" onsubmit="const btn = this.querySelector('button[type=submit]'); if(btn) { btn.disabled = true; btn.textContent = 'Submitting...'; }">
+                                <form action="/api/user/orders/<%= order._id %>/return" method="POST" class="space-y-4">
                                     <input type="hidden" name="_csrf" value="<%= typeof csrfToken !== 'undefined' ? csrfToken : '' %>">
                                     
                                     <div>

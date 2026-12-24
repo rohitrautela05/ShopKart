@@ -1,6 +1,6 @@
 <% layout("./boilerplate/boilerplate.ejs") -%>
 
-<div class="min-h-screen w-full bg-gray-50 py-8 px-4 sm:px-6 lg:px-8 font-sans">
+<div class="seller-report min-h-screen w-full bg-gray-50 py-8 px-4 sm:px-6 lg:px-8 font-sans">
     <div class="max-w-7xl mx-auto space-y-8">
         
         <!-- Header Section -->
@@ -17,7 +17,7 @@
                     <span class="w-10 h-10 rounded-2xl bg-indigo-600 text-white flex items-center justify-center text-lg shadow-sm">
                         <i class="fa-solid fa-cubes"></i>
                     </span>
-                    Product Performance & Velocity
+                    Product performance
                 </h1>
                 <p class="text-xs sm:text-sm text-gray-500 mt-1">
                     Comprehensive per-product analytics, sales velocity, stock levels, and revenue attribution across <span class="font-bold text-gray-700"><%= totalCount %></span> catalog items.
@@ -70,11 +70,11 @@
                     <input type="hidden" name="search" value="<%= searchQuery %>">
                     <div class="flex items-center gap-1.5 text-xs text-gray-600 bg-gray-50 px-3 py-1.5 rounded-xl border border-gray-200">
                         <i class="fa-regular fa-calendar text-gray-400"></i>
-                        <input type="date" name="startDate" 
+                        <input type="date" name="startDate" aria-label="From date" required
                                value="<%= dateRange.startDate ? dateRange.startDate.toISOString().slice(0, 10) : '' %>"
                                class="bg-transparent border-0 text-xs focus:ring-0 p-0 text-gray-700 font-semibold cursor-pointer">
                         <span class="text-gray-400">to</span>
-                        <input type="date" name="endDate" 
+                        <input type="date" name="endDate" aria-label="To date" required
                                value="<%= dateRange.endDate ? dateRange.endDate.toISOString().slice(0, 10) : '' %>"
                                class="bg-transparent border-0 text-xs focus:ring-0 p-0 text-gray-700 font-semibold cursor-pointer">
                     </div>
@@ -95,13 +95,13 @@
                 <!-- Search Input (sm:col-span-5) -->
                 <div class="sm:col-span-5 relative">
                     <i class="fa-solid fa-magnifying-glass absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400 text-xs"></i>
-                    <input type="text" name="search" value="<%= searchQuery %>" placeholder="Search product title or category..."
+                    <input type="text" name="search" aria-label="Find products" value="<%= searchQuery %>" placeholder="Search product title or category..."
                            class="w-full pl-9 pr-3 py-2 bg-gray-50 border border-gray-200 rounded-xl text-xs font-medium text-gray-800 placeholder-gray-400 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 transition">
                 </div>
 
                 <!-- Stock Status Dropdown (sm:col-span-3) -->
                 <div class="sm:col-span-3">
-                    <select name="stockStatus" onchange="this.form.submit()"
+                    <select aria-label="Stock level" name="stockStatus" onchange="this.form.submit()"
                             class="w-full px-3 py-2 bg-gray-50 border border-gray-200 rounded-xl text-xs font-semibold text-gray-700 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500 cursor-pointer">
                         <option value="all" <%= stockStatus === 'all' ? 'selected' : '' %>>Stock: All Statuses</option>
                         <option value="healthy" <%= stockStatus === 'healthy' ? 'selected' : '' %>>Healthy Stock (> 5)</option>
@@ -112,7 +112,7 @@
 
                 <!-- Sort Dropdown (sm:col-span-3) -->
                 <div class="sm:col-span-3">
-                    <select name="sort" onchange="this.form.submit()"
+                    <select aria-label="Sort by" name="sort" onchange="this.form.submit()"
                             class="w-full px-3 py-2 bg-gray-50 border border-gray-200 rounded-xl text-xs font-semibold text-gray-700 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500 cursor-pointer">
                         <option value="revenue" <%= currentSort === 'revenue' ? 'selected' : '' %>>Sort: Highest Revenue</option>
                         <option value="units" <%= currentSort === 'units' ? 'selected' : '' %>>Sort: Units Sold</option>

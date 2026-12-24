@@ -86,19 +86,50 @@ test("responsive storefront and account workspaces", {timeout: 300000}, async t 
                         const outside = overflow > 1 ? elements.filter(e=>e.getBoundingClientRect().right>innerWidth+1)
                             .slice(0,6).map(e=>e.localName+"."+String(e.className).slice(0,30)) : [];
                         const unlabeled = [...document.querySelectorAll("button,a,input,select,textarea")].filter(e=>
-                            e.getClientRects().length && !e.innerText?.trim() && !e.getAttribute("aria-label") &&
+                            e.getClientRects().length && getComputedStyle(e).visibility === "visible" && !e.textContent?.trim() && !e.getAttribute("aria-label") &&
                             !e.labels?.length && !e.title && !e.querySelector("img[alt]") && !e.getAttribute("aria-labelledby")
                         ).map(e=>e.id || e.name || e.localName);
+                        const missingTokens = [...document.forms].filter(form=>form.method==="post" &&
+                            !form.elements._csrf && !new URL(form.action).searchParams.has("_csrf")).map(form=>new URL(form.action).pathname);
                         const duplicateIds = [...document.querySelectorAll("[id]")].filter(e=>e.id && e!==document.getElementById(e.id)).map(e=>e.id);
-                        return {overflow, outside, unlabeled, duplicateIds};
+                        return {overflow, outside, unlabeled, duplicateIds, missingTokens};
                     });
                     count++;
                     if (result.overflow>1) failures.push(key+" "+width+"px spills "+result.overflow+"px "+result.outside.join(", "));
-                    if (result.unlabeled.length || result.duplicateIds.length) issues.push({key,width,...result});
+                    if (result.unlabeled.length || result.duplicateIds.length || result.missingTokens.length) issues.push({key,width,...result});
                     if ((checks || capture.has(key)) && [320,430,1440].includes(width)) {
                         await page.screenshot({path:output+"/"+key+"-"+width+".png",animations:"disabled"});
                     }
                 }
+            }
+            if (!checks && role === "guest") {
+                await page.setViewportSize({width:320,height:700});
+                await page.goto("/api/products");
+                await page.click("#menu-toggle");
+                assert.ok(await page.isVisible("#mobile-menu"));
+                await page.keyboard.press("Escape");
+                assert.equal(await page.evaluate(()=>document.activeElement.id),"menu-toggle");
+                await page.click("#refine-toggle");
+                await page.fill('[name=minPrice]', "500");
+                await page.keyboard.press("Escape");
+                assert.equal(await page.inputValue('[name=minPrice]'), "");
+                await page.click("#refine-toggle");
+                await page.check('[name=inStock]');
+                await page.screenshot({path:output+"/filters-320.png"});
+                await page.click('#refine button[type=submit]');
+                await page.waitForURL(/inStock=true/);
+                assert.equal(await page.locator(".sold-out").count(),0);
+                await page.fill('[name=q]', "headphones");
+                await page.keyboard.press("Enter");
+                await page.waitForURL(/q=headphones/);
+                assert.equal(await page.locator(".product-grid .product-tile").count(),1);
+            }
+            if (!checks && role === "admin") {
+                await page.setViewportSize({width:375,height:750});
+                await page.click("#open-nav");
+                assert.equal(await page.getAttribute("#open-nav","aria-expanded"),"true");
+                await page.keyboard.press("Escape");
+                assert.equal(await page.evaluate(()=>document.activeElement.id),"open-nav");
             }
             await page.close();
         }
@@ -106,6 +137,7 @@ test("responsive storefront and account workspaces", {timeout: 300000}, async t 
         console.log(count+" layouts, "+issues.length+" with control labels or duplicate IDs to inspect.");
         assert.ok(count>0);
         assert.equal(failures.length,0,failures.join("\n"));
+        assert.equal(issues.length,0,JSON.stringify(issues.slice(0,2)));
     } finally {
         await browser?.close();
         await db.stop();

@@ -14,7 +14,8 @@
         </div>
 
         <!-- Form -->
-        <form action="/api/seller/products" method="post" enctype="multipart/form-data" class="space-y-6" id="productForm">
+        <form action="/api/seller/products?_csrf=<%= csrfToken %>" method="post" enctype="multipart/form-data" class="space-y-6" id="productForm">
+          <input type="hidden" name="_csrf" value="<%= csrfToken %>">
             
             <!-- Product Title -->
             <div>

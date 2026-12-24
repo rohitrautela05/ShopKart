@@ -51,7 +51,7 @@
                 <td class="px-6 py-4 whitespace-nowrap">
                   <div class="w-14 h-14 rounded-xl border border-gray-200 overflow-hidden bg-white flex items-center justify-center p-1">
                     <img 
-                      src="<%= (product.image && product.image.length > 0 && product.image[0].url) ? product.image[0].url : 'https://ui-avatars.com/api/?name=' + encodeURIComponent(product.title || 'Product') + '&background=random&color=fff&size=64' %>" 
+                      src="<%= (product.image && product.image.length > 0 && product.image[0].url) ? product.image[0].url : '/placeholder.svg' %>"
                       alt="<%= product.title %>"
                       class="w-full h-full object-contain"
                     />

@@ -19,71 +19,26 @@
     <link rel="stylesheet" href="/css/catalog.css">
     <link rel="stylesheet" href="/css/rating.css">
     <link rel="stylesheet" href="/css/market.css">
+    <link rel="stylesheet" href="/css/components.css">
 </head>
 
 <body>
     <a class="skip-link" href="#shop-content">Skip to content</a>
     <%- include("../layouts/navbar.ejs") %>
     <%- include("../layouts/sections") %>
-       <% if ((typeof error !== 'undefined' && error && error.length) || (typeof success !== 'undefined' && success && success.length)) { %>
-         <%- include("../layouts/flash.ejs") %>
-       <% } %>
-                                <div id="shop-content" tabindex="-1" class="w-full min-h-screen">
-                                    <%- body -%>
-                                </div>
-                                <%- include("../layouts/footer.ejs") %>
-                                <script src="/js/script.js"></script>
-                                <script src="https://unpkg.com/flowbite@latest/dist/flowbite.min.js"></script>
-                                <script>
-                                    // Automatic CSRF protection for client-side forms and fetch requests
-                                    (function() {
-                                        const metaToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content');
-                                        if (!metaToken) return;
-
-                                        document.addEventListener('DOMContentLoaded', function() {
-                                            document.querySelectorAll('form').forEach(function(form) {
-                                                const method = (form.getAttribute('method') || 'GET').toUpperCase();
-                                                if (method === 'POST') {
-                                                    if (!form.querySelector('input[name="_csrf"]')) {
-                                                        const input = document.createElement('input');
-                                                        input.type = 'hidden';
-                                                        input.name = '_csrf';
-                                                        input.value = metaToken;
-                                                        form.appendChild(input);
-                                                    }
-                                                    // For multipart forms, also ensure action URL carries _csrf query param for pre-multer middleware compatibility
-                                                    if (form.enctype && form.enctype.includes('multipart/form-data')) {
-                                                        const actionUrl = form.getAttribute('action') || window.location.pathname;
-                                                        if (!actionUrl.includes('_csrf=')) {
-                                                            const separator = actionUrl.includes('?') ? '&' : '?';
-                                                            form.setAttribute('action', actionUrl + separator + '_csrf=' + encodeURIComponent(metaToken));
-                                                        }
-                                                    }
-                                                }
-                                            });
-                                        });
-
-                                        // Hook fetch for CSRF header
-                                        const origFetch = window.fetch;
-                                        window.fetch = function(url, options) {
-                                            options = options || {};
-                                            const method = (options.method || 'GET').toUpperCase();
-                                            if (['POST', 'PUT', 'DELETE', 'PATCH'].includes(method)) {
-                                                options.headers = options.headers || {};
-                                                if (options.headers instanceof Headers) {
-                                                    if (!options.headers.has('X-CSRF-Token')) {
-                                                        options.headers.append('X-CSRF-Token', metaToken);
-                                                    }
-                                                } else if (Array.isArray(options.headers)) {
-                                                    options.headers.push(['X-CSRF-Token', metaToken]);
-                                                } else {
-                                                    options.headers['X-CSRF-Token'] = metaToken;
-                                                }
-                                            }
-                                            return origFetch.call(this, url, options);
-                                        };
-                                    })();
-                                </script>
+    <% if (typeof error !== 'undefined' && typeof success !== 'undefined') { %>
+      <%- include("../layouts/flash.ejs") %>
+    <% } %>
+    <div id="shop-content" tabindex="-1"><%- body -%></div>
+    <%- include("../layouts/footer.ejs") %>
+    <dialog id="action-confirm" class="shop-confirm" aria-labelledby="confirm-title" aria-describedby="confirm-copy">
+      <h2 id="confirm-title">Confirm change</h2>
+      <p id="confirm-copy"></p>
+      <form method="dialog">
+        <button class="control secondary" value="cancel" autofocus>Go back</button>
+        <button class="control" value="confirm">Confirm</button>
+      </form>
+    </dialog>
+    <script src="/js/script.js"></script>
 </body>
-
 </html>

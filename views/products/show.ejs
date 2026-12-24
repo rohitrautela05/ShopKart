@@ -10,7 +10,7 @@
             <!-- Main Hero Image -->
             <div class="w-full h-[min(76vw,21rem)] sm:h-[30rem] border border-gray-200 rounded-2xl overflow-hidden bg-white flex items-center justify-center p-2 shadow-sm">
                 <img id="mainProductImg" 
-                     src="<%= (product.image && product.image.length > 0 && product.image[0].url) ? product.image[0].url : 'https://ui-avatars.com/api/?name=' + encodeURIComponent(product.title) + '&background=random&color=fff&size=512' %>" 
+                     src="<%= (product.image && product.image.length > 0 && product.image[0].url) ? product.image[0].url : '/placeholder.svg' %>"
                      alt="<%= product.title %>"
                      class="w-full h-full object-contain rounded-xl transition-all duration-300">
             </div>
@@ -20,7 +20,7 @@
                 <div class="flex gap-3 overflow-x-auto pb-2 scrollbar-thin">
                     <% product.image.forEach((img, idx) => { %>
                         <button type="button" 
-                                onclick="changeMainImage('<%= img.url %>', this)"
+                                onclick="changeMainImage(this.querySelector('img').src, this)"
                                 class="thumb-btn flex-shrink-0 w-20 h-20 rounded-xl border-2 <%= idx === 0 ? 'border-indigo-600' : 'border-gray-200' %> overflow-hidden hover:border-indigo-400 focus:outline-none transition-all cursor-pointer">
                             <img src="<%= img.url %>" alt="<%= product.title %> thumbnail" class="w-full h-full object-cover">
                         </button>
@@ -43,12 +43,14 @@
                         <% if (!currUser || currUser.role === 'buyer') { %>
                         <% if (typeof isInComparison !== 'undefined' && isInComparison) { %>
                             <form action="/api/products/compare/<%= product._id %>/remove" method="POST" class="m-0">
+                              <input type="hidden" name="_csrf" value="<%= csrfToken %>">
                                 <button type="submit" class="inline-flex items-center gap-1.5 px-3 py-1.5 bg-purple-50 hover:bg-purple-100 text-purple-700 text-xs font-bold rounded-lg border border-purple-200 transition cursor-pointer" title="Remove from comparison">
                                     <i class="fa-solid fa-check text-[11px]"></i> Compared
                                 </button>
                             </form>
                         <% } else { %>
                             <form action="/api/products/compare/<%= product._id %>" method="POST" class="m-0">
+                              <input type="hidden" name="_csrf" value="<%= csrfToken %>">
                                 <button type="submit" class="inline-flex items-center gap-1.5 px-3 py-1.5 bg-gray-50 hover:bg-purple-50 text-gray-600 hover:text-purple-700 text-xs font-bold rounded-lg border border-gray-200 hover:border-purple-200 transition cursor-pointer" title="Add to comparison">
                                     <i class="fa-solid fa-code-compare text-[11px]"></i> Compare
                                 </button>
@@ -78,7 +80,7 @@
                 <% if (typeof variants !== "undefined" && variants.length > 1) { %>
                     <nav class="flex flex-wrap gap-2 my-4" aria-label="Product options">
                         <% for (const v of variants) { %>
-                        <a class="border rounded-lg p-2 text-sm <%= String(v._id) === String(product._id) ? 'border-blue-600 text-blue-700' : 'border-gray-200' %>" href="/api/products/<%= v._id %>">
+                        <a class="border rounded-lg p-2 text-sm <%= String(v._id) === String(product._id) ? 'border-blue-600 text-blue-700' : 'border-gray-200' %>" href="/api/products/<%= v._id %>" <%= String(v._id) === String(product._id) ? "aria-current=page" : "" %>>
                           <%= v.variantLabel || v.title %><%= v.stock ? "" : " (sold out)" %>
                         </a>
                         <% } %>
@@ -108,7 +110,7 @@
                     <% if (currUser?.role === 'admin') { %>
                         <a href="/api/admin/products/<%= product._id %>/edit" class="text-blue-700 font-semibold">Edit product · <%= product.stock %> in stock</a>
                     <% } else if (!currUser || currUser.role !== 'seller') { %>
-                        <% if (product.stock > 0 && product.stock <= 10) { %>
+                        <% if (product.stock > 0 && product.stock <= 5) { %>
                             <p class="mt-2 text-sm font-semibold text-amber-600 flex items-center gap-1.5">
                                 <i class="fa-solid fa-triangle-exclamation"></i> Only <%= product.stock %> left in stock
                             </p>
@@ -179,7 +181,8 @@
                             <i class="fa-solid fa-pen-to-square"></i> Edit Product
                         </a>
 
-                        <form action="/api/products/<%= product._id %>?_method=DELETE" method="POST" class="flex-1 m-0" onsubmit="return confirm('Delete this product?');">
+                        <form action="/api/products/<%= product._id %>?_method=DELETE" method="POST" class="flex-1 m-0" data-confirm="Delete this product?">
+                          <input type="hidden" name="_csrf" value="<%= csrfToken %>">
                             <button type="submit" class="w-full py-3 px-4 bg-red-50 hover:bg-red-100 text-red-600 font-bold rounded-xl border border-red-200 transition flex items-center justify-center gap-2 text-sm cursor-pointer">
                                 <i class="fa-solid fa-trash-can"></i> Delete Product
                             </button>
@@ -218,7 +221,8 @@
                     <div class="flex flex-col sm:flex-row gap-3">
                         
                         <!-- Add to Wishlist -->
-                        <form action="/api/wishlist/<%= product._id %>" method="POST" class="flex-1" onsubmit="const btn = this.querySelector('button[type=submit]'); if(btn) { btn.disabled = true; }">
+                        <form action="/api/wishlist/<%= product._id %>" method="POST" class="flex-1">
+                          <input type="hidden" name="_csrf" value="<%= csrfToken %>">
                             <button type="submit"
                                 class="w-full py-3.5 px-4 bg-orange-50 hover:bg-orange-100 text-orange-600 border border-orange-200 font-bold rounded-xl transition flex items-center justify-center gap-2 cursor-pointer">
                                 <i class="fa-solid fa-heart"></i> Add to Wishlist
@@ -227,7 +231,8 @@
 
                         <!-- Add to Cart with Quantity -->
                         <% if (product.stock > 0) { %>
-                            <form action="/api/cart/<%= product._id %>" method="POST" class="flex-1" onsubmit="const btn = this.querySelector('button[type=submit]'); if(btn) { btn.disabled = true; btn.innerHTML = '<i class=\'fa-solid fa-spinner fa-spin\'></i> Adding...'; }">
+                            <form action="/api/cart/<%= product._id %>" method="POST" class="flex-1">
+                              <input type="hidden" name="_csrf" value="<%= csrfToken %>">
                                 <input type="hidden" name="quantity" id="cartFormQty" value="1">
                                 <button type="submit"
                                     class="w-full py-3.5 px-4 bg-green-600 hover:bg-green-700 text-white font-bold rounded-xl shadow-sm transition active:scale-[0.98] flex items-center justify-center gap-2 cursor-pointer">
@@ -247,7 +252,8 @@
 
                     <!-- Buy Now with Quantity -->
                     <% if (product.stock > 0) { %>
-                        <form action="/api/payment/buy/<%= product._id %>" method="POST" class="w-full m-0" onsubmit="const btn = this.querySelector('button[type=submit]'); if(btn) { btn.disabled = true; btn.innerHTML = '<i class=\'fa-solid fa-spinner fa-spin\'></i> Processing...'; }">
+                        <form action="/api/payment/buy/<%= product._id %>" method="POST" class="w-full m-0">
+                          <input type="hidden" name="_csrf" value="<%= csrfToken %>">
                             <input type="hidden" name="quantity" id="buyNowFormQty" value="1">
                             <button type="submit"
                                 class="w-full py-3.5 px-4 bg-indigo-600 hover:bg-indigo-700 text-white font-bold rounded-xl shadow-sm transition active:scale-[0.98] flex items-center justify-center gap-2 cursor-pointer">
@@ -276,9 +282,10 @@
                     </h2>
                     
                     <form action="/api/products/<%= product._id %>/review" method="POST">
+                      <input type="hidden" name="_csrf" value="<%= csrfToken %>">
                         <div class="flex items-start gap-4">
                             <img class="w-10 h-10 rounded-full border border-gray-200 object-cover shadow-sm"
-                                 src="https://ui-avatars.com/api/?name=<%= encodeURIComponent(currUser.username) %>&background=random&color=fff"
+                                 src="/placeholder.svg"
                                  alt="<%= currUser.username %>">
                             
                             <div class="flex-1 space-y-4">
@@ -353,7 +360,7 @@
                     <% for (let review of product.reviews) { %>
                         <div class="bg-white p-5 border border-gray-200 rounded-xl shadow-sm flex flex-col justify-between space-y-3 hover:shadow-md transition-shadow">
                             <div class="flex items-start gap-3">
-                                <img src="https://ui-avatars.com/api/?name=<%= encodeURIComponent(review.user?.username || 'User') %>&background=random&color=fff" 
+                                <img src="/placeholder.svg"
                                      class="w-10 h-10 rounded-full border border-gray-200 object-cover"
                                      alt="User Avatar">
                                 <div class="flex-1 min-w-0">
@@ -370,7 +377,8 @@
 
                             <% if (currUser && (String(currUser._id) === String(review.user?._id || review.user) || String(currUser._id) === String(product.owner?._id || product.owner) || currUser.role === 'admin')) { %>
                                 <div class="flex justify-end pt-3 border-t border-gray-50 mt-2">
-                                    <form action="/api/products/<%= product._id %>/review/<%= review._id %>?_method=DELETE" method="POST" onsubmit="return confirm('Remove this review?');">
+                                    <form action="/api/products/<%= product._id %>/review/<%= review._id %>?_method=DELETE" method="POST" data-confirm="Remove this review?">
+                                      <input type="hidden" name="_csrf" value="<%= csrfToken %>">
                                         <button type="submit" class="text-xs text-red-500 hover:text-white hover:bg-red-500 px-3 py-1.5 rounded-md font-semibold flex items-center gap-1.5 transition-colors cursor-pointer">
                                             <i class="fa-solid fa-trash-can"></i> Delete
                                         </button>
@@ -416,7 +424,7 @@
                 <% for (let relProduct of relatedProducts) { %>
                     <div class="group bg-white rounded-2xl p-4 shadow-xs hover:shadow-lg transition-all border border-gray-100 flex flex-col justify-between">
                         <a href="/api/products/<%= relProduct._id %>" class="block aspect-square w-full bg-gray-50 rounded-xl overflow-hidden mb-3 p-3 flex items-center justify-center">
-                            <img src="<%= (relProduct.image && relProduct.image.length > 0 && relProduct.image[0].url) ? relProduct.image[0].url : 'https://ui-avatars.com/api/?name=' + encodeURIComponent(relProduct.title) + '&background=random&color=fff&size=512' %>" 
+                            <img src="<%= (relProduct.image && relProduct.image.length > 0 && relProduct.image[0].url) ? relProduct.image[0].url : '/placeholder.svg' %>"
                                  alt="<%= relProduct.title %>"
                                  class="max-w-full max-h-full object-contain mix-blend-multiply group-hover:scale-105 transition-transform duration-300">
                         </a>
@@ -454,7 +462,7 @@
                 <% for (let rvp of recentlyViewedProducts) { %>
                     <div class="group bg-white rounded-xl p-3 shadow-2xs hover:shadow-md transition-all border border-gray-100 flex flex-col justify-between">
                         <a href="/api/products/<%= rvp._id %>" class="block aspect-square w-full bg-gray-50 rounded-lg overflow-hidden mb-2 p-2 flex items-center justify-center">
-                            <img src="<%= (rvp.image && rvp.image.length > 0 && rvp.image[0].url) ? rvp.image[0].url : 'https://ui-avatars.com/api/?name=' + encodeURIComponent(rvp.title) + '&background=random&color=fff&size=512' %>" 
+                            <img src="<%= (rvp.image && rvp.image.length > 0 && rvp.image[0].url) ? rvp.image[0].url : '/placeholder.svg' %>"
                                  alt="<%= rvp.title %>"
                                  class="max-w-full max-h-full object-contain mix-blend-multiply group-hover:scale-105 transition-transform duration-300">
                         </a>

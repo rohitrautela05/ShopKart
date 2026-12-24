@@ -102,7 +102,7 @@
                 <!-- Product Image -->
                 <div class="w-16 h-16 sm:w-20 sm:h-20 rounded-xl bg-gray-50 border border-gray-200 flex-shrink-0 p-1 flex items-center justify-center overflow-hidden">
                   <img 
-                    src="<%= (item.product?.image && item.product.image.length > 0 && item.product.image[0].url) ? item.product.image[0].url : 'https://ui-avatars.com/api/?name=Product&background=random&color=fff' %>" 
+                    src="<%= (item.product?.image && item.product.image.length > 0 && item.product.image[0].url) ? item.product.image[0].url : '/placeholder.svg' %>"
                     alt="<%= item.product?.title || 'Product' %>" 
                     class="w-full h-full object-contain"
                   >

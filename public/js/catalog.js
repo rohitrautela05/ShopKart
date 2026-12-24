@@ -1,22 +1,36 @@
 const form = document.querySelector(".catalog-form");
 const toggle = document.getElementById("refine-toggle");
 const panel = document.getElementById("refine");
-function expand(open) {
-    panel.hidden = !open;
-    toggle.setAttribute("aria-expanded", String(open));
-}
-expand(false);
-toggle.addEventListener("click", () => expand(panel.hidden));
-panel.addEventListener("keydown", event => {
-    if (event.key === "Escape") {
-        expand(false);
-        toggle.focus();
+const sheet = document.createElement("dialog");
+sheet.className = "sheet filter-sheet";
+sheet.setAttribute("aria-labelledby","filter-heading");
+panel.replaceWith(sheet);
+sheet.append(panel);
+const controls = Array.from(panel.querySelectorAll("input,select"));
+const reset = () => {
+    for (const field of controls) {
+        if (field.type === "checkbox") field.checked = false;
+        else field.value = "";
     }
+};
+let previous;
+function showFilters() {
+    if (sheet.open) return;
+    previous = controls.map(field => [field.value, field.checked]);
+    sheet.showModal();
+    toggle.setAttribute("aria-expanded", "true");
+}
+document.getElementById("reset-filters").addEventListener("click", reset);
+toggle.addEventListener("click", showFilters);
+sheet.addEventListener("close", () => {
+    toggle.setAttribute("aria-expanded", "false");
+    controls.forEach((field,i) => {
+        if (field.type === "checkbox") field.checked = previous[i][1];
+        else field.value = previous[i][0];
+    });
 });
-form.addEventListener("invalid", () => expand(true), true);
+form.addEventListener("invalid", showFilters, true);
 form.elements.sort.addEventListener("change", () => form.requestSubmit());
-const selected = document.querySelector(".catalog-tabs [aria-current]");
-if (selected) selected.parentElement.scrollLeft = selected.offsetLeft - selected.parentElement.offsetLeft - 12;
 
 const field = form.elements.q;
 const suggestions = document.getElementById("suggestions");
