@@ -79,6 +79,8 @@ module.exports.registerUser = asyncWrapper(async (req, res, next) => {
 });
 
 module.exports.renderLoginForm = async (req, res) => {
+    const id = req.query.product;
+    if (typeof id === "string" && /^[0-9a-f]{24}$/i.test(id)) req.session.redirectUrl = "/api/products/"+id;
     res.render("user/login.ejs");
 };
 

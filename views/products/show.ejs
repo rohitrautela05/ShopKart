@@ -1,514 +1,144 @@
-<% layout("./boilerplate/boilerplate.ejs") -%>
-
-<div class="container mx-auto px-4 py-8 max-w-7xl">
-    
-    <!-- Top Section: Image Gallery + Product Info -->
-    <div class="grid grid-cols-1 lg:grid-cols-2 gap-8 lg:gap-12">
-        
-        <!-- Left: Image Viewers -->
-        <div class="flex flex-col gap-4">
-            <!-- Main Hero Image -->
-            <div class="w-full h-[min(76vw,21rem)] sm:h-[30rem] border border-gray-200 rounded-2xl overflow-hidden bg-white flex items-center justify-center p-2 shadow-sm">
-                <img id="mainProductImg" 
-                     src="<%= (product.image && product.image.length > 0 && product.image[0].url) ? product.image[0].url : '/placeholder.svg' %>"
-                     alt="<%= product.title %>"
-                     class="w-full h-full object-contain rounded-xl transition-all duration-300">
-            </div>
-
-            <!-- Thumbnail Selector Strip -->
-            <% if (product.image && product.image.length > 1) { %>
-                <div class="flex gap-3 overflow-x-auto pb-2 scrollbar-thin">
-                    <% product.image.forEach((img, idx) => { %>
-                        <button type="button" 
-                                onclick="changeMainImage(this.querySelector('img').src, this)"
-                                class="thumb-btn flex-shrink-0 w-20 h-20 rounded-xl border-2 <%= idx === 0 ? 'border-indigo-600' : 'border-gray-200' %> overflow-hidden hover:border-indigo-400 focus:outline-none transition-all cursor-pointer">
-                            <img src="<%= img.url %>" alt="<%= product.title %> thumbnail" class="w-full h-full object-cover">
-                        </button>
-                    <% }) %>
-                </div>
-            <% } %>
+<% layout("./boilerplate/boilerplate.ejs")
+const buyer = currUser?.role==="buyer", admin = currUser?.role==="admin";
+const owner = currUser?.role==="seller" && String(product.owner?._id)===String(currUser._id);
+const shopping = !currUser || buyer;
+const category = "/api/products?category="+encodeURIComponent(product.category);
+const price = product.discountPrice ?? product.price;
+const money = n => "₹"+n.toLocaleString("en-IN",{maximumFractionDigits:2});
+const reviews = product.reviews.filter(Boolean);
+const written = buyer && reviews.some(r=>String(r.user?._id)===String(currUser._id));
+const login = "/api/auth/login?product="+product._id;
+%>
+<main class="workspace detail">
+  <nav class="crumbs" aria-label="Breadcrumb">
+    <a href="/api/products">Products</a><span aria-hidden="true">/</span><a href="<%= category %>"><%= product.category %></a>
+  </nav>
+  <div class="detail-layout">
+    <section aria-label="Product photos">
+      <div class="product-photo surface">
+        <img id="main-photo" src="<%= product.image[0]?.url || '/placeholder.svg' %>" alt="<%= product.title %>">
+      </div>
+      <% if(product.image.length>1) { %>
+        <div class="photo-choices">
+          <% product.image.forEach((pic,index)=>{ %>
+            <button type="button" aria-label="Show photo <%= index+1 %> of <%= product.image.length %>" aria-pressed="<%= index===0 %>">
+              <img alt="" src="<%= pic.url %>">
+            </button>
+          <% }) %>
         </div>
-
-        <!-- Right: Product Details & Purchase Actions -->
-        <div class="flex flex-col justify-between">
-            <div class="space-y-4">
-                
-                <!-- Title, Category & Comparison Options -->
-                <div class="border-b border-gray-100 pb-4">
-                    <div class="flex items-center justify-between gap-2 mb-2">
-                        <span class="text-xs font-bold uppercase tracking-widest text-indigo-600 bg-indigo-50 px-2.5 py-1 rounded-lg">
-                            <%= product.category || 'General' %>
-                        </span>
-
-                        <% if (!currUser || currUser.role === 'buyer') { %>
-                        <% if (typeof isInComparison !== 'undefined' && isInComparison) { %>
-                            <form action="/api/products/compare/<%= product._id %>/remove" method="POST" class="m-0">
-                              <input type="hidden" name="_csrf" value="<%= csrfToken %>">
-                                <button type="submit" class="inline-flex items-center gap-1.5 px-3 py-1.5 bg-purple-50 hover:bg-purple-100 text-purple-700 text-xs font-bold rounded-lg border border-purple-200 transition cursor-pointer" title="Remove from comparison">
-                                    <i class="fa-solid fa-check text-[11px]"></i> Compared
-                                </button>
-                            </form>
-                        <% } else { %>
-                            <form action="/api/products/compare/<%= product._id %>" method="POST" class="m-0">
-                              <input type="hidden" name="_csrf" value="<%= csrfToken %>">
-                                <button type="submit" class="inline-flex items-center gap-1.5 px-3 py-1.5 bg-gray-50 hover:bg-purple-50 text-gray-600 hover:text-purple-700 text-xs font-bold rounded-lg border border-gray-200 hover:border-purple-200 transition cursor-pointer" title="Add to comparison">
-                                    <i class="fa-solid fa-code-compare text-[11px]"></i> Compare
-                                </button>
-                            </form>
-                        <% } %>
-                        <% } %>
-                    </div>
-
-                    <h1 class="text-2xl sm:text-3xl font-bold text-gray-900 leading-tight">
-                        <%= product.title %>
-                    </h1>
-
-                    <% if (product.averageRating > 0 || (product.reviews && product.reviews.length > 0)) { %>
-                        <% const avg = product.averageRating || (product.reviews.reduce((acc, r) => acc + r.rating, 0) / product.reviews.length); %>
-                        <div class="flex items-center gap-2 mt-2">
-                            <div class="flex items-center bg-amber-50 border border-amber-200 text-amber-700 text-xs font-bold px-2 py-0.5 rounded-md">
-                                <i class="fa-solid fa-star text-amber-500 mr-1 text-[10px]"></i>
-                                <%= avg.toFixed(1) %>
-                            </div>
-                            <span class="text-xs text-gray-500 font-medium">
-                                (<%= product.reviewCount || (product.reviews ? product.reviews.length : 0) %> customer reviews)
-                            </span>
-                        </div>
-                    <% } %>
-                </div>
-
-                <% if (typeof variants !== "undefined" && variants.length > 1) { %>
-                    <nav class="flex flex-wrap gap-2 my-4" aria-label="Product options">
-                        <% for (const v of variants) { %>
-                        <a class="border rounded-lg p-2 text-sm <%= String(v._id) === String(product._id) ? 'border-blue-600 text-blue-700' : 'border-gray-200' %>" href="/api/products/<%= v._id %>" <%= String(v._id) === String(product._id) ? "aria-current=page" : "" %>>
-                          <%= v.variantLabel || v.title %><%= v.stock ? "" : " (sold out)" %>
-                        </a>
-                        <% } %>
-                    </nav>
-                    <% } %>
-                    <!-- Price Tag & Stock -->
-                <div>
-                    <div class="flex items-center gap-3">
-                        <% if (product.discountPercentage > 0 && product.discountPrice != null) { %>
-                            <span class="text-3xl sm:text-4xl font-extrabold text-emerald-600">
-                                &#8377;<%= product.discountPrice.toLocaleString('en-IN') %>
-                            </span>
-                            <span class="text-lg text-gray-400 line-through">
-                                &#8377;<%= product.price ? product.price.toLocaleString('en-IN') : '0' %>
-                            </span>
-                            <span class="bg-red-100 text-red-600 font-bold text-xs px-2.5 py-1 rounded-lg">
-                                <%= Number(product.discountPercentage.toFixed(2)) %>% OFF
-                            </span>
-                        <% } else { %>
-                            <span class="text-3xl sm:text-4xl font-extrabold text-gray-900">
-                                &#8377;<%= product.price ? product.price.toLocaleString('en-IN') : '0' %>
-                            </span>
-                        <% } %>
-                    </div>
-
-                    <!-- Stock alert text is hidden for sellers here since it's displayed below -->
-                    <% if (currUser?.role === 'admin') { %>
-                        <a href="/api/admin/products/<%= product._id %>/edit" class="text-blue-700 font-semibold">Edit product · <%= product.stock %> in stock</a>
-                    <% } else if (!currUser || currUser.role !== 'seller') { %>
-                        <% if (product.stock > 0 && product.stock <= 5) { %>
-                            <p class="mt-2 text-sm font-semibold text-amber-600 flex items-center gap-1.5">
-                                <i class="fa-solid fa-triangle-exclamation"></i> Only <%= product.stock %> left in stock
-                            </p>
-                        <% } else if (product.stock === 0) { %>
-                            <p class="mt-2 text-sm font-semibold text-red-600 flex items-center gap-1.5">
-                                <i class="fa-solid fa-circle-xmark"></i> Out of Stock
-                            </p>
-                        <% } else { %>
-                            <p class="mt-2 text-sm font-medium text-green-600 flex items-center gap-1.5">
-                                <i class="fa-solid fa-circle-check"></i> In Stock
-                            </p>
-                        <% } %>
-                    <% } %>
-                </div>
-
-                <!-- Product Description -->
-                <p class="text-gray-600 text-base sm:text-lg leading-relaxed pt-2">
-                    <%= product.description %>
-                </p>
-            </div>
-
-            <!-- GUEST ACTION BUTTONS (Redirects to Login) -->
-            <% if (!currUser) { %>
-                <div class="space-y-3 pt-6 mt-6 border-t border-gray-100">
-                    <div class="flex flex-col sm:flex-row gap-3">
-                        <a href="/api/auth/login" class="flex-1 py-3.5 px-4 bg-orange-50 hover:bg-orange-100 text-orange-600 border border-orange-200 font-bold rounded-xl transition flex items-center justify-center gap-2 cursor-pointer">
-                            <i class="fa-solid fa-heart"></i> Add to Wishlist
-                        </a>
-
-                        <% if (product.stock > 0) { %>
-                            <a href="/api/auth/login" class="flex-1 py-3.5 px-4 bg-green-600 hover:bg-green-700 text-white font-bold rounded-xl shadow-sm transition active:scale-[0.98] flex items-center justify-center gap-2 cursor-pointer">
-                                <i class="fa-solid fa-cart-plus"></i> Add to Cart
-                            </a>
-                        <% } else { %>
-                            <button disabled class="flex-1 py-3.5 px-4 bg-gray-200 text-gray-400 font-bold rounded-xl cursor-not-allowed flex items-center justify-center gap-2">
-                                <i class="fa-solid fa-ban"></i> Out of Stock
-                            </button>
-                        <% } %>
-                    </div>
-
-                    <% if (product.stock > 0) { %>
-                        <a href="/api/auth/login" class="block w-full">
-                            <button type="button" class="w-full py-3.5 px-4 bg-indigo-600 hover:bg-indigo-700 text-white font-bold rounded-xl shadow-sm transition active:scale-[0.98] flex items-center justify-center gap-2 cursor-pointer">
-                                <i class="fa-solid fa-bolt"></i> Buy Now
-                            </button>
-                        </a>
-                    <% } %>
-                </div>
-
-            <!-- SELLER DASHBOARD STATS & MANAGEMENT ACTIONS -->
-            <% } else if (currUser.role === "seller" && String(currUser._id) === String(product.owner?._id || product.owner)) { %>
-                <div class="space-y-4 pt-6 mt-6 border-t border-gray-100">
-                    <!-- Stock & Sold Cards -->
-                    <div class="grid grid-cols-2 gap-4">
-                        <div class="bg-blue-50 border border-blue-100 p-4 rounded-2xl flex flex-col items-center text-center">
-                            <span class="text-xs font-bold text-blue-600 uppercase tracking-wider mb-1">Available Stock</span>
-                            <span class="text-2xl font-black text-blue-900"><%= product.stock || 0 %></span>
-                        </div>
-                        <div class="bg-emerald-50 border border-emerald-100 p-4 rounded-2xl flex flex-col items-center text-center">
-                            <span class="text-xs font-bold text-emerald-600 uppercase tracking-wider mb-1">Total Sold</span>
-                            <span class="text-2xl font-black text-emerald-900"><%= typeof totalSold !== 'undefined' ? totalSold : (product.sold || 0) %></span>
-                        </div>
-                    </div>
-
-                    <!-- Edit, Delete & Discount Action Buttons -->
-                    <div class="flex flex-col sm:flex-row gap-3 pt-2">
-                        <a href="/api/seller/products/<%= product._id %>/edit" class="flex-1 py-3 px-4 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-bold rounded-xl border border-indigo-200 transition flex items-center justify-center gap-2 text-sm cursor-pointer">
-                            <i class="fa-solid fa-pen-to-square"></i> Edit Product
-                        </a>
-
-                        <form action="/api/seller/products/<%= product._id %>/archive" method="POST" class="flex-1 m-0" data-confirm="Archive this listing? Existing orders and stock will be kept.">
-                          <input type="hidden" name="_csrf" value="<%= csrfToken %>">
-                            <button type="submit" class="w-full py-3 px-4 bg-red-50 hover:bg-red-100 text-red-600 font-bold rounded-xl border border-red-200 transition flex items-center justify-center gap-2 text-sm cursor-pointer">
-                                <i class="fa-solid fa-box-archive"></i> Archive listing
-                            </button>
-                        </form>
-                    </div>
-
-                    <!-- Manage Discounts Link Button -->
-                    <div>
-                        <a href="/api/seller/discount" class="w-full py-3 px-4 bg-yellow-50 hover:bg-yellow-100 text-yellow-800 font-bold rounded-xl border border-yellow-200 transition flex items-center justify-center gap-2 text-sm">
-                            <i class="fa-solid fa-tags"></i> Manage product discount offers &rarr;
-                        </a>
-                    </div>
-                </div>
-
-            <!-- LOGGED IN BUYER ACTION BUTTONS -->
-            <% } else if (currUser.role === "buyer") { %>
-                <div class="space-y-4 pt-6 mt-6 border-t border-gray-100">
-                    
-                    <% if (product.stock > 0) { %>
-                        <!-- Quantity Selector Component -->
-                        <div class="flex flex-wrap items-center gap-3 bg-gray-50/80 p-3 rounded-2xl border border-gray-200">
-                            <span class="text-sm font-bold text-gray-700">Quantity:</span>
-                            <div class="inline-flex items-center border border-gray-300 rounded-xl bg-white shadow-2xs">
-                                <button type="button" id="qtyMinusBtn" onclick="updateDetailQty(-1)" aria-label="Decrease quantity" class="w-9 h-9 flex items-center justify-center text-gray-600 hover:bg-gray-100 transition-colors cursor-pointer" title="Decrease quantity">
-                                    <i class="fa-solid fa-minus text-xs"></i>
-                                </button>
-                                <span id="qtyDisplay" aria-live="polite" class="w-10 text-center font-bold text-sm text-gray-800 select-none">1</span>
-                                <button type="button" id="qtyPlusBtn" onclick="updateDetailQty(1)" aria-label="Increase quantity" class="w-9 h-9 flex items-center justify-center text-gray-600 hover:bg-gray-100 transition-colors cursor-pointer" title="Increase quantity">
-                                    <i class="fa-solid fa-plus text-xs"></i>
-                                </button>
-                            </div>
-                            <span class="text-xs text-gray-500 font-medium">(Max <%= Math.min(10, product.stock) %> per order)</span>
-                        </div>
-                    <% } %>
-
-                    <div class="flex flex-col sm:flex-row gap-3">
-                        
-                        <!-- Add to Wishlist -->
-                        <form action="/api/wishlist/<%= product._id %>" method="POST" class="flex-1">
-                          <input type="hidden" name="_csrf" value="<%= csrfToken %>">
-                            <button type="submit"
-                                class="w-full py-3.5 px-4 bg-orange-50 hover:bg-orange-100 text-orange-600 border border-orange-200 font-bold rounded-xl transition flex items-center justify-center gap-2 cursor-pointer">
-                                <i class="fa-solid fa-heart"></i> Add to Wishlist
-                            </button>
-                        </form>
-
-                        <!-- Add to Cart with Quantity -->
-                        <% if (product.stock > 0) { %>
-                            <form action="/api/cart/<%= product._id %>" method="POST" class="flex-1">
-                              <input type="hidden" name="_csrf" value="<%= csrfToken %>">
-                                <input type="hidden" name="quantity" id="cartFormQty" value="1">
-                                <button type="submit"
-                                    class="w-full py-3.5 px-4 bg-green-600 hover:bg-green-700 text-white font-bold rounded-xl shadow-sm transition active:scale-[0.98] flex items-center justify-center gap-2 cursor-pointer">
-                                    <i class="fa-solid fa-cart-plus"></i> Add to Cart
-                                </button>
-                            </form>
-                        <% } else { %>
-                            <div class="flex-1">
-                                <button type="button" disabled
-                                    class="w-full py-3.5 px-4 bg-gray-200 text-gray-400 font-bold rounded-xl cursor-not-allowed flex items-center justify-center gap-2">
-                                    <i class="fa-solid fa-ban"></i> Out of Stock
-                                </button>
-                            </div>
-                        <% } %>
-
-                    </div>
-
-                    <!-- Buy Now with Quantity -->
-                    <% if (product.stock > 0) { %>
-                        <form action="/api/payment/buy/<%= product._id %>" method="POST" class="w-full m-0">
-                          <input type="hidden" name="_csrf" value="<%= csrfToken %>">
-                            <input type="hidden" name="quantity" id="buyNowFormQty" value="1">
-                            <button type="submit"
-                                class="w-full py-3.5 px-4 bg-indigo-600 hover:bg-indigo-700 text-white font-bold rounded-xl shadow-sm transition active:scale-[0.98] flex items-center justify-center gap-2 cursor-pointer">
-                                <i class="fa-solid fa-bolt"></i> Buy Now
-                            </button>
-                        </form>
-                    <% } %>
-                </div>
-            <% } %>
-
+      <% } %>
+    </section>
+    <section class="product-info">
+      <div>
+        <h1><%= product.title %></h1>
+        <p class="work-caption">Sold by <%= product.owner?.name || product.owner?.username || "ShopKart seller" %></p>
+        <a href="#reviews" class="product-rating">
+          <% if (reviews.length) { %><span>★</span> <%= product.averageRating.toFixed(1) %> · <%= reviews.length %> review<%= reviews.length===1?'':'s' %>
+          <% } else { %>No reviews yet<% } %>
+        </a>
+      </div>
+      <div>
+        <div class="detail-price"><%= money(price) %>
+          <% if (price<product.price) { %><del><%= money(product.price) %></del><strong>Save <%= money(product.price-price) %></strong><% } %>
         </div>
-    </div>
-
-    <hr class="my-12 border-gray-200">
-
-    <!-- Reviews Section -->
-    <div class="max-w-4xl mx-auto space-y-10">
-        
-        <!-- Leave a Review Form -->
-        <% if (currUser && currUser.role === 'buyer') { %>
-            <% if (typeof hasPurchased !== 'undefined' && hasPurchased) { %>
-                <!-- Form is only visible to verified buyers of this product -->
-                <div class="bg-white rounded-2xl border border-gray-200 p-6 shadow-sm">
-                    <h2 class="text-2xl font-bold text-gray-800 mb-6 flex items-center gap-2">
-                        <i class="fa-solid fa-pen text-indigo-500"></i> Leave a Review
-                    </h2>
-                    
-                    <form action="/api/products/<%= product._id %>/review" method="POST">
-                      <input type="hidden" name="_csrf" value="<%= csrfToken %>">
-                        <div class="flex items-start gap-4">
-                            <img class="w-10 h-10 rounded-full border border-gray-200 object-cover shadow-sm"
-                                 src="/placeholder.svg"
-                                 alt="<%= currUser.username %>">
-                            
-                            <div class="flex-1 space-y-4">
-                                <div>
-                                    <label class="block text-sm font-semibold text-gray-700 mb-1">Rating</label>
-                                    <fieldset class="starability-slot">
-                                        <input type="radio" id="second-rate1" name="review[rating]" value="1" checked />
-                                        <label for="second-rate1" title="Terrible">1 star</label>
-                                        <input type="radio" id="second-rate2" name="review[rating]" value="2" />
-                                        <label for="second-rate2" title="Not good">2 stars</label>
-                                        <input type="radio" id="second-rate3" name="review[rating]" value="3" />
-                                        <label for="second-rate3" title="Average">3 stars</label>
-                                        <input type="radio" id="second-rate4" name="review[rating]" value="4" />
-                                        <label for="second-rate4" title="Very good">4 stars</label>
-                                        <input type="radio" id="second-rate5" name="review[rating]" value="5" />
-                                        <label for="second-rate5" title="Amazing">5 stars</label>
-                                    </fieldset>
-                                </div>
-
-                                <div>
-                                    <label for="reviewComment" class="block text-sm font-semibold text-gray-700 mb-1">Your Feedback</label>
-                                    <textarea id="reviewComment"
-                                        class="w-full rounded-xl p-4 border border-gray-300 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none transition text-base resize-none h-28"
-                                        placeholder="Write your thoughts about this product..." 
-                                        name="review[comment]" required></textarea>
-                                </div>
-
-                                <div class="flex justify-end">
-                                    <button type="submit"
-                                        class="bg-indigo-600 hover:bg-indigo-700 text-white font-bold px-6 py-2.5 rounded-lg shadow-sm active:scale-95 transition-all cursor-pointer">
-                                        Post Review
-                                    </button>
-                                </div>
-                            </div>
-                        </div>
-                    </form>
-                </div>
-            <% } else { %>
-                <!-- Message shown to buyers who haven't bought this item yet -->
-                <div class="bg-gray-50 rounded-2xl border border-gray-200 p-6 shadow-sm flex flex-wrap items-center justify-between gap-4">
-                    <div>
-                        <h3 class="text-lg font-bold text-gray-800">Want to share your experience?</h3>
-                        <p class="text-gray-600 text-sm">You can only review products you have purchased and received.</p>
-                    </div>
-                    <div class="shrink-0 bg-gray-200 text-gray-500 font-bold px-6 py-2.5 rounded-lg shadow-sm cursor-not-allowed">
-                        <i class="fa-solid fa-lock mr-2"></i> Review Locked
-                    </div>
-                </div>
-            <% } %>
-        <% } else if (!currUser && product.reviews && product.reviews.length > 0) { %>
-            <div class="bg-gray-50 rounded-2xl border border-gray-200 p-6 shadow-sm flex flex-col sm:flex-row items-center justify-between gap-4">
-                <div>
-                    <h3 class="text-lg font-bold text-gray-800">Want to share your experience?</h3>
-                    <p class="text-gray-600 text-sm">Please log in to leave a review for this product.</p>
-                </div>
-                <a href="/api/auth/login" class="shrink-0 bg-indigo-600 hover:bg-indigo-700 text-white font-bold px-6 py-2.5 rounded-lg shadow-sm transition-all text-center">
-                    Log In to Review
-                </a>
-            </div>
+        <small class="<%= product.stock<=5?'warning':'' %>"><%= product.stock>5?'In stock':product.stock>0?'Only '+product.stock+' left':'Sold out' %></small>
+      </div>
+      <% if (variants.length) { %>
+        <nav aria-label="Product variants">
+          <p class="option-label">Option · <%= product.variantLabel || product.title %></p>
+          <div class="work-actions">
+          <% for(const v of variants){ %>
+            <a href="/api/products/<%= v._id %>" class="variant-choice" <%- String(v._id)===String(product._id)?'aria-current="page"':'' %>>
+              <%= v.variantLabel || v.title %><%= v.stock?'':' · Sold out' %>
+            </a>
+          <% } %>
+          </div>
+        </nav>
+      <% } %>
+      <% if (buyer && product.stock) { %>
+        <form action="/api/cart/<%= product._id %>" method="post" class="purchase">
+          <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+          <label>Quantity
+            <select name="quantity">
+              <% for(let n=1;n<=Math.min(10,product.stock);n++) { %><option><%= n %></option><% } %>
+            </select>
+          </label>
+          <button class="control"><i class="fa-solid fa-bag-shopping" aria-hidden="true"></i> Add to cart</button>
+          <button class="control accent" formaction="/api/payment/buy/<%= product._id %>">Buy now</button>
+        </form>
+      <% } else if(!currUser) { %>
+        <a class="control" href="<%= login %>"><%= product.stock?'Sign in to shop':'Sign in to save this item' %> <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></a>
+      <% } else if(owner || admin) { %>
+        <div class="work-actions">
+          <a class="control" href="/api/<%= currUser.role %>/products/<%= product._id %>/edit">Edit product</a>
+          <a class="control secondary" href="/api/<%= currUser.role %>/products">Manage listings</a>
+        </div>
+      <% } %>
+      <% if(shopping) { %>
+        <div class="work-actions minor-actions">
+        <% if (buyer) { %>
+          <form action="/api/wishlist/<%= product._id %>" method="post">
+            <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+            <button class="text-action"><i class="fa-regular fa-heart" aria-hidden="true"></i> Save to wishlist</button>
+          </form>
         <% } %>
-
-        <!-- Existing Reviews List (Keep your current review loop code below this) -->
-
-        <!-- Existing Reviews List -->
-        <% if (product.reviews && product.reviews.length > 0) { %>
-            <div>
-                <h2 class="text-2xl font-bold text-gray-800 mb-6 flex items-center gap-2">
-                    <i class="fa-solid fa-star text-yellow-400"></i> Customer Reviews (<%= product.reviews.length %>)
-                </h2>
-
-                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    <% for (let review of product.reviews) { %>
-                        <div class="bg-white p-5 border border-gray-200 rounded-xl shadow-sm flex flex-col justify-between space-y-3 hover:shadow-md transition-shadow">
-                            <div class="flex items-start gap-3">
-                                <img src="/placeholder.svg"
-                                     class="w-10 h-10 rounded-full border border-gray-200 object-cover"
-                                     alt="User Avatar">
-                                <div class="flex-1 min-w-0">
-                                    <h4 class="font-bold text-gray-900 text-sm truncate">
-                                        <%= review.user?.username || 'Anonymous Buyer' %>
-                                    </h4>
-                                    <p class="starability-result scale-75 origin-left mt-0.5" data-rating="<%= review.rating %>"></p>
-                                </div>
-                            </div>
-
-                            <p class="text-gray-600 text-sm leading-relaxed">
-                                "<%= review.comment %>"
-                            </p>
-
-                            <% if (currUser && (String(currUser._id) === String(review.user?._id || review.user) || String(currUser._id) === String(product.owner?._id || product.owner) || currUser.role === 'admin')) { %>
-                                <div class="flex justify-end pt-3 border-t border-gray-50 mt-2">
-                                    <form action="/api/products/<%= product._id %>/review/<%= review._id %>?_method=DELETE" method="POST" data-confirm="Remove this review?">
-                                      <input type="hidden" name="_csrf" value="<%= csrfToken %>">
-                                        <button type="submit" class="text-xs text-red-500 hover:text-white hover:bg-red-500 px-3 py-1.5 rounded-md font-semibold flex items-center gap-1.5 transition-colors cursor-pointer">
-                                            <i class="fa-solid fa-trash-can"></i> Delete
-                                        </button>
-                                    </form>
-                                </div>
-                            <% } %>
-                        </div>
-                    <% } %>
-                </div>
-            </div>
+        <% if(isInComparison){ %>
+          <a class="text-action" href="/api/products/compare">View comparison →</a>
         <% } else { %>
-            <div class="text-center py-10 bg-gray-50 rounded-2xl border border-dashed border-gray-300">
-                <i class="fa-regular fa-comment-dots text-4xl text-gray-300 mb-3"></i>
-                <% if (currUser && (currUser.role !== 'buyer' || !hasPurchased)) { %>
-                    <p class="text-gray-500 font-medium">No reviews yet for this product.</p>
-                <% } else { %>
-                    <p class="text-gray-500 font-medium mb-4">No reviews yet. Verified buyers can share their experience here.</p>
-                    <% if (!currUser) { %>
-                        <a href="/api/auth/login" class="inline-flex items-center gap-2 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-bold px-5 py-2.5 rounded-xl border border-indigo-200 transition-colors">
-                            <i class="fa-solid fa-arrow-right-to-bracket"></i> Sign in as a buyer
-                        </a>
-                    <% } %>
-                <% } %>
-            </div>
+          <form action="/api/products/compare/<%= product._id %>" method="post">
+            <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+            <button class="text-action"><i class="fa-solid fa-scale-balanced" aria-hidden="true"></i> Compare</button>
+          </form>
         <% } %>
-
-    </div>
-
-    <!-- Related Products Section -->
-    <% if (typeof relatedProducts !== 'undefined' && relatedProducts && relatedProducts.length > 0) { %>
-        <div class="mt-16 pt-10 border-t border-gray-200">
-            <div class="flex items-center justify-between mb-8">
-                <div>
-                    <h2 class="text-2xl font-extrabold text-gray-900 tracking-tight">Related Products</h2>
-                    <p class="text-sm text-gray-500 mt-1">More items from the <span class="font-semibold text-gray-700"><%= product.category %></span> category</p>
-                </div>
-                <a href="/api/products?category=<%= encodeURIComponent(product.category) %>" class="text-sm font-bold text-indigo-600 hover:text-indigo-700 transition">
-                    View All &rarr;
-                </a>
-            </div>
-
-            <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-6">
-                <% for (let relProduct of relatedProducts) { %>
-                    <div class="group bg-white rounded-2xl p-4 shadow-xs hover:shadow-lg transition-all border border-gray-100 flex flex-col justify-between">
-                        <a href="/api/products/<%= relProduct._id %>" class="block aspect-square w-full bg-gray-50 rounded-xl overflow-hidden mb-3 p-3 flex items-center justify-center">
-                            <img src="<%= (relProduct.image && relProduct.image.length > 0 && relProduct.image[0].url) ? relProduct.image[0].url : '/placeholder.svg' %>"
-                                 alt="<%= relProduct.title %>"
-                                 class="max-w-full max-h-full object-contain mix-blend-multiply group-hover:scale-105 transition-transform duration-300">
-                        </a>
-                        <div>
-                            <span class="text-[10px] font-bold tracking-wider text-indigo-600 uppercase"><%= relProduct.category || 'General' %></span>
-                            <a href="/api/products/<%= relProduct._id %>" class="block">
-                                <h4 class="text-sm font-bold text-gray-900 line-clamp-1 group-hover:text-indigo-600 transition-colors mt-0.5"><%= relProduct.title %></h4>
-                            </a>
-                            <% if (relProduct.averageRating > 0) { %>
-                                <div class="flex items-center gap-1 my-1 text-xs text-amber-500 font-bold">
-                                    <i class="fa-solid fa-star text-[10px]"></i>
-                                    <span><%= relProduct.averageRating.toFixed(1) %></span>
-                                </div>
-                            <% } %>
-                            <div class="mt-3 flex items-center justify-between">
-                                <span class="text-sm font-black text-gray-900">&#8377;<%= (relProduct.discountPrice ?? relProduct.price ?? 0).toLocaleString('en-IN') %></span>
-                                <a href="/api/products/<%= relProduct._id %>" class="text-xs font-bold text-indigo-600 hover:text-indigo-700">View &rarr;</a>
-                            </div>
-                        </div>
-                    </div>
-                <% } %>
-            </div>
         </div>
+      <% } %>
+      <% if(product.description) { %>
+        <section class="description"><h2>Product details</h2><p><%= product.description %></p></section>
+      <% } %>
+    </section>
+  </div>
+  <section id="reviews" class="reviews surface">
+    <header class="work-heading">
+      <h2>Customer reviews (<%= reviews.length %>)</h2>
+      <% if(!currUser){ %><a class="text-action" href="<%= login %>">Sign in to review</a><% } %>
+    </header>
+    <% if(hasPurchased && !written){ %>
+      <form class="work-form" action="/api/products/<%= product._id %>/review" method="post">
+        <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+        <label>Rate your purchase
+          <select name="review[rating]" required><option value="">Choose a rating</option>
+          <% for(let n=5;n>0;n--){ %><option value="<%= n %>"><%= n %> star<%= n===1?'':'s' %></option><% } %></select>
+        </label>
+        <label>Your review<textarea name="review[comment]" rows="3" required maxlength="1500" placeholder="What worked well? What could be better?"></textarea></label>
+        <button class="control">Post review</button>
+      </form>
+    <% } else if (!reviews.length) { %>
+      <p class="work-caption">Buyers can rate this product after delivery.</p>
     <% } %>
-
-    <!-- Recently Viewed Products Section -->
-    <% if (typeof recentlyViewedProducts !== 'undefined' && recentlyViewedProducts && recentlyViewedProducts.length > 0) { %>
-        <div class="mt-14 pt-10 border-t border-gray-200">
-            <div class="mb-6">
-                <h2 class="text-xl font-extrabold text-gray-900 tracking-tight">Recently Viewed</h2>
-                <p class="text-xs sm:text-sm text-gray-500 mt-0.5">Products you explored recently</p>
-            </div>
-
-            <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-6 gap-4">
-                <% for (let rvp of recentlyViewedProducts) { %>
-                    <div class="group bg-white rounded-xl p-3 shadow-2xs hover:shadow-md transition-all border border-gray-100 flex flex-col justify-between">
-                        <a href="/api/products/<%= rvp._id %>" class="block aspect-square w-full bg-gray-50 rounded-lg overflow-hidden mb-2 p-2 flex items-center justify-center">
-                            <img src="<%= (rvp.image && rvp.image.length > 0 && rvp.image[0].url) ? rvp.image[0].url : '/placeholder.svg' %>"
-                                 alt="<%= rvp.title %>"
-                                 class="max-w-full max-h-full object-contain mix-blend-multiply group-hover:scale-105 transition-transform duration-300">
-                        </a>
-                        <div>
-                            <a href="/api/products/<%= rvp._id %>" class="block">
-                                <h5 class="text-xs font-bold text-gray-800 line-clamp-1 group-hover:text-indigo-600 transition-colors"><%= rvp.title %></h5>
-                            </a>
-                            <span class="text-xs font-black text-gray-900 mt-1 block">&#8377;<%= (rvp.discountPrice ?? rvp.price ?? 0).toLocaleString('en-IN') %></span>
-                        </div>
-                    </div>
-                <% } %>
-            </div>
+    <% for(const review of reviews){ %>
+      <article>
+        <div class="work-heading">
+          <p><strong><%= review.user?.name || review.user?.username || "Shopper" %></strong>
+            <small><%= review.createdAt?.toLocaleDateString("en-IN",{day:"numeric",month:"short",year:"numeric"}) %></small>
+          </p>
+          <span class="product-rating" aria-label="<%= review.rating %> out of 5"><span>★</span> <%= review.rating %>/5</span>
         </div>
+        <p><%= review.comment %></p>
+        <% if(admin || owner || (buyer && String(currUser._id)===String(review.user?._id))){ %>
+          <form action="/api/products/<%= product._id %>/review/<%= review._id %>?_method=DELETE" method="post" data-confirm="Permanently remove this review?">
+            <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+            <button class="text-action destructive">Remove review</button>
+          </form>
+        <% } %>
+      </article>
     <% } %>
-</div>
-
-<script>
-  function changeMainImage(imgUrl, btnElement) {
-      const mainImg = document.getElementById('mainProductImg');
-      if (mainImg) {
-          mainImg.src = imgUrl;
-      }
-      
-      document.querySelectorAll('.thumb-btn').forEach(btn => {
-          btn.classList.remove('border-indigo-600');
-          btn.classList.add('border-gray-200');
-      });
-      btnElement.classList.remove('border-gray-200');
-      btnElement.classList.add('border-indigo-600');
-  }
-
-  let currentQty = 1;
-  const maxStock = <%= Math.min(10, (product.stock || 1)) %>;
-
-  function updateDetailQty(delta) {
-      currentQty = Math.max(1, Math.min(maxStock, currentQty + delta));
-      const display = document.getElementById("qtyDisplay");
-      const cartInput = document.getElementById("cartFormQty");
-      const buyNowInput = document.getElementById("buyNowFormQty");
-      for (const [id, disabled] of [["qtyMinusBtn", currentQty <= 1], ["qtyPlusBtn", currentQty >= maxStock]]) {
-          const button = document.getElementById(id);
-          if (button) button.disabled = disabled;
-      }
-      if (display) display.textContent = currentQty;
-      if (cartInput) cartInput.value = currentQty;
-      if (buyNowInput) buyNowInput.value = currentQty;
-  }
-  updateDetailQty(0);
-</script>
+  </section>
+  <% for(const [title,items,href] of [["You may also like",relatedProducts,category],["Recently viewed",recentlyViewedProducts,"/api/products/recent"]]){
+    if(!items.length) continue; %>
+    <section class="catalog detail-picks">
+      <header class="work-heading"><h2><%= title %></h2><a class="text-action" href="<%= href %>">View all →</a></header>
+      <div class="product-grid"><% for(const row of items){ %><%- include("tile",{product:row,buyer,eager:false}) %><% } %></div>
+    </section>
+  <% } %>
+</main>
+<script src="/js/product.js" defer></script>

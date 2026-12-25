@@ -34,3 +34,8 @@ Continue in the same ShopKart workspace and chat. Read this log, the attached ta
 - Next work covers product details and reviews, saved addresses, checkout and order tracking, seller validation, scoped coupons, analytics, admin actions, notifications and remaining hardening. Real Google and media calls stay disabled.
 
 - Edge passed 264/264 layouts and the seller confirmation, dismissal, archive, history lock and restore interaction on a 375 px phone. Visually reviewed updated cart at 320 and inventory at 430.
+
+## 2026-12-25 16:49 UTC · browse and reviews
+
+- Remote branch verified at `2b4ef9ce669fff5d47076779a38f0b778451ba0d` with main unchanged. Reworked product detail, gallery, recent items and two-column comparison. Updated product and login controllers, finishLogin, recommendation state and styles. Preserved bounded guest activity across session renewal for buyers. Added services/reviews.js and routed storefront and admin review moderation through it. Require the actual listing-review pair and a delivered purchase for submissions. Ratings, reviews and moderation history update transactionally.
+- Added tests/buyer.integration.js and extended the integration script. Rebuilt CSS. `npm run test:integration` passed 31/31. Edge checked 48 layouts across eight pages. Reviewed desktop detail and phone comparison and detail screenshots. Next are buyer addresses, checkout, orders and shipments, followed by seller/admin, discounts, inbox, hardening and documentation.

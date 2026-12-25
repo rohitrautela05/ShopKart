@@ -784,26 +784,8 @@ module.exports.deleteReview = asyncWrapper(async (req, res) => {
         return res.redirect("/api/admin/reviews");
     }
 
-    const review = await Review.findById(id);
-    if (!review) {
-        req.flash("error", "Review not found.");
-        return res.redirect("/api/admin/reviews");
-    }
-
-    // Pull from Product.reviews
-    await require("../services/database").transact(async session => {
-        const product = await Product.findOne({reviews:id}).session(session);
-        await Review.deleteOne({_id:id},{session});
-        if (product) {
-            const kept = await Review.find({_id:{$in:product.reviews}}).select("rating").session(session);
-            product.reviews = kept.map(r=>r._id);
-            product.reviewCount = kept.length;
-            product.averageRating = kept.length ? +(kept.reduce((n,r)=>n+r.rating,0)/kept.length).toFixed(1) : 0;
-            await product.save({session});
-        }
-    });
-
-    req.flash("success", "Review removed successfully.");
+    const removed = await require("../services/reviews").remove(null,id,req.session.user);
+    req.flash(removed?"success":"error",removed ? "Review removed." : "Review not found.");
     return res.redirect("/api/admin/reviews");
 });
 

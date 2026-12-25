@@ -1,10 +1,5 @@
-const cloudinary = require('cloudinary').v2;
 const Product = require("../models/Product");
 const Order = require("../models/Order");
-const Cart = require("../models/Cart");
-const Wishlist = require("../models/Wishlist");
-const Review = require("../models/Reviews");
-const { Seller } = require("../models/User");
 const { asyncWrapper } = require("../utility/wrapAsync.js");
 const recommendations = require("../utility/recommendations");
 
@@ -112,7 +107,8 @@ module.exports.allProducts = asyncWrapper(async (req, res) => {
     // Construct URL query parameters string excluding 'page' to preserve all filters during pagination
     const queryParams = { ...req.query };
     delete queryParams.page;
-    delete queryParams.limit;
+    if (limit !== 12) queryParams.limit = limit;
+    else delete queryParams.limit;
 
     const searchParams = new URLSearchParams();
     for (const [key, val] of Object.entries(queryParams)) {
@@ -163,7 +159,7 @@ module.exports.showProduct = asyncWrapper(async (req, res) => {
     }
 
     let product = await Product.findOne({_id:id, archivedAt:null}).populate("owner", "name username").populate({
-        path: "reviews", 
+        path: "reviews", options:{sort:{createdAt:-1}},
         populate: {
             path: "user",
             select: "name username"
@@ -205,7 +201,7 @@ module.exports.showProduct = asyncWrapper(async (req, res) => {
         product,
         hasPurchased,
         relatedProducts: relatedProducts || [],
-        recentlyViewedProducts: recentlyViewedProducts || [],
+        recentlyViewedProducts: recentlyViewedProducts.filter(row=>!relatedProducts.some(p=>String(p._id)===String(row._id))).slice(0,4),
         isInComparison
     });
 });

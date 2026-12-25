@@ -238,6 +238,7 @@ async function addToComparison(req, productId) {
         req.session.comparison = [];
     }
 
+    if (req.session.comparison.length) await getComparisonProducts(req);
     if (req.session.comparison.includes(idStr)) {
         return {
             success: true,
