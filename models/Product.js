@@ -2,6 +2,10 @@ const mongoose = require("mongoose");
 const { Schema, model } = mongoose;
 
 const productSchema = new Schema({
+    // Queries for null include existing listings where the field is absent.
+    archivedAt: { type:Date, default:null },
+    archivedByAdmin: { type:Boolean, default:false },
+    referenceVersion: { type:Number, select:false },
     unitCost: { type:Number, min:0, select:false },
     movements: { type:[{ at:Date, reason:String, change:Number }], select:false, default:undefined },
     sku: { type: String, trim:true, maxlength:64, set: v => v?.trim() || undefined },
@@ -93,6 +97,8 @@ productSchema.pre("save", function (next) {
 
 productSchema.index({owner:1, sku:1}, {unique:true, partialFilterExpression:{sku:{$type:"string"}}});
 productSchema.index({owner:1, variantGroup:1});
+productSchema.index({owner:1, archivedAt:1, createdAt:-1});
+productSchema.index({archivedAt:1, createdAt:-1, _id:1});
 
 // Database Indexes
 // 1. Speeds up seller queries: Product.find({ owner: sellerId })

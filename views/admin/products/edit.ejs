@@ -1,5 +1,5 @@
 <% layout("admin/partials/shell") %>
-<%- include("../partials/title",{title:"Edit product",subtitle:"Listed by "+ui.name(product.owner),target:"/api/products/"+product._id,symbol:"arrow-up-right-from-square",actionLabel:"View product"}) %>
+<%- include("../partials/title",{title:"Edit product",subtitle:"Listed by "+ui.name(product.owner),target:product.archivedAt?"/api/admin/products?status=archived":"/api/products/"+product._id,symbol:"arrow-up-right-from-square",actionLabel:product.archivedAt?"View archives":"View product"}) %>
 <form method="post" enctype="multipart/form-data" class="panel editor" action="/api/admin/products/<%= product._id %>?_method=PUT&_csrf=<%= encodeURIComponent(csrfToken) %>">
   <input type="hidden" name="_csrf" value="<%= csrfToken %>">
   <input type="hidden" name="initialStock" value="<%= product.stock %>">

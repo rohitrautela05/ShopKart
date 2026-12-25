@@ -1,0 +1,22 @@
+<%
+const management = admin ? "/api/admin/products/" : "/api/seller/products/";
+const path = management + row._id;
+const restore = !!row.archivedAt;
+const locked = !admin && row.archivedByAdmin;
+const message = restore ? "Restore this listing to the store with its current stock and price?"
+    : "Archive this listing? It will be hidden from shoppers. Stock, orders and reviews will be kept.";
+%>
+<a class="<%= admin?'btn':'control secondary' %>" href="<%= path %>/edit">Edit</a>
+<% if (locked) { %><small>Archived by an administrator</small>
+<% } else { %>
+  <form action="<%= path %>/<%= restore?'restore':'archive' %>" method="post" data-confirm="<%= message %>">
+    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+    <button class="<%= admin?'btn':'control secondary' %>"><%= restore?'Restore':'Archive' %></button>
+  </form>
+  <% if (restore && row.unused) { %>
+    <form action="<%= admin?path:'/api/products/'+row._id %>?_method=DELETE" method="post" data-confirm="Permanently delete <%= row.title %> and its photos? This cannot be undone.">
+      <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+      <button class="<%= admin?'danger':'control danger' %>">Delete permanently</button>
+    </form>
+  <% } %>
+<% } %>

@@ -15,6 +15,7 @@ function parseListings(csv) {
 }
 
 async function notifyRestock(product) {
+    if (product.archivedAt || product.stock < 1) return;
     const users = await Wishlist.distinct("user", {items:product._id});
     await notifications.createNotifications(users.map(recipient => ({
         recipient, type:"BACK_IN_STOCK", title:"Back in stock",
@@ -23,14 +24,22 @@ async function notifyRestock(product) {
     })));
 }
 
+let revision = 0;
+function invalidateCategories() {
+    revision++;
+    refreshAt = 0;
+}
 let categories;
 let refreshAt = 0;
 async function listCategories() {
     if (Date.now() >= refreshAt) {
-        categories = await Product.distinct("category");
+        const before = revision;
+        const names = await Product.distinct("category",{archivedAt:null});
+        if (revision !== before) return listCategories();
+        categories = names;
         refreshAt = Date.now() + 30000;
     }
     return categories;
 }
 
-module.exports = { parseListings, notifyRestock, listCategories };
+module.exports = { parseListings, notifyRestock, listCategories, invalidateCategories };

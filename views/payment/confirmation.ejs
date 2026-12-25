@@ -111,12 +111,12 @@
                 <!-- Product Info -->
                 <div class="flex-1 min-w-0">
                   <h3 class="font-bold text-gray-900 text-sm sm:text-base truncate">
-                    <% if (item.product && item.product._id) { %>
+                    <% if (item.product?._id && !item.product.archivedAt) { %>
                       <a href="/api/products/<%= item.product._id %>" class="hover:text-indigo-600 transition-colors">
-                        <%= item.product.title %>
+                        <%= item.title || item.product.title %>
                       </a>
                     <% } else { %>
-                      Product Item
+                      <%= item.title || item.product?.title || "Unavailable product" %>
                     <% } %>
                   </h3>
                   <div class="text-xs text-gray-500 mt-1 flex items-center gap-3">

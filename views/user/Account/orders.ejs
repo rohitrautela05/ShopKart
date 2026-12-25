@@ -94,9 +94,9 @@
                                 <!-- Product Details -->
                                 <div class="flex-1 space-y-2 min-w-0">
                                     <h2 class="text-base sm:text-lg font-bold text-gray-900 truncate">
-                                        <a href="/api/products/<%= item.product?._id %>" class="hover:text-blue-600 transition-colors">
-                                            <%= item.product?.title || 'Product Removed By Seller' %>
-                                        </a>
+                                        <% if(item.product && !item.product.archivedAt) { %>
+                                          <a href="/api/products/<%= item.product._id %>"><%= item.title || item.product.title %></a>
+                                        <% } else { %><%= item.title || item.product?.title || "Unavailable product" %><% } %>
                                     </h2>
 
                                     <p class="text-xs font-bold tracking-widest text-blue-600 uppercase">

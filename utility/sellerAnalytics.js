@@ -503,7 +503,7 @@ async function getSellerInventoryStats(sellerId) {
     const sellerObjId = new mongoose.Types.ObjectId(sellerId);
 
     const agg = await Product.aggregate([
-        { $match: { owner: sellerObjId } },
+        { $match: { owner: sellerObjId, archivedAt:null } },
         {
             $group: {
                 _id: null,
@@ -551,7 +551,7 @@ async function getSellerProductPerformance(sellerId, { startDate, endDate, daysI
     const sellerObjId = new mongoose.Types.ObjectId(sellerId);
 
     // Build filter for seller's products
-    const productFilter = { owner: sellerObjId };
+    const productFilter = { owner: sellerObjId, archivedAt:null };
 
     if (search && typeof search === "string" && search.trim()) {
         const safeSearch = search.trim().replace(/[-[\]{}()*+?.,\\^$|#\s]/g, "\\$&");

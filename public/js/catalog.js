@@ -23,6 +23,7 @@ function showFilters() {
 document.getElementById("reset-filters").addEventListener("click", reset);
 toggle.addEventListener("click", showFilters);
 sheet.addEventListener("close", () => {
+    if (sheet.open) return;
     toggle.setAttribute("aria-expanded", "false");
     controls.forEach((field,i) => {
         if (field.type === "checkbox") field.checked = previous[i][1];

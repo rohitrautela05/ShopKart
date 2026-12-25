@@ -1,243 +1,90 @@
-<% layout("./boilerplate/boilerplate.ejs") -%>
-
-<div class="container mx-auto px-4 py-6 sm:p-6 max-w-6xl min-h-screen">
-  <h1 class="text-2xl sm:text-3xl font-bold text-gray-800 mb-6 flex items-center gap-3">
-    <i class="fa-solid fa-cart-shopping text-blue-600"></i> Shopping Cart
-  </h1>
-
-  <%
-    const validItems = buyer.cart?.items || [];
-    const originalTotal = pricing.originalTotal || 0;
-    const finalTotal = pricing.finalTotal || 0;
-    const totalDiscount = pricing.productDiscountTotal || 0;
-    const totalItemCount = validItems.reduce((n, item) => n + item.quantity, 0);
-    const hasOutOfStock = validItems.some(i => !i.product || i.quantity > i.product.stock);
-    const prices = new Map((pricing.items || []).map(line => [String(line.productId), line.effectivePrice]));
-  %>
-
-  <% if (typeof buyer === 'undefined' || !buyer || !buyer.cart || validItems.length === 0) { %>
-
-    <!-- Empty State -->
-    <div class="text-center py-16 bg-white rounded-xl shadow-sm border border-gray-100 max-w-2xl mx-auto">
-      <div class="inline-flex items-center justify-center w-16 h-16 rounded-full bg-blue-50 text-blue-500 mb-4">
-        <i class="fa-solid fa-cart-flatbed text-2xl"></i>
-      </div>
-      <h2 class="text-2xl font-bold text-gray-700">Your cart is empty</h2>
-      <p class="text-gray-500 mt-2">Looks like you haven't added anything to your cart yet.</p>
-      <a href="/api/products" class="mt-6 inline-block bg-blue-600 hover:bg-blue-700 text-white font-medium px-6 py-2.5 rounded-lg shadow-sm transition-colors">
-        Start Shopping
-      </a>
-    </div>
-
+<% layout("./boilerplate/boilerplate.ejs")
+const lines = buyer.cart?.items || [];
+const blocked = lines.some(i => !i.product || i.product.archivedAt || i.quantity > Math.min(10,i.product.stock));
+const money = amount => "₹" + amount.toLocaleString("en-IN", {maximumFractionDigits:2});
+const prices = new Map(pricing.items.map(line => [String(line.productId), line]));
+%>
+<main class="workspace">
+  <header class="work-heading">
+    <h1>Shopping cart</h1>
+    <% if (lines.length) { %>
+      <form method="post" action="/api/cart/clear?_method=DELETE" data-confirm="Remove all items from your cart?">
+        <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+        <button class="text-action destructive">Clear cart</button>
+      </form>
+    <% } %>
+  </header>
+  <% if (!lines.length) { %>
+    <section class="empty-state"><i class="fa-solid fa-bag-shopping"></i><h2>Your cart is empty</h2>
+      <p>Explore the store or move a saved product from your wishlist.</p>
+      <a class="control" href="/api/products">Shop products</a> <a class="control secondary" href="/api/wishlist">My wishlist</a>
+    </section>
   <% } else { %>
-
-    <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
-      
-      <!-- Cart Items List (2 Columns on Large Screens) -->
-      <div class="lg:col-span-2 space-y-4">
-        
-        <!-- Action Bar -->
-        <div class="flex justify-between items-center pb-2 border-b border-gray-200">
-          <span class="text-sm text-gray-500 font-medium">
-            <%= totalItemCount %> <%= totalItemCount === 1 ? 'Item' : 'Items' %> in Cart
-          </span>
-          <form action="/api/cart/clear?_method=DELETE" method="POST" data-confirm="Remove all items from your cart?">
-            <input type="hidden" name="_csrf" value="<%= typeof csrfToken !== 'undefined' ? csrfToken : '' %>">
-            <button type="submit" class="text-xs sm:text-sm text-red-500 hover:text-red-700 font-medium flex items-center gap-1.5 transition-colors cursor-pointer">
-              <i class="fa-solid fa-trash-arrow-up"></i> Clear Cart
-            </button>
-          </form>
-        </div>
-
-        <div class="bg-white rounded-xl shadow-sm border border-gray-200 divide-y divide-gray-100 overflow-hidden">
-          <% for (let item of validItems) { 
-              let prod = item.product || item;
-              let qty = item.quantity || 1;
-              let itemId = item._id || prod._id;
-              let isOutOfStock = prod.stock === 0;
-              let isOverStock = qty > prod.stock;
-          %>
-
-            <!-- Product Card -->
-            <div class="cart-line flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 p-4 sm:p-5 hover:bg-gray-50 transition-colors">
-
-              <!-- Thumbnail with Safe Fallback -->
-              <div class="w-20 h-20 sm:w-24 sm:h-24 shrink-0 rounded-xl overflow-hidden border border-gray-200 bg-white flex items-center justify-center">
-                <img loading="lazy" decoding="async"
-                  src="<%= (prod.image && prod.image.length > 0 && prod.image[0].url) ? prod.image[0].url : '/placeholder.svg' %>"
-                  alt="<%= prod.title || 'Product' %>"
-                  class="w-full h-full object-contain p-1"
-                >
-              </div>
-
-              <!-- Product Info -->
-              <div class="cart-text flex-1 min-w-0 pr-2">
-                <h3 class="text-base font-semibold text-gray-800 hover:text-blue-600 transition-colors">
-                  <a href="/api/products/<%= prod._id %>">
-                    <%= prod.title %>
-                  </a>
-                </h3>
-
-                <div class="mt-1 flex items-center gap-2">
-                  <% if (isOutOfStock) { %>
-                    <span class="inline-flex items-center text-xs font-semibold text-red-600 bg-red-50 px-2 py-0.5 rounded">
-                      Out of Stock
-                    </span>
-                  <% } else if (isOverStock) { %>
-                    <span class="inline-flex items-center text-xs font-semibold text-amber-600 bg-amber-50 px-2 py-0.5 rounded">
-                      Only <%= prod.stock %> in stock (requested <%= qty %>)
-                    </span>
-                  <% } else if (prod.stock < 5) { %>
-                    <span class="inline-flex items-center text-xs font-medium text-amber-600 bg-amber-50 px-2 py-0.5 rounded">
-                      Only <%= prod.stock %> left
-                    </span>
-                  <% } else { %>
-                    <span class="inline-flex items-center text-xs font-medium text-green-600 bg-green-50 px-2 py-0.5 rounded">
-                      In Stock
-                    </span>
-                  <% } %>
-                </div>
-
-                <!-- Quantity Controls (+ / -) -->
-                <div class="cart-actions mt-3 flex flex-wrap items-center gap-3">
-                  <div class="inline-flex items-center border border-gray-300 rounded-lg bg-white overflow-hidden shadow-2xs">
-                    <!-- Decrease button -->
-                    <form action="/api/cart/<%= itemId %>/quantity" method="POST" class="m-0 p-0 inline">
-                      <input type="hidden" name="_csrf" value="<%= typeof csrfToken !== 'undefined' ? csrfToken : '' %>">
-                      <input type="hidden" name="action" value="decrease">
-                      <button 
-                        type="submit" 
-                        class="w-10 h-10 flex items-center justify-center text-gray-600 hover:bg-gray-100 disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
-                        <%= qty <= 1 ? 'disabled' : '' %>
-                        title="Decrease quantity"
-                      >
-                        <i class="fa-solid fa-minus text-xs"></i>
-                      </button>
-                    </form>
-
-                    <!-- Quantity Display -->
-                    <span class="w-10 text-center font-bold text-sm text-gray-800 select-none">
-                      <%= qty %>
-                    </span>
-
-                    <!-- Increase button -->
-                    <form action="/api/cart/<%= itemId %>/quantity" method="POST" class="m-0 p-0 inline">
-                      <input type="hidden" name="_csrf" value="<%= typeof csrfToken !== 'undefined' ? csrfToken : '' %>">
-                      <input type="hidden" name="action" value="increase">
-                      <button 
-                        type="submit" 
-                        class="w-10 h-10 flex items-center justify-center text-gray-600 hover:bg-gray-100 disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
-                        <%= qty >= prod.stock ? 'disabled' : '' %>
-                        title="Increase quantity"
-                      >
-                        <i class="fa-solid fa-plus text-xs"></i>
-                      </button>
-                    </form>
-                  </div>
-
-                  <form method="post" action="/api/cart/<%= itemId %>/save">
-                    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
-                    <button class="text-blue-700 font-semibold text-sm py-2">Save for later</button>
-                  </form>
-                  <!-- Remove Action -->
-                  <form action="/api/cart/<%= itemId %>?_method=DELETE" method="POST" class="m-0 inline">
-                    <input type="hidden" name="_csrf" value="<%= typeof csrfToken !== 'undefined' ? csrfToken : '' %>">
-                    <button 
-                      type="submit" 
-                      class="text-xs font-medium text-gray-500 hover:text-red-600 flex items-center gap-1 transition-colors cursor-pointer"
-                      title="Remove item"
-                    >
-                      <i class="fa-solid fa-trash-can"></i>
-                      <span>Remove</span>
-                    </button>
-                  </form>
-                </div>
-              </div>
-
-              <!-- Item Price Breakdown -->
-              <div class="cart-amount text-right shrink-0 mt-2 sm:mt-0">
-                <% const unitEff = prices.get(String(prod._id)) ?? prod.price; %>
-                <div class="text-lg font-bold text-emerald-600">
-                  ₹<%= (unitEff * qty).toLocaleString('en-IN') %>
-                </div>
-                <% if (qty > 1) { %>
-                  <div class="text-xs text-gray-400">
-                    ₹<%= unitEff.toLocaleString('en-IN') %> each
-                  </div>
-                <% } %>
-                <% if (prod.discountPercentage > 0 && prod.discountPrice != null) { %>
-                  <div class="text-xs text-gray-400 line-through">
-                    ₹<%= ((prod.price || 0) * qty).toLocaleString('en-IN') %>
-                  </div>
-                <% } %>
-              </div>
-
-            </div>
-
-          <% } %>
-        </div>
-
-      </div>
-
-      <!-- Order Summary Sidebar -->
-      <div class="lg:col-span-1">
-        <div class="bg-white rounded-xl shadow-sm border border-gray-200 p-6 sticky top-6 space-y-4">
-          <h2 class="text-lg font-bold text-gray-800 border-b border-gray-100 pb-3">Order Summary</h2>
-
-          <!-- Subtotal / MRP -->
-          <div class="flex justify-between text-sm text-gray-600">
-            <span>Items Subtotal (<%= totalItemCount %> <%= totalItemCount === 1 ? 'unit' : 'units' %>)</span>
-            <span class="font-medium text-gray-900">₹<%= originalTotal.toLocaleString('en-IN') %></span>
+  <div class="basket-layout">
+    <section class="surface" aria-label="Cart items">
+      <% for (const line of lines) {
+        const p = line.product;
+        const unavailable = !p || p.archivedAt;
+        const max = unavailable ? 0 : Math.min(10,p.stock);
+        const amount = p && prices.get(String(p._id));
+        const path = "/api/cart/" + line._id;
+      %>
+        <article class="basket-row">
+          <img src="<%= p?.image?.[0]?.url || '/placeholder.svg' %>" alt="">
+          <div>
+            <h2><% if (unavailable) { %><%= p?.title || "Unavailable product" %>
+              <% } else { %><a href="/api/products/<%= p._id %>"><%= p.title %></a><% } %></h2>
+            <% if (p?.variantLabel) { %><small><%= p.variantLabel %></small><% } %>
+            <% if (unavailable) { %><p class="warning">No longer available. Remove to continue.</p>
+            <% } else if (!max) { %><p class="warning">Out of stock</p>
+            <% } else if (line.quantity > max) { %><p class="warning">Reduce to <%= max %> or fewer.</p>
+            <% } else if (p.stock <= 5) { %><small>Only <%= p.stock %> left</small><% } %>
           </div>
-
-          <!-- Total Discount -->
-          <% if (totalDiscount > 0) { %>
-            <div class="flex justify-between text-sm text-emerald-600">
-              <span>Product savings</span>
-              <span class="font-medium">- ₹<%= totalDiscount.toLocaleString('en-IN') %></span>
-            </div>
-          <% } %>
-
-          <!-- Delivery -->
-          <div class="flex justify-between text-sm text-gray-600">
-            <span>Delivery Charges</span>
-            <span class="text-green-600 font-semibold uppercase text-xs">Free</span>
+          <div class="row-price">
+            <% if (amount) { %><strong><%= money(amount.itemEffectiveTotal) %></strong>
+              <% if (line.quantity>1) { %><small><%= money(amount.effectivePrice) %> each</small><% } %>
+              <% if (amount.itemOriginalTotal>amount.itemEffectiveTotal) { %><del><%= money(amount.itemOriginalTotal) %></del><% } %>
+            <% } %>
           </div>
-
-          <!-- Final Total Amount -->
-          <div class="border-t border-gray-100 pt-3 flex justify-between items-center">
-            <div>
-              <span class="text-base font-bold text-gray-900 block">Total Amount</span>
-              <% if (totalDiscount > 0) { %>
-                <span class="text-[11px] text-emerald-600 font-semibold">You save ₹<%= totalDiscount.toLocaleString('en-IN') %>!</span>
-              <% } %>
-            </div>
-            <span class="text-2xl font-extrabold text-green-700">₹<%= finalTotal.toLocaleString('en-IN') %></span>
+          <div class="row-actions">
+            <% if (max) { %>
+              <form method="post" action="<%= path %>/quantity" class="stepper" aria-label="Quantity for <%= p.title %>">
+                <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                <button name="action" value="decrease" aria-label="Decrease quantity" <%= line.quantity<=1?'disabled':'' %>>−</button>
+                <output><%= line.quantity %></output>
+                <button name="action" value="increase" aria-label="Increase quantity" <%= line.quantity>=max?'disabled':'' %>>+</button>
+              </form>
+            <% } else { %><span>Qty <%= line.quantity %></span><% } %>
+            <% if (!unavailable) { %>
+              <form method="post" action="<%= path %>/save">
+                <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                <button class="text-action">Save for later</button>
+              </form>
+            <% } %>
+            <form method="post" action="<%= path %>?_method=DELETE">
+              <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+              <button class="text-action destructive" aria-label="Remove <%= p?.title || 'unavailable product' %>">Remove</button>
+            </form>
           </div>
-
-          <% if (hasOutOfStock) { %>
-            <div class="p-3 bg-red-50 border border-red-200 rounded-xl text-xs text-red-600 font-medium flex items-center gap-2">
-              <i class="fa-solid fa-triangle-exclamation text-base shrink-0"></i>
-              <span>Adjust out-of-stock items before checkout.</span>
-            </div>
-            <button disabled class="w-full bg-gray-200 text-gray-400 font-bold py-3 px-4 rounded-xl cursor-not-allowed text-center">
-              Proceed to Checkout
-            </button>
-          <% } else { %>
-            <a href="/api/payment" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 px-4 rounded-xl shadow-sm transition-all hover:shadow text-center cursor-pointer flex items-center justify-center gap-2">
-                <span>Proceed to Checkout</span>
-                <i class="fa-solid fa-arrow-right text-sm"></i>
-            </a>
-          <% } %>
-
-          <div class="pt-2 text-center text-xs text-gray-400 flex items-center justify-center gap-1.5">
-            <i class="fa-solid fa-shield-halved text-gray-400"></i>
-            <span>Simulated Checkout — No real charges</span>
-          </div>
-        </div>
-      </div>
-
-    </div>
-
+        </article>
+      <% } %>
+    </section>
+    <aside class="surface receipt-summary">
+      <h2>Order summary</h2>
+      <dl>
+        <div><dt>Items (<%= pricing.items.reduce((sum,i)=>sum+i.quantity,0) %>)</dt><dd><%= money(pricing.originalTotal) %></dd></div>
+        <% if (pricing.productDiscountTotal>0) { %><div><dt>Product savings</dt><dd>− <%= money(pricing.productDiscountTotal) %></dd></div><% } %>
+        <div><dt>Delivery</dt><dd>Free</dd></div>
+        <div><dt>Total</dt><dd><%= money(pricing.finalTotal) %></dd></div>
+      </dl>
+      <% if(blocked) { %>
+        <p class="warning">Remove unavailable items and check quantities before checkout.</p>
+        <button disabled class="control">Proceed to checkout</button>
+      <% } else { %>
+        <a class="control" href="/api/payment">Proceed to checkout <i class="fa-solid fa-arrow-right"></i></a>
+        <small>Apply a coupon at checkout. No real charges.</small>
+      <% } %>
+    </aside>
+  </div>
   <% } %>
-</div>
+</main>

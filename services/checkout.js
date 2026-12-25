@@ -41,7 +41,7 @@ async function placeOrder({ token, buyerId, isBuyNow, pricing, details, saveAddr
         }
         const buyer = await Buyer.findById(buyerId).session(session);
         if (!buyer) throw new CheckoutError("Buyer account no longer available.");
-        const products = await Product.find({ _id: { $in: pricing.items.map(i => i.productId) } }).select("+unitCost").session(session);
+        const products = await Product.find({ archivedAt:null, _id: { $in: pricing.items.map(i => i.productId) } }).select("+unitCost").session(session);
         const byId = new Map(products.map(p => [String(p._id), p]));
         const items = pricing.items.map(i => {
             const product = byId.get(String(i.productId));
@@ -54,7 +54,7 @@ async function placeOrder({ token, buyerId, isBuyNow, pricing, details, saveAddr
             throw new CheckoutError("Pricing changed. Confirm the new total before ordering.");
         }
         const paise = amount => Math.round(amount * 100);
-        if (!items.length || items.some(({quantity}) => !Number.isSafeInteger(quantity) || quantity < 1)
+        if (!items.length || items.some(({quantity}) => !Number.isSafeInteger(quantity) || quantity < 1 || quantity > 10)
             || !Number.isSafeInteger(paise(fresh.finalTotal)) || fresh.finalTotal < 0
             || paise(fresh.finalTotal) !== paise(fresh.subtotal) - paise(fresh.couponDiscount)) {
             throw new CheckoutError("Order totals or quantities are invalid.");
@@ -74,7 +74,7 @@ async function placeOrder({ token, buyerId, isBuyNow, pricing, details, saveAddr
         }
         const cart = !isBuyNow && await Cart.findById(buyer.cart).session(session);
         for (const { product, quantity } of items) {
-            const result = await Product.updateOne({ _id: product._id, stock: { $gte: quantity } },
+            const result = await Product.updateOne({ _id: product._id, archivedAt:null, stock: { $gte: quantity } },
                 { $inc: { stock: -quantity, sold: quantity },
                   $push: { movements: { $each:[{at:new Date(), reason:"Purchase", change:-quantity}], $slice:-50 } } }, { session });
             if (!result.matchedCount) throw new CheckoutError(product.title + " has insufficient stock.");

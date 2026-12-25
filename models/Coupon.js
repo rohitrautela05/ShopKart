@@ -86,6 +86,7 @@ const couponSchema = new Schema({
         type: Boolean,
         default: true
     },
+    eligibleProducts: [{ type:Schema.Types.ObjectId, ref:"Product" }],
     createdBy: {
         type: Schema.Types.ObjectId,
         ref: "User"

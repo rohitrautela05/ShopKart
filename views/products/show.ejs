@@ -181,10 +181,10 @@
                             <i class="fa-solid fa-pen-to-square"></i> Edit Product
                         </a>
 
-                        <form action="/api/products/<%= product._id %>?_method=DELETE" method="POST" class="flex-1 m-0" data-confirm="Delete this product?">
+                        <form action="/api/seller/products/<%= product._id %>/archive" method="POST" class="flex-1 m-0" data-confirm="Archive this listing? Existing orders and stock will be kept.">
                           <input type="hidden" name="_csrf" value="<%= csrfToken %>">
                             <button type="submit" class="w-full py-3 px-4 bg-red-50 hover:bg-red-100 text-red-600 font-bold rounded-xl border border-red-200 transition flex items-center justify-center gap-2 text-sm cursor-pointer">
-                                <i class="fa-solid fa-trash-can"></i> Delete Product
+                                <i class="fa-solid fa-box-archive"></i> Archive listing
                             </button>
                         </form>
                     </div>

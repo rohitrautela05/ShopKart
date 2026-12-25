@@ -11,19 +11,32 @@ const sellerAnalytics = require("../utility/sellerAnalytics");
 
 // Show Seller's Products with Total Sold & Historical Revenue Calculation
 module.exports.sellerProducts = asyncWrapper(async (req, res) => {
-    const user = await User.findOne({
-        username: req.session.user.username
-    });
-
+    const user = await Seller.findById(req.session.user._id).select("name approvalPending").lean();
     if (!user) {
-        req.flash("error", "Seller account not found.");
+        req.flash("error","Seller account not found.");
         return res.redirect("/api/products");
     }
-
-    // 1. Find all products owned by this seller
-    let products = await Product.find({
-        owner: user._id
-    }).lean();
+    const archived = req.query.status === "archived";
+    const search = typeof req.query.search === "string" ? req.query.search.trim().slice(0,100) : "";
+    const category = typeof req.query.category === "string" ? req.query.category.trim().slice(0,80) : "";
+    const stock = req.query.stock;
+    const filter = {owner:user._id, archivedAt:archived ? {$ne:null} : null};
+    if (search) {
+        const pattern = new RegExp(require("./product").escapeRegex(search),"i");
+        filter.$or = [{title:pattern},{sku:pattern},{variantLabel:pattern}];
+    }
+    if (category) filter.category = category;
+    if (stock === "low") filter.stock = {$gt:0,$lte:5};
+    if (stock === "out") filter.stock = 0;
+    if (stock === "in") filter.stock = {$gt:5};
+    const [total, categories, stats, archivedCount] = await Promise.all([
+        Product.countDocuments(filter), Product.distinct("category",{owner:user._id}),
+        sellerAnalytics.getSellerInventoryStats(user._id), Product.countDocuments({owner:user._id,archivedAt:{$ne:null}})
+    ]);
+    const {page, pages, limit, url} = require("../utility/pagination")(req.query,total);
+    let products = await Product.find(filter).select("title image sku variantLabel category price stock archivedAt archivedByAdmin discountPrice")
+        .sort({createdAt:-1,_id:1}).skip((page-1)*limit).limit(limit).lean();
+    if (archived) await require("../services/listings").markUnused(products);
 
     const productIds = products.map(p => p._id);
 
@@ -47,8 +60,7 @@ module.exports.sellerProducts = asyncWrapper(async (req, res) => {
     });
 
     res.render("seller/product/products.ejs", {
-        user,
-        products
+        user, products, page, pages, url, stats, total, categories, archivedCount, search, category, stock, archived
     });
 });
 
@@ -88,6 +100,7 @@ module.exports.createNewProduct = asyncWrapper(async (req, res) => {
         const result = await Seller.updateOne({_id:id}, {$addToSet:{products:listing._id}}, {session});
         if (!result.matchedCount) throw new Error("Seller no longer exists.");
     });
+    require("../services/catalog").invalidateCategories();
     req.flash("success", "Product Created Successfully");
     return res.redirect(`/api/seller/products`);
 });
@@ -173,6 +186,7 @@ module.exports.updateProduct = asyncWrapper(async (req, res) => {
     }
 
     await oldProduct.save();
+    require("../services/catalog").invalidateCategories();
     if (wasEmpty && oldProduct.stock > 0) {
         await require("../services/catalog").notifyRestock(oldProduct).catch(console.error);
     }
@@ -293,7 +307,7 @@ module.exports.updateOrderStatus = asyncWrapper(async (req, res) => {
 module.exports.renderDiscountPage = asyncWrapper(async (req, res) => {
     const sellerId = req.session.user._id.toString();
 
-    const products = await Product.find({ owner: sellerId });
+    const products = await Product.find({ owner: sellerId, archivedAt:null });
 
     res.render("seller/discount.ejs", { products });
 });
@@ -308,7 +322,7 @@ module.exports.updateProductDiscount = asyncWrapper(async (req, res) => {
         return res.redirect("/api/seller/discount");
     }
 
-    const product = await Product.findById(id).select("+unitCost +movements");
+    const product = await Product.findOne({_id:id,owner:sellerId,archivedAt:null});
     if (!product) {
         req.flash("error", "Product not found.");
         return res.redirect("/api/seller/discount");

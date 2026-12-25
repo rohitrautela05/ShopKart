@@ -28,6 +28,7 @@ router.post("/products/import", isLoggedIn, isSeller, approvedToList, async (req
             const docs = await require("../models/Product").insertMany(rows.map(row => ({ ...row, owner })), { session });
             await Seller.updateOne({ _id:owner }, { $push:{ products:{ $each:docs.map(d => d._id) } } }, {session});
         });
+        require("../services/catalog").invalidateCategories();
         req.flash("success", rows.length + " listings imported. Add photos from Edit.");
     } catch (error) {
         req.flash("error", error.code === 11000 ? "A SKU is already in use." : "Import failed. Check the header, prices and stock.");
@@ -46,6 +47,10 @@ router.get("/products/:id/edit", isLoggedIn, isSeller, isOwner, controllers.rend
 
 // Edit Product
 router.put("/products/:id", isLoggedIn, isSeller, isOwner, upload.array("product[images]", 5), controllers.updateProduct)
+
+const { listingAction } = require("../controllers/product");
+router.post("/products/:id/archive", isLoggedIn, isSeller, isOwner, listingAction("archive"));
+router.post("/products/:id/restore", isLoggedIn, isSeller, isOwner, approvedToList, listingAction("restore"));
 
 // See orders
 router.get("/orders", isLoggedIn, isSeller, controllers.sellerOrders);

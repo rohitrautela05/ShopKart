@@ -15,7 +15,7 @@ function escapeRegex(text) {
 
 // Helper to build MongoDB filter and sort criteria from request query
 function buildProductFilterAndSort(query) {
-    const filter = {};
+    const filter = { archivedAt:null };
 
     // 1. Search Query (sanitized & regex-escaped, max 100 chars)
     const rawQ = query.q;
@@ -101,13 +101,13 @@ module.exports.allProducts = asyncWrapper(async (req, res) => {
     const totalProducts = counts[0]?.total || 0;
     const totalPages = Math.ceil(totalProducts / limit) || 1;
     const currentPage = Math.min(page, totalPages);
-    const [products, recommendedProducts] = await Promise.all([
+    const products = await
         Product.aggregate([...stages, { $sort: { ...sortOption, _id: sortOption._id || 1 } },
             { $skip: (currentPage - 1) * limit }, { $limit: limit },
             { $project: { title:1, image:1, category:1, price:1, discountPrice:1, discountPercentage:1,
-                averageRating:1, reviewCount:1, stock:1 } }]),
-        (!req.session.user || req.session.user.role === "buyer") && totalProducts && !sanitizedQuery && !req.query.category && currentPage === 1 ? recommendations.getPersonalizedRecommendations(req, { limit: 4 }) : []
-    ]);
+                averageRating:1, reviewCount:1, stock:1 } }]);
+    const recommendedProducts =
+        (!req.session.user || req.session.user.role === "buyer") && totalProducts && !sanitizedQuery && !req.query.category && Object.keys(filter).length === 1 && currentPage === 1 ? await recommendations.getPersonalizedRecommendations(req, { limit: 4, exclude:products.map(p=>p._id) }) : [];
 
     // Construct URL query parameters string excluding 'page' to preserve all filters during pagination
     const queryParams = { ...req.query };
@@ -162,7 +162,7 @@ module.exports.showProduct = asyncWrapper(async (req, res) => {
         return res.redirect("/api/products");
     }
 
-    let product = await Product.findById(id).populate("owner", "name username email").populate({
+    let product = await Product.findOne({_id:id, archivedAt:null}).populate("owner", "name username").populate({
         path: "reviews", 
         populate: {
             path: "user",
@@ -171,7 +171,7 @@ module.exports.showProduct = asyncWrapper(async (req, res) => {
     });
 
     if (!product) {
-        req.flash("error", "Product Not Found");
+        req.flash("error", "This listing is no longer available. Browse similar products below.");
         return res.redirect("/api/products");
     }
 
@@ -180,7 +180,7 @@ module.exports.showProduct = asyncWrapper(async (req, res) => {
 
     // Fetch related products and recently viewed products in parallel
     const [variants, relatedProducts, recentlyViewedProducts] = await Promise.all([
-        product.variantGroup ? Product.find({ owner:product.populated('owner') || product.owner, variantGroup:product.variantGroup })
+        product.variantGroup ? Product.find({ archivedAt:null, owner:product.populated('owner') || product.owner, variantGroup:product.variantGroup })
             .select("title variantLabel stock").sort({variantLabel:1}).lean() : [],
         shopping ? recommendations.getRelatedProducts(product._id, { category: product.category, limit: 4 }) : [],
         shopping ? recommendations.getRecentlyViewedProducts(req, { excludeId: product._id, limit: 6 }) : []
@@ -226,23 +226,35 @@ module.exports.searchProducts = async (req, res, next) => {
     }
 };
 
-// 4. Destroy Product (Referential Integrity on Cart/Wishlist/Reviews)
-module.exports.destroyProduct = asyncWrapper(async (req, res) => {
-    let { id } = req.params;
-
-    if (!id || !Product.base.Types.ObjectId.isValid(id)) {
-        req.flash("error", "Invalid product ID");
-        return res.redirect("/api/products");
+// Both management surfaces use the same transaction and feedback.
+module.exports.listingAction = action => asyncWrapper(async (req, res) => {
+    const actor = req.session.user;
+    const target = "/api/" + actor.role + "/products";
+    const { removeListing, setArchived, ListingConflict } = require("../services/listings");
+    if (!Product.base.isObjectIdOrHexString(req.params.id)) {
+        req.flash("error","Invalid listing reference.");
+        return res.redirect(target);
     }
-
-    const removed = await require("../services/listings").removeListing(id);
-    req.flash(removed ? "success" : "error", removed ? "Product deleted." : "Product not found.");
-    res.redirect("/api/seller/products");
+    try {
+        const product = action === "delete" ? await removeListing(req.params.id, actor)
+            : await setArchived(req.params.id, actor, action === "archive");
+        const message = {
+            archive:"Listing archived. Find it under Archived to restore it.",
+            restore:"Listing restored. Customers can buy it when it is in stock.",
+            delete:"Unused listing deleted."
+        };
+        req.flash(product ? "success" : "error", product ? message[action] : "Listing unavailable.");
+    } catch (err) {
+        if (!(err instanceof ListingConflict)) throw err;
+        req.flash("error", err.message);
+    }
+    return res.redirect(target);
 });
 
 // 5. Product Comparison Controllers
 module.exports.renderComparePage = asyncWrapper(async (req, res) => {
     const comparisonProducts = await recommendations.getComparisonProducts(req);
+    res.locals.compareCount = comparisonProducts.length;
     res.render("products/compare.ejs", {
         products: comparisonProducts || [],
         comparisonLimit: recommendations.comparisonLimit,
@@ -266,8 +278,7 @@ module.exports.addCompareProduct = asyncWrapper(async (req, res) => {
         req.flash("success", result.message);
     }
 
-    const backUrl = req.headers.referer || "/api/products/compare";
-    return res.redirect(backUrl);
+    return res.redirect("/api/products/compare");
 });
 
 module.exports.removeCompareProduct = asyncWrapper(async (req, res) => {
@@ -293,7 +304,7 @@ module.exports.clearCompareProducts = asyncWrapper(async (req, res) => {
         return res.status(200).json(result);
     }
 
-    req.flash("info", result.message);
+    req.flash("success", result.message);
     return res.redirect("/api/products/compare");
 });
 

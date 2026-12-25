@@ -1,0 +1,87 @@
+/* Reusable account, inventory and checkout layouts */
+.workspace {margin:clamp(22px,3vw,44px) auto 56px;width:min(1120px,94%);font-size:15px;line-height:1.5;font-variant-numeric:tabular-nums}
+.surface,.empty-state {background:white;border:1px solid var(--rule);border-radius:20px;min-width:0;box-shadow:0 4px 16px #16362d04}
+.workspace h2,.surface h2,.empty-state h2 {font-size:18px;letter-spacing:-.025em;font-weight:680;line-height:1.35}
+.workspace small,.work-heading p,.work-caption,.empty-state p {display:block;color:var(--muted);font-size:14px;margin-top:4px}
+.workspace small {font-size:13px}
+.workspace .warning,.workspace .destructive {color:#9b3133}
+.workspace .warning {font-weight:580}
+.work-heading,.work-actions,.row-actions,.work-tabs,.work-filters,.item-name {display:flex;align-items:center;flex-wrap:wrap;gap:10px}
+.work-heading {justify-content:space-between;margin-bottom:22px;gap:16px}
+.work-heading>*,.item-name>*,.work-filters>*,.work-form>* {min-width:0}
+.text-action {color:var(--brand);font-weight:620;display:inline-flex;gap:6px;align-items:center;justify-content:center;min-height:44px;font-size:14px}
+.text-action:hover,.workspace h2 a:hover {text-decoration:underline}
+.work-tabs {gap:6px;margin-block:20px 14px}
+.work-tabs a {font-size:14px;font-weight:600;background:white;padding:9px 15px;border:1px solid var(--rule);border-radius:25px;display:flex;align-items:center;gap:8px;min-height:44px}
+.work-tabs a[aria-current] {background:var(--ink);color:white;border-color:var(--ink)}
+.work-tabs a:hover {border-color:var(--brand)}
+.work-tabs b {min-width:20px;text-align:center;background:var(--mint);color:var(--ink);border-radius:15px;font-size:12px;padding-inline:5px}
+.work-tabs a[aria-current] b {background:var(--lime)}
+.work-filters {margin:16px 0}
+.work-filters input:not([type=hidden]),.work-filters select,.work-form :is(input:not([type=checkbox],[type=radio],[type=hidden]),select,textarea) {min-width:0;max-width:100%;border:1px solid #b8c9bd;border-radius:12px;min-height:44px;padding:10px 12px;color:var(--ink);background:#fff;font-size:14px;font-weight:480}
+.work-filters input[type=search] {flex:1 1 200px}
+.work-filters select {flex:0 1 180px}
+.work-filters .text-action {padding-inline:8px}
+.work-caption {margin:12px 0}
+.work-form {display:grid;gap:16px}
+.work-form label {display:grid;gap:6px;font-size:14px;font-weight:600}
+.work-form label>* {width:100%}
+.work-form textarea {resize:vertical}
+.work-form>.control {justify-self:start}
+.empty-state {padding:48px 18px;text-align:center}
+.empty-state i {font-size:24px;color:var(--brand);margin-bottom:16px}
+.empty-state .control {margin-top:18px}
+.notice-line,.import-panel {padding:16px 20px}
+.import-panel summary {font-weight:600;font-size:14px}
+.import-panel form {margin-top:16px}
+.inventory-row {display:grid;grid-template-columns:minmax(0,2fr) minmax(100px,1fr) minmax(130px,1fr) minmax(200px,1fr);align-items:center;gap:18px;padding:20px}
+.inventory-row+.inventory-row,.basket-row+.basket-row {border-top:1px solid var(--rule)}
+.inventory-row h2,.basket-row h2 {font-size:16px}
+.inventory-row .work-actions {justify-content:flex-end;gap:6px}
+.inventory-row .control {padding-inline:14px}
+.item-name {flex-wrap:nowrap;gap:14px}
+.item-name img,.basket-row img {width:62px;height:62px;background:var(--paper);border-radius:12px;object-fit:contain;flex:none}
+.workspace .pager a {padding-inline:14px;min-height:44px;display:flex;align-items:center;justify-content:center}
+.basket-layout {display:grid;align-items:start;grid-template-columns:minmax(0,1fr) minmax(300px,32%);gap:24px}
+.basket-row {display:grid;grid-template-columns:108px minmax(0,1fr) auto;gap:10px 20px;padding:22px;align-items:start}
+.basket-row img {width:100%;height:auto;aspect-ratio:1;grid-row:1/3}
+.row-price {text-align:right;font-weight:650}
+.row-price small,.row-price del {display:block;color:var(--muted);font-weight:480;font-size:13px}
+.row-actions {grid-column:2/-1;gap:8px 22px;font-size:14px}
+.stepper {display:inline-flex;align-items:center;border:1px solid var(--rule);border-radius:14px;background:white}
+.stepper button {width:44px;height:44px;font-size:18px}
+.stepper button:disabled {opacity:.45}
+.stepper output {min-width:24px;font-weight:650;text-align:center}
+.receipt-summary {position:sticky;top:94px;padding:24px;display:grid;gap:18px}
+.receipt-summary dl div {display:flex;justify-content:space-between;flex-wrap:wrap;gap:6px;color:var(--muted);font-size:14px;padding-block:6px}
+.receipt-summary dd {font-weight:650;color:var(--ink)}
+.receipt-summary dl div:last-child {border-top:1px solid var(--rule);margin-top:8px;padding-top:14px;color:var(--ink);font-size:20px;font-weight:680}
+.receipt-summary small {text-align:center;margin:0}
+@media(max-width:900px) {
+ .inventory-row {grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px}
+ .inventory-row .item-name,.inventory-row .work-actions {grid-column:1/-1;justify-content:flex-start}
+ .basket-layout {grid-template-columns:minmax(0,1fr);gap:16px}
+ .receipt-summary {position:static}
+}
+@media(max-width:640px) {
+ .workspace {width:calc(100% - 28px)}
+ .work-filters {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+ .work-filters input[type=search] {grid-column:1/-1}
+ .work-filters input:not([type=hidden]),.work-filters select,.work-form :is(input:not([type=checkbox],[type=radio]),select,textarea) {font-size:16px;width:100%}
+ .work-tabs {display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+ .work-tabs a {padding-inline:12px;justify-content:space-between;font-size:13px}
+ .inventory-row,.basket-row,.receipt-summary {padding:16px}
+ .basket-row {grid-template-columns:68px minmax(0,1fr);gap:6px 14px}
+ .basket-row img {grid-row:1/3}
+ .row-price {grid-column:2;text-align:left;display:flex;align-items:baseline;gap:6px;flex-wrap:wrap}
+ .row-actions {grid-column:1/-1;margin-top:6px;gap:4px 10px;justify-content:space-between}
+ .row-actions .text-action {font-size:13px}
+ .workspace .pager {gap:5px;font-size:13px}
+ .workspace .pager a {padding-inline:8px;font-size:13px}
+}
+@media(max-width:380px) {
+ .stepper button {width:40px}
+ .row-actions {gap:4px 8px}
+ .basket-row {padding:13px}
+ .row-actions .text-action {font-size:12px}
+}

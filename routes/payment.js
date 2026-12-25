@@ -18,7 +18,7 @@ router.get("/delivery/:pin", (req,res) => {
 });
 
 // 2. Buy Now Trigger
-router.get("/buy/:id", controllers.buyNow);
+router.get("/buy/:id", (req,res) => res.redirect("/api/products/" + encodeURIComponent(req.params.id)));
 router.post("/buy/:id", controllers.buyNow);
 
 // 3. Coupon Application & Removal

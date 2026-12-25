@@ -60,13 +60,13 @@ module.exports.renderDashboard = asyncWrapper(async (req, res) => {
     // 1. Core KPIs
     const [sales,totalUsers,totalSellers,totalBuyers,totalProducts,totalCoupons,activeCoupons,
         recentOrders,statuses,lowStock,returns,approvals,stock,leaders] = await Promise.all([
-        report(), User.countDocuments(), Seller.countDocuments(), Buyer.countDocuments(), Product.countDocuments(),
+        report(), User.countDocuments(), Seller.countDocuments(), Buyer.countDocuments(), Product.countDocuments({archivedAt:null}),
         Coupon.countDocuments(),Coupon.countDocuments(couponFilter("active")),
         Order.find().sort({createdAt:-1,_id:-1}).limit(6).populate("buyer","name username").lean(),
         Order.aggregate([{ $group:{_id:"$orderStatus",count:{$sum:1}} }]),
-        Product.countDocuments({stock:{$lte:5}}),Order.countDocuments({returnStatus:"Return Requested"}),
+        Product.countDocuments({archivedAt:null,stock:{$lte:5}}),Order.countDocuments({returnStatus:"Return Requested"}),
         Seller.countDocuments({approvalPending:true}),
-        Product.aggregate([{$group:{_id:null,total:{$sum:"$stock"}}}]),
+        Product.aggregate([{$match:{archivedAt:null}},{$group:{_id:null,total:{$sum:"$stock"}}}]),
         Product.aggregate([{$group:{_id:"$owner",units:{$sum:"$sold"}}},{$sort:{units:-1}},{$limit:5},
             {$lookup:{from:"users",localField:"_id",foreignField:"_id",as:"seller"}},{$project:{units:1,name:{$first:"$seller.name"}}}])
     ]);
@@ -84,7 +84,7 @@ module.exports.renderProducts = asyncWrapper(async (req, res) => {
     const limit = Math.min(50, Math.max(1, parseInt(req.query.limit, 10) || 10));
     const skip = (page - 1) * limit;
 
-    const filter = {};
+    const filter = {archivedAt:req.query.status==="archived" ? {$ne:null} : null};
     const { search, category, stockStatus, sort } = req.query;
 
     // 1. Text Search
@@ -93,6 +93,7 @@ module.exports.renderProducts = asyncWrapper(async (req, res) => {
         filter.$or = [
             { title: { $regex: safeSearch, $options: "i" } },
             { description: { $regex: safeSearch, $options: "i" } },
+            { sku: { $regex: safeSearch, $options: "i" } },
             { category: { $regex: safeSearch, $options: "i" } }
         ];
     }
@@ -133,6 +134,7 @@ module.exports.renderProducts = asyncWrapper(async (req, res) => {
 
     const totalPages = Math.ceil(totalProducts / limit) || 1;
     if (page > totalPages) return res.redirect(req.baseUrl + req.path + buildQueryString(req.query) + "page=" + totalPages);
+    if (req.query.status === "archived") await require("../services/listings").markUnused(products);
     const paginationBase = `/api/admin/products${buildQueryString(req.query)}`;
 
     res.render("admin/products/index.ejs", {
@@ -235,6 +237,7 @@ module.exports.updateProduct = asyncWrapper(async (req, res) => {
     }
 
     await product.save();
+    require("../services/catalog").invalidateCategories();
     for (const filename of previousImages) {
         if (!product.image.some(img=>img.filename===filename)) await cloudinary.uploader.destroy(filename).catch(()=>{});
     }
@@ -243,17 +246,6 @@ module.exports.updateProduct = asyncWrapper(async (req, res) => {
     return res.redirect("/api/admin/products");
 });
 
-module.exports.deleteProduct = asyncWrapper(async (req, res) => {
-    const { id } = req.params;
-    if (!id || !mongoose.Types.ObjectId.isValid(id)) {
-        req.flash("error", "Invalid product ID.");
-        return res.redirect("/api/admin/products");
-    }
-
-    const removed = await require("../services/listings").removeListing(id);
-    req.flash(removed ? "success" : "error", removed ? "Product deleted." : "Product not found.");
-    return res.redirect("/api/admin/products");
-});
 
 // ==========================================
 // 3. ORDER MANAGEMENT

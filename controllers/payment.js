@@ -57,7 +57,7 @@ async function getRawCheckoutItems(req, buyer) {
         const prodId = buyNowData.productId || buyNowData;
 
         if (prodId && mongoose.Types.ObjectId.isValid(prodId)) {
-            const product = await Product.findById(prodId);
+            const product = await Product.findOne({_id:prodId,archivedAt:null});
             if (product) {
                 const quantity = Math.max(1, parseInt(buyNowData.quantity, 10) || 1);
                 rawItems.push({ product, quantity });
@@ -73,7 +73,9 @@ async function getRawCheckoutItems(req, buyer) {
         }
     }
 
-    return { rawItems, isBuyNow };
+    const stale = isBuyNow ? !rawItems.length : rawItems.length !== (buyer.cart?.items?.length || 0);
+    const unavailable = stale || rawItems.some(({product,quantity}) => product.archivedAt || quantity > 10 || quantity > product.stock);
+    return { rawItems, isBuyNow, unavailable };
 }
 
 // 1. Render Checkout Page (Supports both Cart & Buy Now)
@@ -89,20 +91,18 @@ module.exports.renderCheckoutPage = asyncWrapper(async (req, res) => {
         return res.redirect("/api/products");
     }
 
-    const { rawItems, isBuyNow } = await getRawCheckoutItems(req, buyer);
+    const { rawItems, isBuyNow, unavailable } = await getRawCheckoutItems(req, buyer);
+    if (unavailable) {
+        delete req.session.buyNowProduct;
+        delete req.session.appliedCoupon;
+        req.flash("error", "Some items are unavailable or exceed stock. Review your items before checkout.");
+        return res.redirect(isBuyNow ? "/api/products" : "/api/cart");
+    }
 
     if (rawItems.length === 0) {
         delete req.session.appliedCoupon;
         req.flash("error", "Your checkout is empty. Please add items to your cart.");
         return res.redirect("/api/cart");
-    }
-
-    // Verify stock availability
-    for (const it of rawItems) {
-        if (it.product.stock <= 0 || it.product.stock < it.quantity) {
-            req.flash("error", `Item "${it.product.title}" exceeds available stock (Only ${it.product.stock} available). Please adjust quantity.`);
-            return res.redirect(isBuyNow ? `/api/products/${it.product._id}` : "/api/cart");
-        }
     }
 
     // Calculate pricing including applied coupon if present in session
@@ -116,7 +116,7 @@ module.exports.renderCheckoutPage = asyncWrapper(async (req, res) => {
     if (req.session.appliedCoupon && pricing.couponError) {
         const invalidCode = req.session.appliedCoupon;
         delete req.session.appliedCoupon;
-        req.flash("error", `Coupon "${invalidCode}" was removed: ${pricing.couponError}`);
+        res.locals.error.push("Coupon " + invalidCode + " was removed. " + pricing.couponError);
         pricing = await calculateOrderPricing({
             items: rawItems,
             couponCode: null,
@@ -153,7 +153,7 @@ module.exports.buyNow = asyncWrapper(async (req, res) => {
         return res.redirect("/api/products");
     }
 
-    const product = await Product.findById(id);
+    const product = await Product.findOne({_id:id,archivedAt:null});
     if (!product) {
         req.flash("error", "Product not found");
         return res.redirect("/api/products");
@@ -164,8 +164,11 @@ module.exports.buyNow = asyncWrapper(async (req, res) => {
         return res.redirect(`/api/products/${id}`);
     }
 
-    const requestedQty = Math.max(1, parseInt((req.body && req.body.quantity) || req.query.quantity, 10) || 1);
-    const quantity = Math.min(requestedQty, product.stock, 10);
+    const quantity = Number(req.body?.quantity ?? 1);
+    if (!Number.isSafeInteger(quantity) || quantity < 1 || quantity > Math.min(product.stock,10)) {
+        req.flash("error", "Choose a quantity between 1 and " + Math.min(product.stock,10) + ".");
+        return res.redirect("/api/products/"+id);
+    }
 
     req.session.buyNowProduct = {
         productId: product._id.toString(),
@@ -190,14 +193,21 @@ module.exports.applyCoupon = asyncWrapper(async (req, res) => {
         return res.redirect("/api/products");
     }
 
-    const rawCode = (req.body.couponCode || req.body.code || "").trim();
+    const code = req.body.couponCode || req.body.code;
+    const rawCode = typeof code === "string" ? code.trim() : "";
     if (!rawCode) {
         if (isJson) return res.status(400).json({ success: false, message: "Please enter a coupon code." });
         req.flash("error", "Please enter a coupon code.");
         return res.redirect("/api/payment");
     }
 
-    const { rawItems } = await getRawCheckoutItems(req, buyer);
+    const { rawItems, unavailable } = await getRawCheckoutItems(req, buyer);
+    if (unavailable) {
+        const message = "Review unavailable items before applying a coupon.";
+        if (isJson) return res.status(409).json({success:false,message});
+        req.flash("error", message);
+        return res.redirect("/api/cart");
+    }
     if (rawItems.length === 0) {
         if (isJson) return res.status(400).json({ success: false, message: "Your checkout is empty. Please add items before applying a coupon." });
         req.flash("error", "Your checkout is empty. Please add items before applying a coupon.");
@@ -264,7 +274,13 @@ module.exports.processPayment = asyncWrapper(async (req, res) => {
     }
 
     // --- 1. Identify Items to Purchase ---
-    const { rawItems, isBuyNow } = await getRawCheckoutItems(req, buyer);
+    const { rawItems, isBuyNow, unavailable } = await getRawCheckoutItems(req, buyer);
+    if (unavailable) {
+        delete req.session.buyNowProduct;
+        delete req.session.appliedCoupon;
+        req.flash("error", "Some items are unavailable or exceed stock. Review your items before checkout.");
+        return res.redirect(isBuyNow ? "/api/products" : "/api/cart");
+    }
 
     if (rawItems.length === 0) {
         const completed = await receipt();

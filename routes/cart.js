@@ -28,8 +28,8 @@ router.get("/", isLoggedIn, isBuyer, async (req, res) => {
 
         // A read never creates a competing empty cart or overwrites a concurrent edit.
         const cart = buyer.cart;
-        if (cart) cart.items = cart.items.filter(line => line.product);
-        const pricing = await require("../utility/pricing").calculateOrderPricing({items:cart?.items || []});
+        const available = (cart?.items || []).filter(line => line.product && !line.product.archivedAt);
+        const pricing = await require("../utility/pricing").calculateOrderPricing({items:available});
         res.render("user/Cart/userCarts.ejs", { buyer, pricing });
     } catch (err) {
         console.error("Cart retrieval error:", err);
@@ -64,7 +64,7 @@ router.post("/:itemId/save", isLoggedIn, isBuyer, async (req, res) => {
         const buyer = await Buyer.findById(req.session.user._id).session(session);
         const cart = await Cart.findById(buyer.cart).session(session);
         const line = cart?.items.id(req.params.itemId);
-        if (!line) return false;
+        if (!line || !await require("../services/listings").retainActive(line.product,session)) return false;
         const list = await Wishlist.findById(buyer.wishlist).session(session) || new Wishlist({ user: buyer._id });
         list.items.addToSet(line.product);
         buyer.wishlist = list._id;
@@ -112,7 +112,7 @@ router.post("/:itemId/quantity", isLoggedIn, isBuyer, async (req, res) => {
             return res.redirect("/api/cart");
         }
 
-        const maxStock = item.product.stock ?? 0;
+        const maxStock = item.product.archivedAt ? 0 : Math.min(10, item.product.stock ?? 0);
         if (maxStock <= 0) {
             req.flash("error", "Out of stock. Remove this item or save it for later.");
             return res.redirect("/api/cart");
@@ -121,7 +121,7 @@ router.post("/:itemId/quantity", isLoggedIn, isBuyer, async (req, res) => {
 
         if (action === "increase") {
             if (currentQty + 1 > maxStock) {
-                req.flash("error", `Cannot increase. Only ${maxStock} item(s) in stock.`);
+                req.flash("error", `Maximum available for this order is ${maxStock}.`);
                 return res.redirect("/api/cart");
             }
             item.quantity = currentQty + 1;
@@ -132,17 +132,20 @@ router.post("/:itemId/quantity", isLoggedIn, isBuyer, async (req, res) => {
             }
             item.quantity = currentQty - 1;
         } else if (quantity !== undefined) {
-            const parsed = parseInt(quantity, 10);
-            if (isNaN(parsed) || parsed < 1) {
+            const parsed = Number(quantity);
+            if (!Number.isSafeInteger(parsed) || parsed < 1) {
                 req.flash("error", "Quantity must be at least 1.");
                 return res.redirect("/api/cart");
             }
             if (parsed > maxStock) {
-                item.quantity = maxStock;
-                req.flash("error", `Quantity adjusted to maximum available stock (${maxStock}).`);
+                req.flash("error", `Maximum available for this order is ${maxStock}.`);
+                return res.redirect("/api/cart");
             } else {
                 item.quantity = parsed;
             }
+        } else {
+            req.flash("error","Choose a quantity before updating.");
+            return res.redirect("/api/cart");
         }
 
         await cart.save();

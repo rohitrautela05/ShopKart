@@ -112,6 +112,7 @@ test("responsive storefront and account workspaces", {timeout: 300000}, async t 
                 await page.click("#refine-toggle");
                 await page.fill('[name=minPrice]', "500");
                 await page.keyboard.press("Escape");
+                await page.locator('#refine-toggle[aria-expanded=false]').waitFor();
                 assert.equal(await page.inputValue('[name=minPrice]'), "");
                 await page.click("#refine-toggle");
                 await page.check('[name=inStock]');
@@ -123,6 +124,24 @@ test("responsive storefront and account workspaces", {timeout: 300000}, async t 
                 await page.keyboard.press("Enter");
                 await page.waitForURL(/q=headphones/);
                 assert.equal(await page.locator(".product-grid .product-tile").count(),1);
+            }
+            if (!checks && role === "seller") {
+                await page.setViewportSize({width:375,height:812});
+                await page.goto("/api/seller/products");
+                const action = name => page.locator('form[action="/api/seller/products/'+item.id+'/'+name+'"] button');
+                const confirm = page.locator('#action-confirm button[value=confirm]');
+                await action("archive").click();
+                await page.keyboard.press("Escape");
+                await action("archive").click();
+                await confirm.click();
+                await page.getByText(/Listing archived/).waitFor();
+                await page.goto("/api/seller/products?status=archived");
+                await action("restore").waitFor();
+                assert.equal(await page.getByText("Delete permanently").count(),0);
+                await page.screenshot({path:output+"/archived-375.png"});
+                await action("restore").click();
+                await confirm.click();
+                await action("archive").waitFor();
             }
             if (!checks && role === "admin") {
                 await page.setViewportSize({width:375,height:750});

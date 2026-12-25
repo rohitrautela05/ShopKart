@@ -1,125 +1,39 @@
-<% layout("./boilerplate/boilerplate.ejs") -%>
-
-<div class="container mx-auto p-4 sm:p-6 max-w-5xl">
-  <h1 class="text-center text-3xl sm:text-4xl font-semibold text-gray-800 mb-8 flex items-center justify-center gap-3">
-    <i class="fa-regular fa-heart text-red-500"></i> Your Wishlist
-  </h1>
-
-  <% 
-    let validItems = [];
-    if (typeof buyer !== 'undefined' && buyer && buyer.wishlist && buyer.wishlist.items && buyer.wishlist.items.length > 0) {
-      validItems = buyer.wishlist.items.filter(item => item !== null && item !== undefined && typeof item === 'object' && item._id);
-    }
-  %>
-
-  <% if (typeof buyer === 'undefined' || !buyer || !buyer.wishlist || validItems.length === 0) { %>
-
-    <div class="text-center py-16 bg-white rounded-xl shadow-sm border border-gray-100">
-      <div class="inline-flex items-center justify-center w-16 h-16 rounded-full bg-red-50 text-red-400 mb-4">
-        <i class="fa-regular fa-heart text-2xl"></i>
-      </div>
-      <h2 class="text-2xl font-bold text-gray-700">Your wishlist is empty</h2>
-      <p class="text-gray-500 mt-2">Explore products and save your favorites for later.</p>
-    </div>
-
+<% layout("./boilerplate/boilerplate.ejs")
+const items = buyer.wishlist?.items?.filter(Boolean) || [];
+%>
+<main class="workspace">
+  <header class="work-heading"><h1>Wishlist</h1><a class="text-action" href="/api/cart">View cart →</a></header>
+  <% if (!items.length) { %>
+    <section class="empty-state">
+      <i class="fa-regular fa-heart"></i><h2>Save products for later</h2>
+      <p>Select the heart on a product to keep it here.</p><a class="control" href="/api/products">Browse products</a>
+    </section>
   <% } else { %>
-
-    <div class="bg-white rounded-xl shadow-sm border border-gray-200 divide-y divide-gray-100 overflow-hidden">
-      <% for (let item of validItems) { %>
-
-        <!-- Product Card Container -->
-        <div class="relative flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 p-4 sm:p-6 hover:bg-gray-50 transition-colors group">
-
-          <!-- Product Thumbnail -->
-          <div class="w-24 h-24 sm:w-28 sm:h-28 flex-shrink-0 rounded-lg overflow-hidden border border-gray-200 bg-white flex items-center justify-center">
-            <img loading="lazy" decoding="async"
-              src="<%= (item.image && item.image.length > 0 && item.image[0].url) ? item.image[0].url : '/placeholder.svg' %>"
-              alt="<%= item.title || 'Product' %>"
-              class="w-full h-full object-contain p-1 group-hover:scale-105 transition-transform duration-300"
-            >
+    <section class="surface" aria-label="Saved products">
+      <% for (const item of items) { %>
+        <article class="basket-row">
+          <img loading="lazy" src="<%= item.image?.[0]?.url || '/placeholder.svg' %>" alt="">
+          <div>
+            <h2><% if(item.archivedAt) { %><%= item.title %>
+              <% } else { %><a href="/api/products/<%= item._id %>"><%= item.title %></a><% } %></h2>
+            <small><%= item.archivedAt ? "No longer available" : !item.stock ? "Out of stock" : item.stock<=5 ? "Only "+item.stock+" left" : "In stock" %></small>
           </div>
-
-          <!-- Product Details -->
-          <div class="flex-1 min-w-0">
-            <!-- Stretched Link with pointer-events fix -->
-            <h3 class="text-lg font-semibold text-gray-800 group-hover:text-blue-600 transition-colors">
-              <a 
-                href="/api/products/<%= item._id %>" 
-                class="pointer-events-none after:pointer-events-auto after:absolute after:inset-0"
-              >
-                <span class="pointer-events-auto"><%= item.title %></span>
-              </a>
-            </h3>
-
-            <div class="mt-1">
-              <% if (item.stock > 10) { %>
-                <span class="inline-flex items-center text-xs font-medium text-green-600 bg-green-50 px-2 py-0.5 rounded">
-                  In Stock
-                </span>
-              <% } else if (item.stock > 0) { %>
-                <span class="inline-flex items-center text-xs font-medium text-amber-600 bg-amber-50 px-2 py-0.5 rounded">
-                  Only <%= item.stock %> left
-                </span>
-              <% } else { %>
-                <span class="inline-flex items-center text-xs font-medium text-red-600 bg-red-50 px-2 py-0.5 rounded">
-                  Out of Stock
-                </span>
-              <% } %>
-            </div>
-
-            <!-- Price (Mobile View) -->
-            <div class="sm:hidden mt-2 text-lg font-bold text-gray-900">
-              ₹<%= (item.discountPrice ?? item.price ?? 0).toLocaleString('en-IN') %>
-            </div>
-
-            <!-- Move to Cart Action (z-20 raises it above the stretched link) -->
-            <div class="relative z-20 mt-3 inline-block">
-              <% if (item.stock > 0) { %>
-                <form action="/api/cart/<%= item._id %>" method="POST">
-                  <input type="hidden" name="_csrf" value="<%= csrfToken %>">
-                  <input type="hidden" name="fromWishlist" value="1">
-                  <button 
-                    type="submit" 
-                    class="inline-flex items-center gap-2 px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white text-sm font-medium rounded-lg shadow-sm transition-colors cursor-pointer"
-                  >
-                    <i class="fa-solid fa-cart-shopping text-xs"></i> Move to Cart
-                  </button>
-                </form>
-              <% } else { %>
-                <button 
-                  type="button" 
-                  disabled
-                  class="inline-flex items-center gap-2 px-4 py-2 bg-gray-200 text-gray-400 text-sm font-medium rounded-lg cursor-not-allowed"
-                >
-                  <i class="fa-solid fa-ban text-xs"></i> Out of Stock
-                </button>
-              <% } %>
-            </div>
-          </div>
-
-          <!-- Price (Desktop View) -->
-          <div class="hidden sm:block text-xl font-bold text-gray-900">
-            ₹<%= (item.discountPrice ?? item.price ?? 0).toLocaleString('en-IN') %>
-          </div>
-
-          <!-- Delete Action (z-20 raises it above the stretched link) -->
-          <div class="relative z-20 self-start sm:self-center">
-            <form action="/api/wishlist/<%= item._id %>?_method=DELETE" method="POST">
+          <div class="row-price"><% if(!item.archivedAt){ %>₹<%= (item.discountPrice ?? item.price).toLocaleString("en-IN") %><% } %></div>
+          <div class="row-actions">
+            <% if(!item.archivedAt && item.stock>0) { %>
+              <form method="post" action="/api/cart/<%= item._id %>">
+                <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                <input type="hidden" name="fromWishlist" value="1">
+                <button class="control">Move to cart</button>
+              </form>
+            <% } %>
+            <form method="post" action="/api/wishlist/<%= item._id %>?_method=DELETE">
               <input type="hidden" name="_csrf" value="<%= csrfToken %>">
-              <button 
-                type="submit" 
-                class="p-2 text-gray-400 hover:text-red-500 hover:bg-red-50 rounded-lg transition-colors cursor-pointer"
-                title="Remove item"
-              >
-                <i class="fa-solid fa-trash-can text-lg"></i>
-              </button>
+              <button class="text-action destructive" aria-label="Remove <%= item.title %>">Remove</button>
             </form>
           </div>
-
-        </div>
-
+        </article>
       <% } %>
-    </div>
-
+    </section>
   <% } %>
-</div>
+</main>

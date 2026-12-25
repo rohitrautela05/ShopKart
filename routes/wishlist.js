@@ -39,15 +39,9 @@ router.post("/:id", isLoggedIn, isBuyer, async (req, res) => {
             req.flash("error", "Invalid product ID");
             return res.redirect("/api/products");
         }
-        let product = await Product.findById(id);
-        if (!product) {
-            req.flash("error", "Product not found");
-            return res.redirect("/api/products");
-        }
-
-        await require("../services/basket").saveToWishlist(req.session.user._id, product._id);
-        req.flash("success", "Product Added successfully");
-        return res.redirect(`/api/products/${id}`);
+        const saved = await require("../services/basket").saveToWishlist(req.session.user._id, id);
+        req.flash(saved ? "success" : "error", saved ? "Saved to your wishlist." : "That listing is no longer available.");
+        return res.redirect("/api/wishlist");
     } catch (err) {
         console.error(err);
         req.flash("error", "Failed to add to wishlist");

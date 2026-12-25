@@ -11,19 +11,19 @@
   <% for(const event of recentActivity){ %><p><%= ui.date(event.at) %> · <%= event.actor?.username || "Admin" %> · <%= event.summary %></p><% } %>
 </details>
 <section class="panel list">
-  <%- include("../partials/filters",{placeholder:"Search products",filters:[["category","All categories",availableCategories],["stockStatus","All stock levels",[["inStock","More than 5"],["lowStock","Low stock"],["outOfStock","Out of stock"],["needsStock","5 or fewer"]]],["sort","Newest first",[["price_asc","Price ↑"],["price_desc","Price ↓"],["sold","Most sold"],["stock_asc","Stock ↑"],["stock_desc","Stock ↓"]]]]}) %>
+  <%- include("../partials/filters",{placeholder:"Search products",filters:[["status","Active listings",[["archived","Archived"]]],["category","All categories",availableCategories],["stockStatus","All stock levels",[["inStock","More than 5"],["lowStock","Low stock"],["outOfStock","Out of stock"],["needsStock","5 or fewer"]]],["sort","Newest first",[["price_asc","Price ↑"],["price_desc","Price ↓"],["sold","Most sold"],["stock_asc","Stock ↑"],["stock_desc","Stock ↓"]]]]}) %>
   <% if(products.length){ %>
   <table>
     <thead><tr><th scope="col">Product</th><th scope="col">Seller</th><th scope="col">Price</th><th scope="col">Stock</th><th scope="col">Sold</th><th scope="col">Actions</th></tr></thead>
     <tbody>
     <% for(const row of products){ %>
       <tr>
-        <td><a class="person" href="/api/admin/products/<%= row._id %>/edit"><% if(row.image?.[0]?.url){ %><img src="<%= row.image[0].url %>" alt=""><% }else{ %><i class="fa-solid fa-cube avatar"></i><% } %><div><strong><%= row.title %></strong><small><%= row.category %></small></div></a></td>
+        <td><a class="person" href="/api/admin/products/<%= row._id %>/edit"><% if(row.image?.[0]?.url){ %><img src="<%= row.image[0].url %>" alt=""><% }else{ %><i class="fa-solid fa-cube avatar"></i><% } %><div><strong><%= row.title %></strong><small><%= row.category %> · <%= row.sku || "No SKU" %><%= row.archivedAt?" · Archived":"" %></small></div></a></td>
         <td><%= ui.name(row.owner) %></td>
         <td><strong><%= ui.money(row.discountPrice ?? row.price) %></strong><% if(row.discountPrice!=null){ %><small><del><%= ui.money(row.price) %></del></small><% } %></td>
         <td><span class="badge <%= row.stock===0?"bad":row.stock<=5?"wait":"good" %>"><%= row.stock %> left</span></td>
         <td><%= row.sold %></td>
-        <td><div class="actions"><a class="btn" href="/api/admin/products/<%= row._id %>/edit">Edit</a><%- include("../partials/delete",{url:"/api/admin/products/"+row._id,promptText:"Delete "+row.title+" and its reviews?"}) %></div></td>
+        <td><div class="actions"><%- include("../../layouts/listingActions",{row,admin:true}) %></div></td>
       </tr>
     <% } %>
     </tbody>

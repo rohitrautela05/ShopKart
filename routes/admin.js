@@ -44,6 +44,7 @@ router.post("/categories/rename", async (req,res) => {
             if (updated.modifiedCount) await Activity.create([{actor:req.session.user._id, summary:"Changed category from " + from + " to " + to + " on " + updated.modifiedCount + " listings"}],{session});
             return updated;
         });
+        require("../services/catalog").invalidateCategories();
         req.flash("success", result.modifiedCount + " products updated.");
     } else req.flash("error","Enter two different category names.");
     res.redirect("/api/admin/products");
@@ -61,7 +62,10 @@ router.get("/dashboard", controllers.renderDashboard);
 router.get("/products", controllers.renderProducts);
 router.get("/products/:id/edit", controllers.renderEditProductForm);
 router.put("/products/:id", upload.array('product[images]', 5), controllers.updateProduct);
-router.delete("/products/:id", controllers.deleteProduct);
+const { listingAction } = require("../controllers/product");
+router.post("/products/:id/archive", listingAction("archive"));
+router.post("/products/:id/restore", listingAction("restore"));
+router.delete("/products/:id", listingAction("delete"));
 
 // --- 3. Order Management Routes ---
 router.get("/orders", controllers.renderOrders);

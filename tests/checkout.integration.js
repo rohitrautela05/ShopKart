@@ -235,13 +235,17 @@ test("checkout on an isolated replica set", async t => {
         const linked = await Buyer.findById(customer._id).populate("cart");
         assert.equal(linked.cart.items[0].quantity,2);
     });
-    await t.test("deleting a product with orders rolls back; removing an unused listing cleans references", async () => {
+    await t.test("deleting referenced products rolls back and unused listings can be removed", async () => {
         const {removeListing}=require("../services/listings");
-        await assert.rejects(removeListing(a._id), /order history/);
+        await assert.rejects(removeListing(a._id,{role:"seller",_id:owner}), /order history/);
         assert.ok(await Product.exists({_id:a._id}));
         const unused=await Product.findOne({sku:"sku01"});
         await Cart.updateOne({_id:cart._id},{$push:{items:{product:unused._id,quantity:1}}});
-        await removeListing(unused._id);
+        const actor = {role:"seller",_id:owner};
+        await assert.rejects(removeListing(unused._id,actor), /Other records/);
+        assert.ok(await Product.exists({_id:unused._id}));
+        await Cart.updateOne({_id:cart._id},{$pull:{items:{product:unused._id}}});
+        await removeListing(unused._id,actor);
         assert.equal(await Product.exists({_id:unused._id}),null);
         assert.equal(await Cart.exists({"items.product":unused._id}),null);
     });

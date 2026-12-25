@@ -47,7 +47,7 @@ async function getRecentlyViewedProducts(req, { excludeId = null, limit = 6 } = 
 
     if (targetIds.length === 0) return [];
 
-    const products = await Product.find({ _id: { $in: targetIds } })
+    const products = await Product.find({ archivedAt:null, _id: { $in: targetIds } })
         .select("title price discountPercentage discountPrice image category stock averageRating sold")
         .lean();
 
@@ -76,7 +76,7 @@ async function getRelatedProducts(productId, { category = null, limit = 4 } = {}
         if (prod) targetCategory = prod.category;
     }
 
-    const query = { _id: { $ne: prodId } };
+    const query = { archivedAt:null, stock:{$gt:0}, _id: { $ne: prodId } };
     if (targetCategory) {
         query.category = targetCategory;
     }
@@ -90,7 +90,7 @@ async function getRelatedProducts(productId, { category = null, limit = 4 } = {}
     // If fewer than requested, supplement with top products from other categories
     if (related.length < limit) {
         const excludeIds = [prodId, ...related.map(r => r._id)];
-        const supplement = await Product.find({ _id: { $nin: excludeIds } })
+        const supplement = await Product.find({ archivedAt:null, stock:{$gt:0}, _id: { $nin: excludeIds } })
             .select("title price discountPercentage discountPrice image category stock averageRating sold")
             .sort({ sold: -1, stock: -1, createdAt: -1 })
             .limit(limit - related.length)
@@ -111,14 +111,14 @@ async function getRelatedProducts(productId, { category = null, limit = 4 } = {}
  * @param {Object} options - { limit }
  * @returns {Promise<Array>} Recommended products
  */
-async function getPersonalizedRecommendations(req, { limit = 6 } = {}) {
+async function getPersonalizedRecommendations(req, { limit = 6, exclude = [] } = {}) {
     const categoryFrequency = new Map();
-    const excludeIds = new Set();
+    const excludeIds = new Set(exclude.map(String));
 
     // 1. Collect categories from recently viewed products
     if (req && req.session && Array.isArray(req.session.recentlyViewed) && req.session.recentlyViewed.length > 0) {
         req.session.recentlyViewed.forEach(id => excludeIds.add(id));
-        const viewedProds = await Product.find({ _id: { $in: req.session.recentlyViewed } })
+        const viewedProds = await Product.find({ archivedAt:null, _id: { $in: req.session.recentlyViewed } })
             .select("category")
             .lean();
 
@@ -137,7 +137,7 @@ async function getPersonalizedRecommendations(req, { limit = 6 } = {}) {
             // Wishlist items
             const buyer = await Buyer.findById(userId)
                 .select("wishlist")
-                .populate({ path: "wishlist", populate: { path: "items", select: "category" } })
+                .populate({ path: "wishlist", populate: { path: "items", select: "category", match:{archivedAt:null} } })
                 .lean();
 
             if (buyer && buyer.wishlist && Array.isArray(buyer.wishlist.items)) {
@@ -152,7 +152,7 @@ async function getPersonalizedRecommendations(req, { limit = 6 } = {}) {
             }
 
             // Past Order items
-            const pastOrders = await Order.find({ buyer: userId })
+            const pastOrders = await Order.find({ buyer: userId, orderStatus:{$ne:"Cancelled"}, returnStatus:{$ne:"Return Approved"} }).sort({createdAt:-1})
                 .select("items.product")
                 .populate({ path: "items.product", select: "category" })
                 .limit(5)
@@ -184,7 +184,7 @@ async function getPersonalizedRecommendations(req, { limit = 6 } = {}) {
 
     if (sortedCategories.length > 0) {
         const targetCategories = sortedCategories.slice(0, 3);
-        recommended = await Product.find({
+        recommended = await Product.find({ archivedAt:null,
             category: { $in: targetCategories },
             stock: { $gt: 0 },
             _id: { $nin: Array.from(excludeIds).map(id => new mongoose.Types.ObjectId(id)) }
@@ -202,7 +202,7 @@ async function getPersonalizedRecommendations(req, { limit = 6 } = {}) {
             ...recommended.map(p => p._id)
         ];
 
-        const fallback = await Product.find({
+        const fallback = await Product.find({ archivedAt:null,
             _id: { $nin: currentExcluded },
             stock: { $gt: 0 }
         })
@@ -254,7 +254,7 @@ async function addToComparison(req, productId) {
         };
     }
 
-    const product = await Product.findById(idStr).select("_id title").lean();
+    const product = await Product.findOne({_id:idStr, archivedAt:null}).select("_id title").lean();
     if (!product) {
         return { success: false, message: "Product not found." };
     }
@@ -324,7 +324,7 @@ async function getComparisonProducts(req) {
         return [];
     }
 
-    const products = await Product.find({ _id: { $in: validIds } })
+    const products = await Product.find({ archivedAt:null, _id: { $in: validIds } })
         .select("title description price discountPercentage discountPrice stock sold image category averageRating reviewCount")
         .lean();
 

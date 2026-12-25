@@ -14,39 +14,20 @@ router.get("/recent", async (req, res) => {
 
 router.get("/suggestions", async (req,res) => {
     const term = String(req.query.q || "").trim().slice(0,60);
-    const titles = term.length < 2 ? [] : await Product.find({$text:{$search:term}})
+    const titles = term.length < 2 ? [] : await Product.find({archivedAt:null,title:new RegExp(controllers.escapeRegex(term),"i")})
         .select("title").limit(5).lean();
     res.json(titles.map(p=>p.title));
 });
 
 // Category Show Page
 router.get("/categories", async (req, res) => {
-    try {
-        const uniqueCategories = await Product.aggregate([
-            { $group: { _id: "$category", product: { $first: "$$ROOT" } } },
-            { $replaceRoot: { newRoot: "$product" } },
-            { $sort: { category: 1 } }
-        ]);
-        res.render("products/categories.ejs", { products: uniqueCategories });
-    } catch (err) {
-        console.error("Categories error:", err);
-        req.flash("error", "Error loading categories");
-        res.redirect("/api/products");
-    }
+    const categories = await require("../services/catalog").listCategories();
+    res.render("products/categories.ejs", { products: categories.filter(Boolean).sort().map(category=>({category})) });
 });
 
-router.get("/categories/:category", async (req, res) => {
-    try {
-        let { category } = req.params;
-        let products = await Product.find({ category }).lean();
-        res.render("products/categoryProducts.ejs", { products });
-    } catch (err) {
-        console.error("Category products error:", err);
-        req.flash("error", "Error loading category products");
-        res.redirect("/api/products");
-    }
+router.get("/categories/:category", (req,res) => {
+    res.redirect("/api/products?category=" + encodeURIComponent(req.params.category));
 });
-
 
 router.get("/search", controllers.searchProducts);
 
@@ -60,6 +41,6 @@ router.post("/compare/:id", controllers.addCompareProduct);
 router.get("/:id", controllers.showProduct);
 
 // Delete Product and Cloudinary Images
-router.delete("/:id", isLoggedIn, isSeller, isOwner, controllers.destroyProduct);
+router.delete("/:id", isLoggedIn, isSeller, isOwner, controllers.listingAction("delete"));
 
 module.exports = router;

@@ -18,7 +18,7 @@
     <% } else { %>
         <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-6">
             <% for(let product of products) { %>
-                <a href="/api/products/categories/<%= encodeURIComponent(product.category) %>" class="cursor-pointer group">
+                <a href="/api/products?category=<%= encodeURIComponent(product.category) %>" class="cursor-pointer group">
                     <div class="department">
                         <i class="fa-solid fa-arrow-up-right-from-square" aria-hidden="true"></i>
                         <span><%= product.category %></span>
