@@ -1,15 +1,11 @@
-const { Buyer, User } = require("../models/User");
-const Order = require("../models/Order");
+const { User } = require("../models/User");
 const express = require("express");
 const router = express.Router({});
 const multer = require("multer");
 const cloudinary = require("cloudinary").v2;
 const { storage, uploadLimits } = require("../cloudConfig");
 const upload = multer({ storage, limits: uploadLimits });
-const crypto = require("crypto");
-const mongoose = require("mongoose");
 const { isLoggedIn } = require("../middleware/middleware");
-const { canCancelOrder, canReturnOrder, performOrderCancellation } = require("../utility/orderLifecycle");
 
 
 
@@ -143,145 +139,11 @@ router.post("/profile", isLoggedIn, async (req, res, next) => {
     }
 });
 
-// My Orders
-router.get("/orders", isLoggedIn, async (req, res) => {
-    try {
-        const user = await User.findById(req.session.user._id)
-            .populate({
-                path: "orders",
-                populate: {
-                    path: "items.product"
-                }
-            });
-
-        const orders = (user && user.orders) ? user.orders : [];
-
-        res.render("user/Account/orders", {
-            orders: orders
-        });
-    } catch (err) {
-        console.error(err);
-        req.flash("error", "Failed to load orders");
-        res.redirect("/api/user/profile");
-    }
-});
-
-router.get("/orders/:id/invoice.pdf", isLoggedIn, async (req, res) => {
-    const order = mongoose.isObjectIdOrHexString(req.params.id) && await Order.findOne({
-        _id:req.params.id, buyer:req.session.user._id
-    }).populate("items.product", "title");
-    if (!order) return res.sendStatus(404);
-    const pdf = require("../services/invoice")(order);
-    res.attachment("ShopKart-" + order._id + ".pdf");
-    pdf.pipe(res);
-    pdf.end();
-});
-
-// Buyer Order Cancellation
-router.post("/orders/:id/cancel", isLoggedIn, async (req, res) => {
-    const isJson = req.xhr || (req.headers.accept && req.headers.accept.includes("json"));
-    try {
-        const { id } = req.params;
-        if (!id || !mongoose.Types.ObjectId.isValid(id)) {
-            if (isJson) return res.status(400).json({ success: false, message: "Invalid order ID." });
-            req.flash("error", "Invalid order ID.");
-            return res.redirect("/api/user/orders");
-        }
-
-        const order = await Order.findById(id);
-        if (!order) {
-            if (isJson) return res.status(404).json({ success: false, message: "Order not found." });
-            req.flash("error", "Order not found.");
-            return res.redirect("/api/user/orders");
-        }
-
-        const buyerId = req.session.user._id.toString();
-        if (order.buyer.toString() !== buyerId) {
-            if (isJson) return res.status(403).json({ success: false, message: "Unauthorized: You can only cancel your own orders." });
-            req.flash("error", "Unauthorized: You can only cancel your own orders.");
-            return res.redirect("/api/user/orders");
-        }
-
-        const check = canCancelOrder(order);
-        if (!check.allowed) {
-            if (isJson) return res.status(400).json({ success: false, message: check.reason });
-            req.flash("error", check.reason);
-            return res.redirect("/api/user/orders");
-        }
-
-        const reason = (req.body.cancellationReason || req.body.reason)
-            ? String(req.body.cancellationReason || req.body.reason).trim()
-            : "Cancelled by buyer";
-
-        await performOrderCancellation(order, { initiator: "buyer", reason });
-
-        const shortId = String(order._id).slice(-8);
-        const msg = `Order #${shortId} has been successfully cancelled.`;
-        if (isJson) {
-            return res.json({ success: true, message: msg, order });
-        }
-        req.flash("success", msg);
-        return res.redirect("/api/user/orders");
-    } catch (err) {
-        console.error("Order Cancellation Error:", err);
-        const msg = err.message || "Failed to cancel order.";
-        if (isJson) return res.status(500).json({ success: false, message: msg });
-        req.flash("error", msg);
-        return res.redirect("/api/user/orders");
-    }
-});
-
-// Buyer Return Request
-router.post("/orders/:id/return", isLoggedIn, async (req, res) => {
-    const isJson = req.xhr || (req.headers.accept && req.headers.accept.includes("json"));
-    try {
-        const { id } = req.params;
-        if (!id || !mongoose.Types.ObjectId.isValid(id)) {
-            if (isJson) return res.status(400).json({ success: false, message: "Invalid order ID." });
-            req.flash("error", "Invalid order ID.");
-            return res.redirect("/api/user/orders");
-        }
-
-        const order = await Order.findById(id);
-        if (!order) {
-            if (isJson) return res.status(404).json({ success: false, message: "Order not found." });
-            req.flash("error", "Order not found.");
-            return res.redirect("/api/user/orders");
-        }
-
-        const buyerId = req.session.user._id.toString();
-        if (order.buyer.toString() !== buyerId) {
-            if (isJson) return res.status(403).json({ success: false, message: "Unauthorized: You can only request returns for your own orders." });
-            req.flash("error", "Unauthorized: You can only request returns for your own orders.");
-            return res.redirect("/api/user/orders");
-        }
-
-        const check = canReturnOrder(order);
-        if (!check.allowed) {
-            if (isJson) return res.status(400).json({ success: false, message: check.reason });
-            req.flash("error", check.reason);
-            return res.redirect("/api/user/orders");
-        }
-
-        const reason = (req.body.returnReason || req.body.reason)
-            ? String(req.body.returnReason || req.body.reason).trim()
-            : "Product return requested by customer";
-
-        await require("../utility/orderLifecycle").requestReturn(order, reason);
-        const shortId = String(order._id).slice(-8);
-        const msg = `Return request for Order #${shortId} has been submitted for review.`;
-        if (isJson) {
-            return res.json({ success: true, message: msg, order });
-        }
-        req.flash("success", msg);
-        return res.redirect("/api/user/orders");
-    } catch (err) {
-        console.error("Order Return Request Error:", err);
-        const msg = err.message || "Failed to submit return request.";
-        if (isJson) return res.status(500).json({ success: false, message: msg });
-        req.flash("error", msg);
-        return res.redirect("/api/user/orders");
-    }
-});
+const orders = require("../controllers/orders");
+router.use("/orders",isLoggedIn,require("../middleware/middleware").isBuyer);
+router.get("/orders",orders.history);
+router.get("/orders/:id/invoice.pdf",orders.invoice);
+router.post("/orders/:id/cancel",orders.cancel);
+router.post("/orders/:id/return",orders.requestReturn);
 
 module.exports = router;

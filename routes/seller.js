@@ -56,7 +56,7 @@ router.post("/products/:id/restore", isLoggedIn, isSeller, isOwner, approvedToLi
 router.get("/orders", isLoggedIn, isSeller, controllers.sellerOrders);
 
 // See customers & purchase history
-router.get("/customers", isLoggedIn, isSeller, controllers.renderCustomersPage);
+router.get("/customers", isLoggedIn, isSeller, (req,res)=>res.redirect("/api/seller/orders"));
 
 // Update Order Status
 router.put("/orders/:id/status", isLoggedIn, isSeller, controllers.updateOrderStatus);

@@ -1,0 +1,38 @@
+<%
+const groups=ui.shipments(order);
+const returns=order.returnStatus && order.returnStatus!=="None";
+%>
+<% if(returns){ %><p class="order-note"><strong><%= order.returnStatus %></strong><%= order.returnAdminComment?' · '+order.returnAdminComment:'' %></p><% } %>
+<% groups.forEach((shipment,index)=>{ %>
+  <section class="shipment">
+    <header>
+      <strong><%= groups.length>1?'Shipment '+(index+1)+' of '+groups.length:'Shipment' %></strong>
+      <span class="state-badge <%= shipment.status==='Cancelled'?'cancelled':'' %>"><%= shipment.status %></span>
+    </header>
+    <% if(detail && shipment.status!=="Cancelled"){ %>
+      <ol class="milestones" aria-label="Shipment progress">
+        <% ui.stages.forEach((stage,i)=>{ %>
+          <li class="<%= i<=ui.stages.indexOf(shipment.status)?'reached':'' %>" <%- stage===shipment.status?'aria-current="step"':'' %>><%= stage %></li>
+        <% }) %>
+      </ol>
+    <% } %>
+    <ul class="mini-list">
+      <% for(const line of shipment.items){
+        const product=line.product;
+        const title=line.title || product?.title || "Product unavailable";
+      %>
+        <li>
+          <img loading="lazy" alt="" src="<%= product?.image?.[0]?.url || '/placeholder.svg' %>">
+          <div>
+            <strong>
+              <% if(product && !product.archivedAt){ %><a href="/api/products/<%= product._id %>"><%= title %></a><% } else { %><%= title %><% } %>
+            </strong>
+            <small><%= line.variantLabel?line.variantLabel+' · ':'' %><%= line.quantity %> × <%= ui.money(line.price) %></small>
+            <% if(!product || product.archivedAt){ %><small>Listing no longer available</small><% } %>
+          </div>
+          <b><%= ui.money(line.price*line.quantity) %></b>
+        </li>
+      <% } %>
+    </ul>
+  </section>
+<% }) %>

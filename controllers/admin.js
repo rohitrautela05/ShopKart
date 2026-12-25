@@ -8,7 +8,6 @@ const Wishlist = require("../models/Wishlist");
 const Coupon = require("../models/Coupon");
 const cloudinary = require("cloudinary").v2;
 const { asyncWrapper } = require("../utility/wrapAsync");
-const { performOrderCancellation, performReturnApproval, performReturnRejection } = require("../utility/orderLifecycle");
 
 
 // Helper: Escape special regex characters to prevent ReDoS
@@ -342,89 +341,14 @@ module.exports.renderOrderDetail = asyncWrapper(async (req, res) => {
     }
 
     res.render("admin/orders/show.ejs", {
+        paymentOptions:require("../utility/orderLifecycle").paymentOptions(order),
         currentTab: "orders",
         order
     });
 });
 
-module.exports.updateOrderStatus = asyncWrapper(async (req, res) => {
-    const { id } = req.params;
-    if (!id || !mongoose.Types.ObjectId.isValid(id)) {
-        req.flash("error", "Invalid order reference.");
-        return res.redirect("/api/admin/orders");
-    }
-
-    const order = await Order.findById(id);
-    if (!order) {
-        req.flash("error", "Order not found.");
-        return res.redirect("/api/admin/orders");
-    }
-
-    if (req.body.version != null && Number(req.body.version) !== (order.__v ?? 0)) {
-        req.flash("error", "This order changed. Review the latest status and try again.");
-        return res.redirect("/api/admin/orders/"+order._id);
-    }
-    const { orderStatus, paymentStatus } = req.body;
-    const validOrderStatuses = ["Placed", "Packed", "Shipped", "Delivered", "Cancelled"];
-    const validPaymentStatuses = ["Pending", "Processing", "Paid", "Failed", "Refunded", "Refund Received"];
-
-    if (orderStatus === "Cancelled" && order.orderStatus !== "Cancelled") {
-        const reason = req.body.cancellationReason || req.body.reason || "Cancelled by administrator";
-        await performOrderCancellation(order, { initiator:"admin", reason });
-    } else {
-        await require("../utility/orderLifecycle").updateShipment(order, {
-            stage:validOrderStatuses.includes(orderStatus) ? orderStatus : undefined,
-            payment:validPaymentStatuses.includes(paymentStatus) ? paymentStatus : undefined,
-            adminId:req.session.user._id
-        });
-    }
-    req.flash("success", `Order #${String(order._id).slice(-8)} status updated.`);
-    return res.redirect(`/api/admin/orders/${order._id}`);
-});
-
-module.exports.reviewOrderReturn = asyncWrapper(async (req, res) => {
-    const { id } = req.params;
-    const { action, adminComment } = req.body;
-    const isJson = req.xhr || (req.headers.accept && req.headers.accept.includes("json"));
-
-    if (!id || !mongoose.Types.ObjectId.isValid(id)) {
-        if (isJson) return res.status(400).json({ success: false, message: "Invalid order reference." });
-        req.flash("error", "Invalid order reference.");
-        return res.redirect("/api/admin/orders");
-    }
-
-    const order = await Order.findById(id);
-    if (!order) {
-        if (isJson) return res.status(404).json({ success: false, message: "Order not found." });
-        req.flash("error", "Order not found.");
-        return res.redirect("/api/admin/orders");
-    }
-
-    if (order.returnStatus !== "Return Requested") {
-        const msg = `Order cannot be reviewed for return (current return status: '${order.returnStatus}').`;
-        if (isJson) return res.status(400).json({ success: false, message: msg });
-        req.flash("error", msg);
-        return res.redirect(`/api/admin/orders/${order._id}`);
-    }
-
-    if (action === "approve") {
-        await performReturnApproval(order, { adminComment });
-        const msg = `Return request for Order #${String(order._id).slice(-8)} approved. Inventory restored and refund initiated.`;
-        if (isJson) return res.status(200).json({ success: true, message: msg, order });
-        req.flash("success", msg);
-    } else if (action === "reject") {
-        await performReturnRejection(order, { adminComment });
-        const msg = `Return request for Order #${String(order._id).slice(-8)} declined.`;
-        if (isJson) return res.status(200).json({ success: true, message: msg, order });
-        req.flash("success", msg);
-    } else {
-        const msg = "Invalid return review action. Must be 'approve' or 'reject'.";
-        if (isJson) return res.status(400).json({ success: false, message: msg });
-        req.flash("error", msg);
-    }
-
-    return res.redirect(`/api/admin/orders/${order._id}`);
-});
+module.exports.updateOrderStatus = require("./shipments").update;
+module.exports.reviewOrderReturn = require("./shipments").decideReturn;
 
 // ==========================================
 // 4. USER MANAGEMENT

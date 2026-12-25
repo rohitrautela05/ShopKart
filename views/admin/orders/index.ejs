@@ -2,7 +2,7 @@
 <%- include("../partials/title",{title:"Orders",subtitle:totalOrders+" matching records"}) %>
 
 <section class="panel list">
-  <%- include("../partials/filters",{placeholder:"Order ID or customer",filters:[["orderStatus","All stages",["Placed","Packed","Shipped","Delivered","Cancelled"]],["paymentStatus","All payments",["Pending","Processing","Paid","Failed","Refunded","Refund Received"]],["paymentMethod","All methods",["COD","Card","UPI","EMI"]],["returns","All returns",[["requested","Needs review"]]]]}) %>
+  <%- include("../partials/filters",{placeholder:"Order ID or customer",filters:[["orderStatus","All stages",["Placed","Packed","Shipped","Delivered","Cancelled"]],["paymentStatus","All payments",["Pending","Processing","Paid","Failed","Refunded","Refund Received","Not collected"]],["paymentMethod","All methods",["COD","Card","UPI","EMI"]],["returns","All returns",[["requested","Needs review"]]]]}) %>
   <% if(orders.length){ %>
   <table>
     <thead><tr><th scope="col">Order</th><th scope="col">Customer</th><th scope="col">Total</th><th scope="col">Payment</th><th scope="col">Stage</th><th scope="col">Actions</th></tr></thead>

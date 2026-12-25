@@ -62,7 +62,7 @@ async function placeOrder({ token, buyerId, isBuyNow, pricing, details, saveAddr
         const order = new Order({
             ...details, buyer: buyerId, checkoutToken:token,
             items: fresh.items.map(i => ({ product: i.productId, seller: i.product.owner,
-                title: i.title, unitCost: i.product.unitCost, price: i.effectivePrice, originalPrice: i.originalPrice, quantity: i.quantity })),
+                title: i.title, variantLabel:i.product.variantLabel, unitCost: i.product.unitCost, price: i.effectivePrice, originalPrice: i.originalPrice, quantity: i.quantity })),
             originalAmount: fresh.originalTotal, productDiscountAmount: fresh.productDiscountTotal,
             subtotalAmount: fresh.subtotal, totalAmount: fresh.finalTotal,
             coupon: { code: fresh.couponCode, discount: fresh.couponDiscount }

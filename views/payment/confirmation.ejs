@@ -1,302 +1,47 @@
-<% layout("./boilerplate/boilerplate.ejs") -%>
-
-<div class="container mx-auto px-4 sm:px-6 py-10 max-w-5xl">
-
-  <!-- Top Hero / Banner -->
-  <div class="bg-white rounded-3xl border border-gray-100 shadow-xl overflow-hidden mb-8">
-    <div class="bg-gradient-to-r from-emerald-600 via-teal-600 to-indigo-700 p-8 sm:p-10 text-white text-center relative overflow-hidden">
-      <!-- Decorative background shapes -->
-      <div class="absolute -right-10 -bottom-10 w-48 h-48 bg-white/10 rounded-full blur-2xl pointer-events-none"></div>
-      <div class="absolute -left-10 -top-10 w-48 h-48 bg-white/10 rounded-full blur-2xl pointer-events-none"></div>
-
-      <div class="relative z-10 flex flex-col items-center">
-        <div class="w-20 h-20 bg-white/20 backdrop-blur-md rounded-full flex items-center justify-center mb-4 shadow-inner">
-          <% if (order.orderStatus === "Cancelled") { %>
-            <i class="fa-solid fa-ban text-4xl text-rose-200"></i>
-          <% } else if (order.returnStatus === "Return Approved") { %>
-            <i class="fa-solid fa-rotate-left text-4xl text-white"></i>
-          <% } else if (order.paymentStatus === "Paid") { %>
-            <i class="fa-solid fa-check text-4xl text-white"></i>
-          <% } else { %>
-            <i class="fa-solid fa-truck-fast text-4xl text-white"></i>
-          <% } %>
-        </div>
-
-        <h1 class="text-2xl sm:text-4xl font-extrabold tracking-tight">
-          <% if (order.orderStatus === "Cancelled") { %>
-            Order Cancelled
-          <% } else if (order.returnStatus === "Return Approved") { %>
-            Return Approved & Refunded
-          <% } else if (order.paymentStatus === "Paid") { %>
-            Payment Successful & Order Confirmed!
-          <% } else { %>
-            Order Placed Successfully!
-          <% } %>
-        </h1>
-
-        <div class="inline-flex items-center gap-2 mt-3 px-4 py-1.5 rounded-full bg-white/20 backdrop-blur-md text-xs sm:text-sm font-semibold text-emerald-50">
-          <i class="fa-solid fa-shield-halved"></i>
-          <% if (order.orderStatus === "Cancelled") { %>
-            Cancellation Processed — <%= order.paymentStatus === "Refunded" ? "Simulated Refund Issued" : "Order Terminated" %>
-          <% } else if (order.returnStatus === "Return Approved") { %>
-            Return Processed — Simulated Refund Issued
-          <% } else if (order.paymentStatus === "Paid") { %>
-            Demo Payment Successful — Simulated Transaction
-          <% } else { %>
-            Cash on Delivery: Payment Pending Upon Delivery
-          <% } %>
-        </div>
-
-        <p class="text-emerald-100 text-xs sm:text-sm mt-3 max-w-lg">
-          <% if (order.orderStatus === "Cancelled") { %>
-            This order has been cancelled<%= order.cancellationReason ? ` (${order.cancellationReason})` : '' %>. Any inventory items have been restored.
-          <% } else { %>
-            Thank you for your order. A confirmation snapshot has been recorded for your account.
-          <% } %>
-        </p>
-      </div>
+<% layout("./boilerplate/boilerplate.ejs")
+const heading = order.orderStatus==="Cancelled" ? "Order cancelled" : order.returnStatus==="Return Approved" ? "Return approved"
+  : order.returnStatus==="Return Requested" ? "Return requested" : order.orderStatus==="Placed" ? "Order confirmed" : "Order "+order.orderStatus.toLowerCase();
+const address=order.shippingAddress;
+%>
+<main class="workspace">
+  <header class="work-heading">
+    <div><h1><%= heading %></h1><p>Order #<%= String(order._id).slice(-8) %> · <%= ui.date(order.createdAt) %></p></div>
+    <a class="control secondary" href="/api/user/orders">All orders</a>
+  </header>
+  <div class="basket-layout">
+    <div class="stack-list">
+      <section class="surface panel order-card">
+        <div class="work-heading"><h2>Order details</h2><a class="text-action" href="/api/user/orders/<%= order._id %>/invoice.pdf" download>Invoice PDF ↓</a></div>
+        <small>Reference · <%= order._id %></small>
+        <% if(order.deliveredAt){ %><small>Delivered <%= ui.date(order.deliveredAt) %></small><% } %>
+        <% if(order.cancelledAt){ %><small>Cancelled <%= ui.date(order.cancelledAt) %> · <%= order.cancellationReason %></small><% } %>
+        <% if(order.returnReason){ %><small>Return reason · <%= order.returnReason %></small><% } %>
+        <%- include("../layouts/shipments",{order,ui,detail:true}) %>
+        <%- include("../layouts/orderActions",{order,ui}) %>
+      </section>
+      <% if(address){ %><section class="surface panel">
+        <h2>Delivery address</h2><div class="address-block"><%- include("../layouts/addressLines",{row:address}) %></div>
+      </section><% } %>
     </div>
-
-    <!-- Quick Info Strip -->
-    <div class="grid grid-cols-2 md:grid-cols-4 divide-y md:divide-y-0 md:divide-x divide-gray-100 bg-gray-50/75 border-b border-gray-100">
-      <div class="p-4 sm:p-5 text-center">
-        <span class="text-xs uppercase font-bold tracking-wider text-gray-400 block mb-1">Order ID</span>
-        <span class="font-mono text-xs sm:text-sm font-bold text-gray-800 break-all"><%= order._id %></span>
+    <aside class="receipt-summary surface payment-summary">
+      <h2>Payment summary</h2>
+      <div><strong><%= ui.paymentLabel(order) %></strong> · <%= order.paymentMethod %>
+        <% if(order.maskedCard){ %><small><%= order.maskedCard %></small><% } %>
+        <% if(order.emiDuration){ %><small><%= order.emiDuration %> monthly payments of about <%= ui.money(order.emiMonthlyAmount) %></small><% } %>
+        <% if(order.transactionId){ %><small>Reference · <%= order.transactionId %></small><% } %>
       </div>
-      <div class="p-4 sm:p-5 text-center">
-        <span class="text-xs uppercase font-bold tracking-wider text-gray-400 block mb-1">Date Placed</span>
-        <span class="text-xs sm:text-sm font-semibold text-gray-700">
-          <%= new Date(order.createdAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }) %>
-        </span>
-      </div>
-      <div class="p-4 sm:p-5 text-center">
-        <span class="text-xs uppercase font-bold tracking-wider text-gray-400 block mb-1">Payment Method</span>
-        <span class="text-xs sm:text-sm font-bold text-indigo-700"><%= order.paymentMethod %></span>
-      </div>
-      <div class="p-4 sm:p-5 text-center">
-        <span class="text-xs uppercase font-bold tracking-wider text-gray-400 block mb-1">Total Paid</span>
-        <span class="text-base sm:text-lg font-extrabold text-emerald-600">&#8377;<%= order.totalAmount ? order.totalAmount.toLocaleString('en-IN') : '0' %></span>
-      </div>
-    </div>
+      <dl>
+        <div><dt>Items</dt><dd><%= ui.money(order.originalAmount ?? order.items.reduce((n,i)=>n+i.price*i.quantity,0)) %></dd></div>
+        <% if(order.productDiscountAmount && order.originalAmount!=null){ %><div><dt>Product savings</dt><dd>− <%= ui.money(order.productDiscountAmount) %></dd></div><% } %>
+        <% if(order.coupon?.discount){ %><div><dt>Coupon · <%= order.coupon.code %></dt><dd>− <%= ui.money(order.coupon.discount) %></dd></div><% } %>
+        <div><dt>Order total</dt><dd><%= ui.money(order.totalAmount) %></dd></div>
+      </dl>
+      <% if(order.refundTransactionId){ %>
+        <div class="order-note"><strong>Refunded <%= ui.money(order.totalAmount) %></strong>
+          <small><%= ui.date(order.refundedAt) %></small><small><%= order.refundTransactionId %></small>
+        </div>
+      <% } %>
+      <small>All payments and refunds are simulated.</small>
+    </aside>
   </div>
-
-  <!-- Content Grid: Items & Order Details -->
-  <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
-    
-    <!-- Left Column: Ordered Items List (2 Cols) -->
-    <div class="lg:col-span-2 space-y-6">
-      <div class="bg-white rounded-2xl border border-gray-200 shadow-sm p-6">
-        <h2 class="text-lg font-bold text-gray-900 mb-4 flex items-center justify-between">
-          <span class="flex items-center gap-2">
-            <i class="fa-solid fa-boxes-stacked text-indigo-600"></i> Purchased Items
-          </span>
-          <span class="text-xs font-semibold px-2.5 py-1 bg-indigo-50 text-indigo-700 rounded-lg">
-            <%= order.items ? order.items.length : 0 %> Item(s)
-          </span>
-        </h2>
-
-        <div class="divide-y divide-gray-100">
-          <% if (order.items && order.items.length > 0) { %>
-            <% order.items.forEach(item => { %>
-              <div class="py-4 first:pt-0 last:pb-0 flex items-center gap-4">
-                <!-- Product Image -->
-                <div class="w-16 h-16 sm:w-20 sm:h-20 rounded-xl bg-gray-50 border border-gray-200 flex-shrink-0 p-1 flex items-center justify-center overflow-hidden">
-                  <img 
-                    src="<%= (item.product?.image && item.product.image.length > 0 && item.product.image[0].url) ? item.product.image[0].url : '/placeholder.svg' %>"
-                    alt="<%= item.product?.title || 'Product' %>" 
-                    class="w-full h-full object-contain"
-                  >
-                </div>
-
-                <!-- Product Info -->
-                <div class="flex-1 min-w-0">
-                  <h3 class="font-bold text-gray-900 text-sm sm:text-base truncate">
-                    <% if (item.product?._id && !item.product.archivedAt) { %>
-                      <a href="/api/products/<%= item.product._id %>" class="hover:text-indigo-600 transition-colors">
-                        <%= item.title || item.product.title %>
-                      </a>
-                    <% } else { %>
-                      <%= item.title || item.product?.title || "Unavailable product" %>
-                    <% } %>
-                  </h3>
-                  <div class="text-xs text-gray-500 mt-1 flex items-center gap-3">
-                    <span>Qty: <strong class="text-gray-800"><%= item.quantity %></strong></span>
-                    <span>•</span>
-                    <span>Price: <strong class="text-gray-800">&#8377;<%= item.price ? item.price.toLocaleString('en-IN') : '0' %></strong></span>
-                  </div>
-                </div>
-
-                <!-- Item Line Total -->
-                <div class="text-right">
-                  <span class="text-sm sm:text-base font-extrabold text-gray-900">
-                    &#8377;<%= ((item.price || 0) * (item.quantity || 1)).toLocaleString('en-IN') %>
-                  </span>
-                </div>
-              </div>
-            <% }); %>
-          <% } %>
-        </div>
-
-        <!-- Total Breakdown footer -->
-        <div class="mt-6 pt-4 border-t border-gray-100 space-y-2 text-sm text-gray-600">
-          <% if (order.originalAmount && order.originalAmount > order.totalAmount) { %>
-            <div class="flex justify-between items-center">
-              <span>Gross Total</span>
-              <span class="font-medium text-gray-800">&#8377;<%= order.originalAmount.toLocaleString('en-IN') %></span>
-            </div>
-          <% } %>
-          <% if (order.productDiscountAmount && order.productDiscountAmount > 0) { %>
-            <div class="flex justify-between items-center text-emerald-600">
-              <span>Product Savings</span>
-              <span class="font-medium">- &#8377;<%= order.productDiscountAmount.toLocaleString('en-IN') %></span>
-            </div>
-          <% } %>
-          <% if (order.coupon && order.coupon.code && order.coupon.discount > 0) { %>
-            <div class="flex justify-between items-center text-emerald-700 bg-emerald-50/50 p-2 rounded-xl border border-emerald-100 font-semibold">
-              <span class="flex items-center gap-1.5">
-                <i class="fa-solid fa-ticket text-xs"></i> Coupon (<%= order.coupon.code %>)
-              </span>
-              <span>- &#8377;<%= order.coupon.discount.toLocaleString('en-IN') %></span>
-            </div>
-          <% } %>
-          <div class="pt-2 border-t border-gray-100 flex justify-between items-center font-bold text-gray-900">
-            <span>Total Amount Paid</span>
-            <span class="text-xl font-black text-emerald-700">&#8377;<%= order.totalAmount ? order.totalAmount.toLocaleString('en-IN') : '0' %></span>
-          </div>
-        </div>
-      </div>
-    </div>
-
-    <!-- Right Column: Shipping Snapshot & Payment Details (1 Col) -->
-    <div class="space-y-6">
-
-      <!-- Shipping Address Snapshot -->
-      <div class="bg-white rounded-2xl border border-gray-200 shadow-sm p-6">
-        <h3 class="text-sm font-bold uppercase tracking-wider text-gray-700 mb-3 flex items-center gap-2">
-          <i class="fa-solid fa-location-dot text-indigo-600"></i> Shipping Address
-        </h3>
-        
-        <% if (order.shippingAddress && order.shippingAddress.name) { %>
-          <div class="text-sm text-gray-600 space-y-1 bg-gray-50/80 p-4 rounded-xl border border-gray-100">
-            <p class="font-bold text-gray-900 text-base"><%= order.shippingAddress.name %></p>
-            <p><%= order.shippingAddress.address %></p>
-            <p><%= order.shippingAddress.city %>, <%= order.shippingAddress.state %> - <%= order.shippingAddress.zip_code %></p>
-            <p><%= order.shippingAddress.country || 'India' %></p>
-            <% if (order.shippingAddress.mobile_number) { %>
-              <p class="pt-2 text-xs font-semibold text-gray-700 flex items-center gap-1.5">
-                <i class="fa-solid fa-phone text-gray-400"></i> +91 <%= order.shippingAddress.mobile_number %>
-              </p>
-            <% } %>
-          </div>
-        <% } else { %>
-          <p class="text-xs text-gray-500 italic">No address details saved for this order.</p>
-        <% } %>
-      </div>
-
-      <!-- Payment & Transaction Details -->
-      <div class="bg-white rounded-2xl border border-gray-200 shadow-sm p-6">
-        <h3 class="text-sm font-bold uppercase tracking-wider text-gray-700 mb-3 flex items-center gap-2">
-          <i class="fa-solid fa-credit-card text-indigo-600"></i> Payment Details
-        </h3>
-
-        <div class="space-y-3 text-xs sm:text-sm">
-          <div class="flex justify-between items-center py-1 border-b border-gray-100">
-            <span class="text-gray-500">Method</span>
-            <span class="font-bold text-gray-900"><%= order.paymentMethod %></span>
-          </div>
-
-          <div class="flex justify-between items-center py-1 border-b border-gray-100">
-            <span class="text-gray-500">Payment Status</span>
-            <% if (order.paymentStatus === "Paid") { %>
-              <span class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800">
-                Paid
-              </span>
-            <% } else if (order.paymentStatus === "Refunded") { %>
-              <span class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-purple-100 text-purple-800">
-                Refunded
-              </span>
-            <% } else { %>
-              <span class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-amber-100 text-amber-800">
-                <%= order.paymentStatus %>
-              </span>
-            <% } %>
-          </div>
-
-          <div class="flex justify-between items-center py-1 border-b border-gray-100">
-            <span class="text-gray-500">Order Status</span>
-            <span class="px-2.5 py-0.5 rounded-full text-xs font-bold <%= order.orderStatus === 'Cancelled' ? 'bg-rose-100 text-rose-800' : (order.orderStatus === 'Delivered' ? 'bg-emerald-100 text-emerald-800' : 'bg-blue-100 text-blue-800') %>">
-              <%= order.orderStatus || 'Placed' %>
-            </span>
-          </div>
-
-          <% if (order.returnStatus && order.returnStatus !== 'None') { %>
-            <div class="flex justify-between items-center py-1 border-b border-gray-100">
-              <span class="text-gray-500">Return Status</span>
-              <span class="px-2.5 py-0.5 rounded-full text-xs font-bold <%= order.returnStatus === 'Return Approved' ? 'bg-emerald-100 text-emerald-800' : (order.returnStatus === 'Return Rejected' ? 'bg-rose-100 text-rose-800' : 'bg-amber-100 text-amber-800') %>">
-                <%= order.returnStatus %>
-              </span>
-            </div>
-          <% } %>
-
-          <% if (order.refundTransactionId) { %>
-            <div class="py-1 border-b border-gray-100">
-              <span class="text-gray-500 block text-xs">Simulated Refund ID</span>
-              <span class="font-mono text-xs font-bold text-emerald-700 break-all"><%= order.refundTransactionId %></span>
-            </div>
-          <% } %>
-
-          <% if (order.transactionId) { %>
-            <div class="py-1 border-b border-gray-100">
-              <span class="text-gray-500 block text-xs">Simulated Transaction ID</span>
-              <span class="font-mono text-xs font-bold text-gray-800 break-all"><%= order.transactionId %></span>
-            </div>
-          <% } %>
-
-          <% if (order.maskedCard) { %>
-            <div class="flex justify-between items-center py-1 border-b border-gray-100">
-              <span class="text-gray-500">Card</span>
-              <span class="font-mono font-bold text-gray-800"><%= order.maskedCard %></span>
-            </div>
-          <% } %>
-
-          <% if (order.emiDuration) { %>
-            <div class="flex justify-between items-center py-1 border-b border-gray-100">
-              <span class="text-gray-500">EMI Tenure</span>
-              <span class="font-bold text-indigo-600"><%= order.emiDuration %> Months</span>
-            </div>
-            <div class="flex justify-between items-center py-1 border-b border-gray-100">
-              <span class="text-gray-500">Monthly Installment</span>
-              <span class="font-bold text-emerald-600">&#8377;<%= order.emiMonthlyAmount ? order.emiMonthlyAmount.toLocaleString('en-IN') : '0' %>/mo</span>
-            </div>
-          <% } %>
-        </div>
-
-        <!-- Safe Demo Note -->
-        <div class="mt-4 p-3 bg-gray-50 rounded-xl border border-gray-200 text-xs text-gray-500">
-          <p class="flex items-center gap-1.5 font-semibold text-gray-700 mb-1">
-            <i class="fa-solid fa-circle-check text-emerald-600"></i> Simulation Safe
-          </p>
-          This transaction was conducted on the ShopKart Academic Demo Gateway. No sensitive banking details or CVV were logged or stored.
-        </div>
-      </div>
-
-      <!-- Action Navigation Buttons -->
-      <div class="space-y-3 pt-2">
-        <% if (['Placed', 'Packed'].includes(order.orderStatus)) { %>
-          <a href="/api/user/orders" class="w-full flex items-center justify-center gap-2 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 font-bold py-2.5 px-4 rounded-xl transition-all shadow-xs text-xs">
-            <i class="fa-solid fa-ban"></i> Cancel or Manage Order in My Orders &rarr;
-          </a>
-        <% } %>
-        <a href="/api/user/orders" class="w-full flex items-center justify-center gap-2 bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-3 px-4 rounded-xl transition-all shadow-sm">
-          <i class="fa-solid fa-list-check"></i> View My Orders
-        </a>
-        <a href="/api/products" class="w-full flex items-center justify-center gap-2 bg-white hover:bg-gray-50 text-gray-700 border border-gray-200 font-bold py-3 px-4 rounded-xl transition-all shadow-sm">
-          <i class="fa-solid fa-arrow-left"></i> Continue Shopping
-        </a>
-      </div>
-
-    </div>
-
-  </div>
-
-</div>
+</main>

@@ -425,29 +425,4 @@ module.exports.processPayment = asyncWrapper(async (req, res) => {
     return res.redirect(`/api/payment/confirmation/${order._id}`);
 });
 
-// 6. Order Confirmation Page (With Strict Authorization)
-module.exports.renderConfirmationPage = asyncWrapper(async (req, res) => {
-    const { orderId } = req.params;
-
-    if (!orderId || !mongoose.Types.ObjectId.isValid(orderId)) {
-        req.flash("error", "Invalid order reference");
-        return res.redirect("/api/products");
-    }
-
-    const order = await Order.findById(orderId).populate("items.product");
-    if (!order) {
-        req.flash("error", "Order not found");
-        return res.redirect("/api/products");
-    }
-
-    const currUserId = req.session.user._id.toString();
-    const isBuyerOwner = order.buyer && order.buyer.toString() === currUserId;
-    const isAdmin = req.session.user.role === "admin";
-
-    if (!isBuyerOwner && !isAdmin) {
-        req.flash("error", "Unauthorized: You do not have permission to view this order.");
-        return res.redirect("/api/products");
-    }
-
-    res.render("payment/confirmation.ejs", { order });
-});
+module.exports.renderConfirmationPage = require("./orders").receipt;

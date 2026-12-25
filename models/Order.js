@@ -15,6 +15,7 @@ const orderSchema = new Schema({
             unitCost: Number,
             seller: Schema.Types.ObjectId,
             title: String,
+            variantLabel:String,
             fulfillment: { type: String, enum: ["Placed", "Packed", "Shipped", "Delivered"] },
             product: {
                 type: Schema.Types.ObjectId,
@@ -85,7 +86,7 @@ const orderSchema = new Schema({
 
     paymentStatus: {
         type: String,
-        enum: ["Pending", "Processing", "Paid", "Failed", "Refunded", "Refund Received"],
+        enum: ["Pending", "Processing", "Paid", "Failed", "Refunded", "Refund Received", "Not collected"],
         default: "Pending"
     },
 
@@ -175,6 +176,7 @@ orderSchema.index({ buyer:1, checkoutToken:1 }, { unique:true, partialFilterExpr
 orderSchema.index({ buyer: 1, createdAt: -1 });
 
 // 2. Accelerates seller order queries: Order.find({ "items.product": { $in: sellerProductIds } })
+orderSchema.index({ "items.seller": 1, createdAt: -1, _id:-1 });
 orderSchema.index({ "items.product": 1 });
 orderSchema.index({ "items.product": 1, createdAt: -1 });
 

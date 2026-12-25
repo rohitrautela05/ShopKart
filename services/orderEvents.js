@@ -8,7 +8,7 @@ async function recordPlacement(order, items, session) {
     const total = order.totalAmount.toLocaleString("en-IN");
     const entries = [{
         recipient: order.buyer, type: "ORDER_PLACED", title: "Order placed #" + number,
-        message: "Your order for INR " + total + " has been placed.", link: "/api/user/orders"
+        message: "Your order for INR " + total + " has been placed.", link:"/api/payment/confirmation/"+order._id
     }];
     const sellers = new Map();
     for (const {product, quantity} of items) {
@@ -27,7 +27,7 @@ async function recordPlacement(order, items, session) {
     for (const [recipient, row] of sellers) entries.push({
         recipient, type:"NEW_SELLER_ORDER", title:"New order #" + number,
         message:row.count + " units ordered for INR " + row.subtotal.toLocaleString("en-IN") + " before coupons.",
-        link:"/api/seller/orders"
+        link:"/api/seller/orders?q="+order._id
     });
     const admins = await Admin.find().select("_id").session(session).lean();
     for (const admin of admins) entries.push({
@@ -45,16 +45,16 @@ async function recordRestoration(order, sellers, session) {
         title:(cancelled ? "Order cancelled #" : "Return approved #") + number
     };
     const entries = [{
-        ...event, recipient:order.buyer, link:"/api/user/orders",
+        ...event, recipient:order.buyer, link:"/api/payment/confirmation/"+order._id,
         message:cancelled ? "Your order was cancelled. " + order.cancellationReason.slice(0,350)
-            : "Your return was approved and the demo refund has been recorded."
+            : "Your return was approved." + (order.refundTransactionId ? " A demo refund was recorded." : "")
     }];
     if (order.refundTransactionId) entries.push({
-        ...event, recipient:order.buyer, link:"/api/user/orders", type:"REFUND_PROCESSED",
+        ...event, recipient:order.buyer, link:"/api/payment/confirmation/"+order._id, type:"REFUND_PROCESSED",
         title:"Demo refund #" + number, message:"INR " + order.totalAmount + " refunded in simulation. Reference " + order.refundTransactionId
     });
     for (const recipient of sellers) entries.push({
-        ...event, recipient, link:"/api/seller/orders", message:"Inventory restored for order #" + number
+        ...event, recipient, link:"/api/seller/orders?q="+order._id, message:"Inventory restored for order #" + number
     });
     await Notification.insertMany(entries,{session});
 }

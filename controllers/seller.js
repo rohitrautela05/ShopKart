@@ -1,11 +1,9 @@
-const { sellerOf } = require("../services/fulfillment");
 const { User, Seller } = require("../models/User");
 const Product = require("../models/Product");
 const Order = require("../models/Order");
 const mongoose = require("mongoose");
 const { asyncWrapper } = require("../utility/wrapAsync.js");
 const cloudinary = require("cloudinary").v2;
-const { performOrderCancellation } = require("../utility/orderLifecycle");
 
 const sellerAnalytics = require("../utility/sellerAnalytics");
 
@@ -195,113 +193,8 @@ module.exports.updateProduct = asyncWrapper(async (req, res) => {
 });
 
 // Seller Orders History (Optimized: queries only orders containing this seller's products)
-module.exports.sellerOrders = asyncWrapper(async (req, res) => {
-    const sellerId = req.session.user._id.toString();
-
-    const sellerProducts = await Product.find({ owner: sellerId }).select("_id").lean();
-    const sellerProductIds = sellerProducts.map(p => p._id);
-
-    const orders = await Order.find({ "items.product": { $in: sellerProductIds } })
-        .populate("buyer", "name email username")
-        .populate("items.product")
-        .sort({ createdAt: -1 });
-
-    const sellerOrders = [];
-
-    for (const order of orders) {
-        const sellerItems = order.items.filter(item =>
-            item.product &&
-            item.product.owner &&
-            item.product.owner.toString() === sellerId
-        );
-
-        if (sellerItems.length > 0) {
-            let totalValue = sellerItems.reduce((sum, item) => {
-                let itemPrice = item.price ?? item.product?.price ?? 0;
-                return sum + (itemPrice * (item.quantity || 1));
-            }, 0);
-
-            sellerOrders.push({
-                ...order.toObject(),
-                mixed: sellerItems.length !== order.items.length,
-                orderStatus: order.orderStatus === "Cancelled" ? "Cancelled" : (sellerItems[0].fulfillment || order.orderStatus),
-                items: sellerItems,
-                totalValue: totalValue
-            });
-        }
-    }
-
-    res.render("seller/orders.ejs", {
-        orders: sellerOrders
-    });
-});
-
-module.exports.renderCustomersPage = module.exports.sellerOrders;
-
-module.exports.updateOrderStatus = asyncWrapper(async (req, res) => {
-    const { id } = req.params;
-    const { orderStatus } = req.body;
-
-    if (!id || !mongoose.Types.ObjectId.isValid(id)) {
-        req.flash("error", "Invalid order ID.");
-        return res.redirect("/api/seller/customers");
-    }
-
-    const order = await Order.findById(id).populate("items.product");
-    if (!order) {
-        req.flash("error", "Order not found.");
-        return res.redirect("/api/seller/customers");
-    }
-
-    const sellerId = req.session.user._id.toString();
-    const isAdmin = req.session.user.role === "admin";
-
-    // Ownership check: seller can only update orders containing products they own
-    const ownsItemInOrder = order.items.some(item => {
-        if (!item.product) return false;
-        const ownerId = item.product.owner && item.product.owner._id 
-            ? item.product.owner._id.toString() 
-            : (item.product.owner ? item.product.owner.toString() : null);
-        return ownerId === sellerId;
-    });
-
-    if (!ownsItemInOrder && !isAdmin) {
-        req.flash("error", "Unauthorized: You do not have permission to update this order.");
-        return res.redirect("/api/seller/customers");
-    }
-
-    const allowedStatuses = ["Placed", "Packed", "Shipped", "Delivered", "Cancelled"];
-    if (!allowedStatuses.includes(orderStatus)) {
-        req.flash("error", "Invalid order status value.");
-        return res.redirect("/api/seller/customers");
-    }
-
-    if (order.orderStatus === "Cancelled") {
-        req.flash("error", "Cannot modify an order that has already been cancelled.");
-        return res.redirect("/api/seller/customers");
-    }
-
-    if (order.returnStatus === "Return Approved") {
-        req.flash("error", "Cannot modify an order that has been returned and refunded.");
-        return res.redirect("/api/seller/customers");
-    }
-
-
-    if (orderStatus === "Cancelled" && order.items.some(i => sellerOf(i) !== sellerId)) {
-        req.flash("error", "Please contact support for mixed-seller cancellations.");
-        return res.redirect("/api/seller/orders");
-    }
-
-    if (orderStatus === "Cancelled") {
-        const reason = req.body.cancellationReason || "Cancelled by seller";
-        await performOrderCancellation(order, { initiator: "seller", reason });
-    } else {
-        await require("../utility/orderLifecycle").updateShipment(order, {stage:orderStatus, sellerId});
-    }
-
-    req.flash("success", `Order status updated to ${orderStatus}`);
-    res.redirect("/api/seller/customers");
-});
+module.exports.sellerOrders = require("./shipments").list;
+module.exports.updateOrderStatus = require("./shipments").update;
 
 // Render Seller Discount Management Page
 module.exports.renderDiscountPage = asyncWrapper(async (req, res) => {

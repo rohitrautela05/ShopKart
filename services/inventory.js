@@ -12,7 +12,7 @@ async function restore(order, session) {
                   $push:{ movements:{ $each:[{at:new Date(),reason,change:item.quantity}], $slice:-50 } } },
                 {session, projection:{owner:1}}
             );
-            if (!product) throw new Error("Inventory cannot be reconciled for product " + item.product);
+            if (!product) throw Object.assign(new Error("Inventory could not be reconciled. Contact support with the order number."),{statusCode:409});
             sellers.add(String(product.owner));
         }
         order.isInventoryRestored = true;
@@ -23,7 +23,7 @@ async function restore(order, session) {
                 { code:order.coupon.code, "usedBy.order":order._id, usedCount:{ $gt:0 } },
                 { $inc:{usedCount:-1}, $pull:{usedBy:{order:order._id}} }, {session}
             );
-            if (!result.matchedCount) throw new Error("Coupon cannot be reconciled for order " + order._id);
+            if (!result.matchedCount) throw Object.assign(new Error("Coupon records could not be reconciled. Contact support with the order number."),{statusCode:409});
         }
         order.isCouponRestored = true;
     }

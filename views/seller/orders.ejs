@@ -1,235 +1,83 @@
-<% layout("./boilerplate/boilerplate.ejs") -%>
-
-<div class="container mx-auto px-4 py-6 sm:py-10 max-w-7xl min-h-screen font-sans">
-    
-    <!-- Header Section -->
-    <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-6 sm:mb-8 bg-white p-5 sm:p-6 rounded-2xl sm:rounded-3xl shadow-xs border border-gray-100">
-        <div class="flex items-center gap-3.5 sm:gap-4">
-            <div class="w-12 h-12 sm:w-14 sm:h-14 rounded-xl sm:rounded-2xl bg-blue-50 text-blue-600 flex items-center justify-center text-xl sm:text-2xl shadow-inner shrink-0">
-                <i class="fa-solid fa-clock-rotate-left"></i>
+<% layout("./boilerplate/boilerplate.ejs")
+const money = n=>"₹"+Number(n).toLocaleString("en-IN",{maximumFractionDigits:2});
+%>
+<main class="workspace orders">
+  <header class="work-heading">
+    <div><h1>Seller orders</h1><p>Manage your shipments and check return decisions.</p></div>
+    <a href="/api/seller/reports" class="control secondary">Sales report</a>
+  </header>
+  <form method="get" action="/api/seller/orders" class="work-filters" role="search">
+    <input type="search" name="q" aria-label="Search orders" placeholder="Order, product or recipient" value="<%= term %>" maxlength="80">
+    <select name="status" aria-label="Shipment status">
+      <option value="">All shipments</option>
+      <% for(const value of filters){ %><option <%= status===value?'selected':'' %>><%= value %></option><% } %>
+    </select>
+    <button class="control">Search</button>
+    <% if(term||status){ %><a href="/api/seller/orders" class="text-action">Clear</a><% } %>
+  </form>
+  <% if(!count){ %>
+    <section class="empty-state"><i class="fa-solid fa-truck"></i>
+      <h2><%= term||status?'No matching shipments':'No orders yet' %></h2>
+      <p><%= term||status?'Try another filter or order number.':'Orders for your products will appear here.' %></p>
+      <a class="control secondary" href="/api/seller/<%= term||status?'orders':'products' %>"><%= term||status?'All shipments':'View inventory' %></a>
+    </section>
+  <% } else { %>
+    <p class="work-caption"><%= count %> shipment<%= count===1?'':'s' %></p>
+    <div class="stack-list">
+      <% for(const order of orders){
+        const id=String(order._id).slice(-8);
+        const closed=["Delivered","Cancelled"].includes(order.orderStatus);
+        const options=stages.slice(stages.indexOf(order.orderStatus)+1);
+      %>
+        <article class="surface panel order-card">
+          <header class="work-heading">
+            <div><h2>Order #<%= id %></h2>
+              <small><%= order.createdAt?.toLocaleDateString("en-IN",{day:"numeric",month:"short",year:"numeric",timeZone:"Asia/Kolkata"}) %> · <%= order.paymentMethod %> · <%= order.paymentStatus %></small>
             </div>
-            <div>
-                <div class="flex items-center gap-2.5 sm:gap-3 flex-wrap">
-                    <h1 class="text-xl sm:text-2xl md:text-3xl font-extrabold text-gray-900 tracking-tight">Orders History</h1>
-                    <% if (locals.orders && orders.length > 0) { %>
-                        <span class="bg-blue-100 text-blue-700 font-bold text-xs px-2.5 py-0.5 sm:py-1 rounded-full"><%= orders.length %> Orders</span>
-                    <% } %>
-                </div>
-                <p class="text-gray-500 text-xs sm:text-sm mt-0.5">Track and inspect all store purchases sorted chronologically by date and time.</p>
-            </div>
-        </div>
-        
-        <!-- Back Button -->
-        <a href="/api/seller/dashboard" class="inline-flex items-center justify-center gap-2 bg-gray-50 hover:bg-gray-100 text-gray-700 font-semibold px-4 py-2.5 rounded-xl border border-gray-200 transition-all shadow-2xs w-full sm:w-fit text-xs sm:text-sm">
-            <i class="fa-solid fa-arrow-left text-xs"></i> Back to Dashboard
-        </a>
-    </div>
-
-    <% if (!orders || orders.length === 0) { %>
-        <!-- Empty State -->
-        <div class="text-center py-16 sm:py-24 bg-white rounded-2xl sm:rounded-3xl shadow-xs border border-gray-100 max-w-xl mx-auto p-6 sm:p-8">
-            <div class="inline-flex items-center justify-center w-16 h-16 sm:w-20 sm:h-20 rounded-full bg-blue-50 text-blue-500 mb-4 sm:mb-5 shadow-inner">
-                <i class="fa-solid fa-receipt text-2xl sm:text-3xl"></i>
-            </div>
-            <h2 class="text-xl sm:text-2xl font-bold text-gray-800">No orders found</h2>
-            <p class="text-gray-500 mt-2 text-xs sm:text-sm leading-relaxed">Once buyers complete transactions involving your listed products, their chronological order history will show up right here.</p>
-        </div>
-    <% } else { %>
-
-        <% 
-            // Sorting Logic (Push Cancelled to bottom, newest first)
-            orders.sort((a, b) => {
-                if (a.orderStatus === 'Cancelled' && b.orderStatus !== 'Cancelled') return 1;
-                if (a.orderStatus !== 'Cancelled' && b.orderStatus === 'Cancelled') return -1;
-                return new Date(b.createdAt) - new Date(a.createdAt); 
-            });
-            const flow = ["Placed", "Packed", "Shipped", "Delivered"];
-        %>
-
-        <!-- ================= MOBILE CARD VIEW (Visible on screens smaller than md) ================= -->
-        <div class="block md:hidden space-y-4">
-            <% for (let order of orders) { 
-                const currentIndex = flow.indexOf(order.orderStatus);
-                const isLocked = order.orderStatus === 'Cancelled' || order.orderStatus === 'Delivered' || (order.returnStatus && order.returnStatus === 'Return Approved');
-            %>
-                <div class="bg-white rounded-2xl p-4 border border-gray-200 shadow-2xs space-y-4">
-                    
-                    <!-- Header: Date & Price -->
-                    <div class="flex items-center justify-between pb-3 border-b border-gray-100">
-                        <div>
-                            <% if (order.createdAt) { %>
-                                <div class="font-bold text-gray-900 text-xs"><%= new Date(order.createdAt).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }) %></div>
-                                <div class="text-gray-400 text-[11px]"><%= new Date(order.createdAt).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' }) %></div>
-                            <% } else { %>
-                                <span class="text-gray-400 text-xs">N/A</span>
-                            <% } %>
-                        </div>
-                        <div class="text-right font-extrabold text-emerald-600 text-base">
-                            &#8377;<%= order.totalValue ? order.totalValue.toLocaleString('en-IN') : '0' %>
-                        </div>
-                    </div>
-
-                    <!-- Customer Info -->
-                    <div class="flex items-center gap-3">
-                        <img src="/placeholder.svg"
-                             alt="Avatar" 
-                             class="w-9 h-9 rounded-full border border-gray-200 object-cover shrink-0">
-                        <div class="min-w-0">
-                            <div class="font-bold text-gray-900 text-xs truncate"><%= order.buyer?.name || order.buyer?.username || 'Anonymous' %></div>
-                            <div class="text-[11px] text-gray-500 truncate"><%= order.buyer?.email || 'N/A' %></div>
-                        </div>
-                    </div>
-
-                    <!-- Purchased Items -->
-                    <div class="space-y-1.5 pt-1">
-                        <div class="text-[11px] font-semibold text-gray-400 uppercase tracking-wider">Items</div>
-                        <div class="flex flex-wrap gap-1.5">
-                            <% if (order.items && order.items.length > 0) { %>
-                                <% for (let item of order.items) { %>
-                                    <a href="/api/products/<%= item.product?._id %>" 
-                                       class="inline-flex items-center justify-between gap-2 bg-blue-50/70 hover:bg-blue-100 text-blue-700 px-2.5 py-1.5 rounded-lg text-xs font-semibold w-full transition-all border border-blue-100">
-                                        <span class="flex items-center gap-1.5 truncate">
-                                            <i class="fa-solid fa-box text-[10px] text-blue-500"></i> 
-                                            <span class="truncate"><%= item.product?.title || 'Product' %></span> 
-                                            <span class="text-blue-500 font-normal">(Qty: <%= item.quantity || 1 %>)</span>
-                                        </span>
-                                        <i class="fa-solid fa-arrow-up-right-from-square text-[9px] opacity-60 shrink-0"></i>
-                                    </a>
-                                <% } %>
-                            <% } else { %>
-                                <span class="text-gray-400 italic text-xs">No items linked</span>
-                            <% } %>
-                        </div>
-                    </div>
-
-                    <!-- Status Select Form -->
-                    <div class="pt-2 border-t border-gray-100 flex items-center justify-between gap-3">
-                        <span class="text-xs font-semibold text-gray-500">Status:</span>
-                        <form action="/api/seller/orders/<%= order._id %>/status?_method=PUT" method="POST" class="relative flex-1">
-                            <input type="hidden" name="_csrf" value="<%= typeof csrfToken !== 'undefined' ? csrfToken : '' %>">
-                            <select name="orderStatus" aria-label="Update order status" onchange="this.form.submit()" 
-                                    class="bg-gray-50 border border-gray-200 text-gray-700 text-xs font-bold rounded-lg focus:ring-blue-500 focus:border-blue-500 block w-full py-2 pl-3 pr-8 appearance-none <%= isLocked ? 'opacity-60 cursor-not-allowed bg-gray-100' : 'cursor-pointer' %>"
-                                    <%= isLocked ? 'disabled' : '' %>>
-                                
-                                <option value="Placed" <%= order.orderStatus === 'Placed' ? 'selected' : '' %> <%= currentIndex > 0 ? 'disabled' : '' %>>Placed</option>
-                                <option value="Packed" <%= order.orderStatus === 'Packed' ? 'selected' : '' %> <%= currentIndex > 1 ? 'disabled' : '' %>>Packed</option>
-                                <option value="Shipped" <%= order.orderStatus === 'Shipped' ? 'selected' : '' %> <%= currentIndex > 2 ? 'disabled' : '' %>>Shipped</option>
-                                <option value="Delivered" <%= order.orderStatus === 'Delivered' ? 'selected' : '' %>>Delivered</option>
-                                <option disabled>──────</option>
-                                <option value="Cancelled" <%= order.mixed ? "disabled" : "" %> class="text-red-500 font-bold" <%= order.orderStatus === 'Cancelled' ? 'selected' : '' %>>Cancelled</option>
-                            </select>
-                            
-                            <% if (!isLocked) { %>
-                                <div class="pointer-events-none absolute inset-y-0 right-0 flex items-center px-2 text-gray-500">
-                                    <i class="fa-solid fa-chevron-down text-[10px]"></i>
-                                </div>
-                            <% } %>
-                        </form>
-                    </div>
-
-                </div>
+            <div><strong><%= money(order.gross-order.discount) %></strong><small><%= order.discount?'After '+money(order.discount)+' coupon share':'Item subtotal' %></small></div>
+          </header>
+          <section class="shipment">
+            <header><strong><%= order.shippingAddress?.name || "Recipient" %></strong>
+              <span class="state-badge <%= order.orderStatus==='Cancelled'?'cancelled':'' %>"><%= order.orderStatus %></span>
+            </header>
+            <ul class="mini-list">
+              <% for(const line of order.items){ %>
+                <li><img loading="lazy" src="<%= line.product?.image?.[0]?.url || '/placeholder.svg' %>" alt="">
+                  <div><strong><%= line.title || line.product?.title || 'Product unavailable' %></strong>
+                    <small><%= [line.product?.sku,line.variantLabel,line.quantity+' × '+money(line.price)].filter(Boolean).join(' · ') %></small>
+                  </div><b><%= money(line.price*line.quantity) %></b>
+                </li>
+              <% } %>
+            </ul>
+          </section>
+          <% if(order.returnStatus && order.returnStatus!=="None"){ %><p class="order-note"><%= order.returnStatus %></p><% } %>
+          <% if(!closed){ %>
+            <% if(order.shippingAddress){ %>
+              <details class="order-action"><summary>Delivery details</summary><%- include("../layouts/addressLines",{row:order.shippingAddress}) %></details>
             <% } %>
-        </div>
-
-        <!-- ================= DESKTOP TABLE VIEW (Visible on md screens and larger) ================= -->
-        <div class="hidden md:block bg-white rounded-3xl shadow-xs border border-gray-200 overflow-hidden">
-            <div class="overflow-x-auto">
-                <table class="w-full text-left border-collapse">
-                    <thead class="bg-gray-50/70 text-gray-500 uppercase text-xs font-bold tracking-wider border-b border-gray-200">
-                        <tr>
-                            <th class="px-6 py-4">Date & Time</th>
-                            <th class="px-6 py-4">Customer</th>
-                            <th class="px-6 py-4">Purchased Product(s)</th>
-                            <th class="px-6 py-4">Status</th>
-                            <th class="px-6 py-4 text-right">Order Value</th>
-                        </tr>
-                    </thead>
-                    <tbody class="text-gray-700 divide-y divide-gray-100 text-sm">
-                        <% for (let order of orders) { 
-                            const currentIndex = flow.indexOf(order.orderStatus);
-                            const isLocked = order.orderStatus === 'Cancelled' || order.orderStatus === 'Delivered' || (order.returnStatus && order.returnStatus === 'Return Approved');
-                        %>
-                            <tr class="hover:bg-blue-50/30 transition-colors group">
-                                <!-- Date & Time -->
-                                <td class="px-6 py-4 whitespace-nowrap text-gray-600 font-medium text-xs">
-                                    <% if (order.createdAt) { %>
-                                        <div class="font-bold text-gray-900"><%= new Date(order.createdAt).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }) %></div>
-                                        <div class="text-gray-400 mt-0.5"><%= new Date(order.createdAt).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' }) %></div>
-                                    <% } else { %>
-                                        <span class="text-gray-400">N/A</span>
-                                    <% } %>
-                                </td>
-
-                                <!-- Customer Name & Email -->
-                                <td class="px-6 py-4">
-                                    <div class="flex items-center gap-3">
-                                        <img src="/placeholder.svg"
-                                             alt="Avatar" 
-                                             class="w-10 h-10 rounded-full border border-gray-200 object-cover shadow-2xs shrink-0">
-                                        <div class="min-w-0">
-                                            <div class="font-bold text-gray-900 truncate"><%= order.buyer?.name || order.buyer?.username || 'Anonymous' %></div>
-                                            <div class="text-xs text-gray-500 truncate"><%= order.buyer?.email || 'N/A' %></div>
-                                        </div>
-                                    </div>
-                                </td>
-
-                                <!-- Purchased Products -->
-                                <td class="px-6 py-4">
-                                    <div class="flex flex-col gap-1.5 max-w-sm">
-                                        <% if (order.items && order.items.length > 0) { %>
-                                            <% for (let item of order.items) { %>
-                                                <a href="/api/products/<%= item.product?._id %>" 
-                                                   class="inline-flex items-center justify-between gap-2 bg-blue-50/70 hover:bg-blue-100 text-blue-700 px-3 py-1.5 rounded-xl text-xs font-semibold w-fit transition-all border border-blue-100 group/link" 
-                                                   title="View Product">
-                                                    <span class="flex items-center gap-1.5 truncate">
-                                                        <i class="fa-solid fa-box text-[10px] text-blue-500"></i> 
-                                                        <span class="truncate"><%= item.product?.title || 'Product' %></span> 
-                                                        <span class="text-blue-500 font-normal">(Qty: <%= item.quantity || 1 %>)</span>
-                                                    </span>
-                                                    <i class="fa-solid fa-arrow-up-right-from-square text-[9px] opacity-60 group-hover/link:opacity-100 transition-opacity"></i>
-                                                </a>
-                                            <% } %>
-                                        <% } else { %>
-                                            <span class="text-gray-400 italic text-xs">No items linked</span>
-                                        <% } %>
-                                    </div>
-                                </td>
-
-                                <!-- Order Status Dropdown -->
-                                <td class="px-6 py-4">
-                                    <form action="/api/seller/orders/<%= order._id %>/status?_method=PUT" method="POST" class="relative inline-block w-32">
-                                        <input type="hidden" name="_csrf" value="<%= typeof csrfToken !== 'undefined' ? csrfToken : '' %>">
-                                        <select name="orderStatus" aria-label="Update order status" onchange="this.form.submit()" 
-                                                class="bg-gray-50 border border-gray-200 text-gray-700 text-xs font-bold rounded-lg focus:ring-blue-500 focus:border-blue-500 block w-full py-2 pl-3 pr-8 shadow-2xs transition-colors appearance-none <%= isLocked ? 'opacity-60 cursor-not-allowed bg-gray-100' : 'cursor-pointer hover:bg-gray-100' %>"
-                                                <%= isLocked ? 'disabled' : '' %>>
-                                            
-                                            <option value="Placed" <%= order.orderStatus === 'Placed' ? 'selected' : '' %> <%= currentIndex > 0 ? 'disabled' : '' %>>Placed</option>
-                                            <option value="Packed" <%= order.orderStatus === 'Packed' ? 'selected' : '' %> <%= currentIndex > 1 ? 'disabled' : '' %>>Packed</option>
-                                            <option value="Shipped" <%= order.orderStatus === 'Shipped' ? 'selected' : '' %> <%= currentIndex > 2 ? 'disabled' : '' %>>Shipped</option>
-                                            <option value="Delivered" <%= order.orderStatus === 'Delivered' ? 'selected' : '' %>>Delivered</option>
-                                            
-                                            <option disabled>──────</option>
-                                            <option value="Cancelled" <%= order.mixed ? "disabled" : "" %> class="text-red-500 font-bold" <%= order.orderStatus === 'Cancelled' ? 'selected' : '' %>>Cancelled</option>
-                                        </select>
-                                        
-                                        <% if (!isLocked) { %>
-                                            <div class="pointer-events-none absolute inset-y-0 right-0 flex items-center px-2 text-gray-500">
-                                                <i class="fa-solid fa-chevron-down text-[10px]"></i>
-                                            </div>
-                                        <% } %>
-                                    </form>
-                                </td>
-
-                                <!-- Order Value -->
-                                <td class="px-6 py-4 text-right font-extrabold text-emerald-600 whitespace-nowrap text-base">
-                                    &#8377;<%= order.totalValue ? order.totalValue.toLocaleString('en-IN') : '0' %>
-                                </td>
-                            </tr>
-                        <% } %>
-                    </tbody>
-                </table>
-            </div>
-        </div>
-
-    <% } %>
-</div>
+            <% if(order.mixed){ %><small>This order has other shipments. Changes here affect your items only.</small><% } %>
+            <form class="work-filters" action="/api/seller/orders/<%= order._id %>/status?_method=PUT" method="post" data-confirm="Update shipment #<%= id %>? You cannot move it back to an earlier stage.">
+              <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+              <input type="hidden" name="version" value="<%= order.__v || 0 %>">
+              <select name="orderStatus" required aria-label="Update shipment <%= id %>">
+                <option value="">New status</option><% for(const stage of options){ %><option><%= stage %></option><% } %>
+              </select>
+              <button class="control">Update</button>
+            </form>
+            <% if(order.canCancel){ %>
+              <details class="order-action"><summary class="destructive">Cancel order</summary>
+                <form class="work-form" action="/api/seller/orders/<%= order._id %>/status?_method=PUT" method="post" data-confirm="Cancel order #<%= id %> and restore its stock? This cannot be undone.">
+                  <input type="hidden" name="_csrf" value="<%= csrfToken %>"><input type="hidden" name="version" value="<%= order.__v || 0 %>">
+                  <input type="hidden" name="orderStatus" value="Cancelled">
+                  <label>Reason for the buyer<textarea name="cancellationReason" required maxlength="500"></textarea></label>
+                  <button class="control danger">Cancel order</button>
+                </form>
+              </details>
+            <% } %>
+          <% } %>
+        </article>
+      <% } %>
+    </div>
+    <%- include("../layouts/pager",pager) %>
+  <% } %>
+</main>

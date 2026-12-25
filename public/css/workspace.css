@@ -191,3 +191,31 @@
 .coupon-entry p:empty {display:none}
 @media(max-width:900px){.address-layout,.checkout .basket-layout {grid-template-columns:minmax(0,1fr);gap:16px}}
 @media(max-width:540px){.field-grid {grid-template-columns:minmax(0,1fr)}.mini-list li {grid-template-columns:48px minmax(0,1fr);gap:3px 12px}.mini-list img {grid-row:1/3}.mini-list li b {grid-column:2}}
+
+/* Orders and shipments */
+.orders {max-width:900px}
+.stack-list {display:grid;gap:18px;align-content:start;grid-template-columns:minmax(0,1fr)}
+.order-card>.work-heading {margin-bottom:12px}
+.order-card .work-actions {margin-top:4px;gap:8px 20px}
+.order-note {border-radius:12px;background:#f1f6f3;padding:14px;font-size:14px;margin-block:10px}
+.shipment {border-top:1px solid var(--rule);padding-block:18px;margin-top:8px}
+.shipment header {display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:14px;font-size:14px}
+.state-badge {display:inline-flex;font-size:13px;font-weight:620;align-items:center;gap:6px;border-radius:20px;padding:5px 12px;background:#e3f8e4;color:#155438}
+.state-badge.cancelled {background:#f9e7e6;color:#92372a}
+.milestones {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:3px;margin-block:18px 24px}
+.milestones li {padding-top:8px;border-top:4px solid var(--rule);font-size:13px;color:var(--muted)}
+.milestones .reached {border-color:var(--brand);color:var(--brand)}
+.milestones [aria-current] {font-weight:720}
+.shipment a:hover {color:var(--brand);text-decoration:underline}
+.order-action {margin-top:12px;border-top:1px solid var(--rule);padding-top:8px}
+.order-action summary {min-height:44px;font-size:14px;font-weight:600;line-height:44px;cursor:pointer}
+.order-action form {max-width:580px;font-size:14px}
+.payment-summary small {text-align:left;margin-top:5px}
+@media(max-width:400px){.milestones li {font-size:11px}.shipment {padding-block:14px}.order-card .work-actions {gap:4px 12px}.order-card .control {padding-inline:12px}}
+
+@media(max-width:380px) {
+ .work-filters {grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+ .orders .work-filters {grid-template-columns:minmax(0,1fr) auto}
+ .orders .work-filters .control {padding-inline:14px}
+ .workspace .work-filters select {padding-inline:8px}
+}

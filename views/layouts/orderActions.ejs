@@ -1,0 +1,24 @@
+<%
+const cancel=ui.canCancel(order).allowed;
+const eligible=ui.canReturn(order);
+const action=cancel?"cancel":"return";
+const title=cancel?"Cancel order":"Request return";
+%>
+<% if(cancel || eligible.allowed){ %>
+  <details class="order-action">
+    <summary class="<%= cancel?'destructive':'' %>"><%= title %></summary>
+    <form class="work-form" action="/api/user/orders/<%= order._id %>/<%= action %>" method="post"
+      data-confirm="<%= cancel?'Cancel all items in this order? This cannot be undone.':'Request a return for the whole order? A store administrator will review it.' %>">
+      <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+      <p><%= cancel?'Cancellation applies to all items before any shipment is dispatched.':'You can request a return within 14 days of delivery. The request covers every item in this order.' %></p>
+      <label>Reason<%= cancel?' (optional)':'' %>
+        <textarea name="reason" maxlength="500" rows="2" <%= cancel?'':'required' %>></textarea>
+      </label>
+      <button class="control <%= cancel?'danger':'' %>"><%= title %></button>
+    </form>
+  </details>
+<% } else if(order.orderStatus==="Delivered" && (!order.returnStatus || order.returnStatus==="None")){ %>
+  <small><%= eligible.reason %></small>
+<% } else if(order.orderStatus!=="Cancelled" && order.orderStatus!=="Delivered"){ %>
+  <small>Once a shipment is dispatched, this order can’t be cancelled. Returns open after all shipments arrive.</small>
+<% } %>

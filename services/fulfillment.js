@@ -1,7 +1,7 @@
 const stages = ["Placed", "Packed", "Shipped", "Delivered"];
 
 function sellerOf(item) {
-    return String(item.seller || item.product?.owner?._id || item.product?.owner || "");
+    return String(item.seller?._id || item.seller || item.product?.owner?._id || item.product?.owner || "");
 }
 
 function advance(order, status, sellerId) {
@@ -18,4 +18,26 @@ function advance(order, status, sellerId) {
     return true;
 }
 
-module.exports = { advance, sellerOf };
+function shipments(order) {
+    const groups = new Map();
+    for (const line of order.items) {
+        const key = sellerOf(line) || "legacy";
+        if (!groups.has(key)) groups.set(key,{seller:key,items:[]});
+        groups.get(key).items.push(line);
+    }
+    return [...groups.values()].map(group=>{
+        const slowest = Math.min(...group.items.map(i=>stages.indexOf(i.fulfillment || order.orderStatus)));
+        const status = order.orderStatus==="Cancelled" ? "Cancelled" : stages[slowest] || order.orderStatus;
+        return {...group,status};
+    });
+}
+
+function paymentLabel(order) {
+    if (order.orderStatus==="Cancelled" && !order.refundTransactionId && !order.refundedAt &&
+        ["COD","Cash on Delivery"].includes(order.paymentMethod) && ["Refunded","Pending"].includes(order.paymentStatus)) {
+        return "Not collected";
+    }
+    return order.paymentStatus;
+}
+
+module.exports = { advance, sellerOf, shipments, paymentLabel, stages };

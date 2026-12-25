@@ -59,6 +59,7 @@ function canReturnOrder(order) {
     // 14-day eligibility window from delivery (legacy orders use their last known timestamp)
     const referenceDate = new Date(order.deliveredAt || order.updatedAt || order.createdAt);
     const daysElapsed = (Date.now() - referenceDate.getTime()) / (1000 * 60 * 60 * 24);
+    if (!Number.isFinite(daysElapsed) || daysElapsed < 0) return {allowed:false,reason:"Delivery date unavailable. Contact support to request a return."};
     if (daysElapsed > 14) {
         return { allowed: false, reason: "The 14-day return window for this order has expired." };
     }
@@ -73,6 +74,12 @@ async function change(original, apply) {
         if (!order || order.__v !== original.__v) {
             throw new mongoose.Error.VersionError(original, original.__v, ["orderStatus"]);
         }
+        const legacy = order.items.filter(i=>!i.seller);
+        if (legacy.length) {
+            const products = await require("../models/Product").find({_id:{$in:legacy.map(i=>i.product)}}).select("owner").session(session);
+            const owner = new Map(products.map(p=>[String(p._id),p.owner]));
+            for (const item of legacy) item.seller = owner.get(String(item.product));
+        }
         await apply(order, session);
         await order.save({session});
         return order.toObject();
@@ -83,22 +90,29 @@ async function change(original, apply) {
 }
 
 function refund(order, prefix) {
+    if (order.paymentStatus!=="Paid") return;
     order.paymentStatus = "Refunded";
     order.refundedAt = new Date();
     order.refundTransactionId = prefix + crypto.randomUUID();
 }
 
-async function performOrderCancellation(original, { initiator = "buyer", reason = "Cancelled by user" } = {}) {
+async function performOrderCancellation(original, { initiator = "buyer", reason = "Cancelled by user", actor } = {}) {
     if (original.orderStatus === "Cancelled" && original.isInventoryRestored) return original;
     return change(original, async (order, session) => {
         const check = canCancelOrder(order);
-        if (!check.allowed) throw new Error(check.reason);
+        if (!check.allowed) throw Object.assign(new Error(check.reason),{statusCode:409});
+        if (initiator==="seller" && (!actor || order.items.some(i=>String(i.seller)!==String(actor)))) {
+            throw Object.assign(new Error("Only a single-seller order can be cancelled here."),{statusCode:409});
+        }
+        if (initiator!=="buyer" && actor) await require("../models/Activity").create([{
+            actor,summary:"Cancelled order "+order._id
+        }],{session});
         order.orderStatus = "Cancelled";
         order.cancellationReason = String(reason).trim() || "Cancelled by user";
         order.cancelledAt = new Date();
         order.cancellationInitiator = initiator;
         if (order.paymentStatus === "Paid") refund(order, "REF_CAN_");
-        else if (["COD","Cash on Delivery"].includes(order.paymentMethod)) order.paymentStatus = "Refunded";
+        else if (["Pending","Processing"].includes(order.paymentStatus)) order.paymentStatus = "Not collected";
         const sellers = await restore(order, session);
         await recordRestoration(order, sellers, session);
     });
@@ -110,9 +124,10 @@ function checkReturn(order) {
     }
 }
 
-async function performReturnApproval(original, {adminComment = "Return approved"} = {}) {
+async function performReturnApproval(original, {adminComment = "Return approved",adminId} = {}) {
     return change(original, async (order, session) => {
         checkReturn(order);
+        if (adminId) await require("../models/Activity").create([{actor:adminId,summary:"Approved return "+order._id}],{session});
         order.returnStatus = "Return Approved";
         order.returnedAt = new Date();
         order.returnAdminComment = String(adminComment).trim();
@@ -122,16 +137,17 @@ async function performReturnApproval(original, {adminComment = "Return approved"
     });
 }
 
-async function performReturnRejection(original, {adminComment = "Return declined"} = {}) {
+async function performReturnRejection(original, {adminComment = "Return declined",adminId} = {}) {
     return change(original, async (order, session) => {
         checkReturn(order);
+        if (adminId) await require("../models/Activity").create([{actor:adminId,summary:"Declined return "+order._id}],{session});
         order.returnStatus = "Return Rejected";
         order.returnAdminComment = String(adminComment).trim();
         await Notification.create([{
             recipient:order.buyer, type:"RETURN_REJECTED",
             title:"Return declined #" + String(order._id).slice(-8),
             message:order.returnAdminComment.slice(0,450) || "Your return request was declined.",
-            link:"/api/user/orders", relatedOrder:order._id
+            link:"/api/payment/confirmation/"+order._id, relatedOrder:order._id
         }], {session});
     });
 }
@@ -143,40 +159,61 @@ async function requestReturn(original, reason) {
         order.returnStatus = "Return Requested";
         order.returnReason = reason;
         const admins = await require("../models/User").Admin.distinct("_id", {}).session(session);
-        const owners = await require("../models/Product").distinct("owner", {
-            _id:{$in:order.items.map(i => i.product)}
-        }).session(session);
+        const owners = [...new Set(order.items.filter(i=>i.seller).map(i=>String(i.seller)))];
         const event = {type:"RETURN_REQUESTED", title:"Return requested #" + String(order._id).slice(-8), relatedOrder:order._id};
         await Notification.insertMany([
-            {...event, recipient:order.buyer, message:"Your request is under review.", link:"/api/user/orders"},
+            {...event, recipient:order.buyer, message:"Your request is under review.", link:"/api/payment/confirmation/"+order._id},
             ...admins.map(recipient => ({...event, recipient, message:"Return reason: " + reason.slice(0,400), link:"/api/admin/orders/" + order._id})),
-            ...owners.map(recipient => ({...event, recipient, message:"A return was requested for your shipment.", link:"/api/seller/orders"}))
+            ...owners.map(recipient => ({...event, recipient, message:"A return was requested for your shipment.", link:"/api/seller/orders?q="+order._id}))
         ],{session});
     });
 }
 
+function paymentOptions(order) {
+    const current = order.paymentStatus;
+    const cod = ["COD","Cash on Delivery"].includes(order.paymentMethod);
+    if (cod || ["Cancelled","Delivered"].includes(order.orderStatus)) return [current];
+    const transitions = {Pending:["Processing","Paid","Failed"],Processing:["Paid","Failed"],Failed:["Processing","Paid"]};
+    return [current,...(transitions[current] || [])];
+}
+
 async function updateShipment(original, {stage, sellerId, payment, adminId}) {
+    const {advance, sellerOf} = require("../services/fulfillment");
+    const conflict = message => {throw Object.assign(new Error(message),{statusCode:409});};
     return change(original, async (order, session) => {
+        if (order.orderStatus==="Cancelled" || order.returnStatus==="Return Approved") conflict("This order is already closed.");
         const previous = order.orderStatus;
-        if (stage && (stage !== previous || sellerId)) {
-            if (!require("../services/fulfillment").advance(order, stage, sellerId)) {
-                throw Object.assign(new Error("Cannot reverse shipment status."), {statusCode:409});
-            }
+        const oldPayment = order.paymentStatus;
+        if (payment && (!adminId || !paymentOptions(order).includes(payment))) conflict("Use the cancellation or return process to record refunds.");
+        if (payment) order.paymentStatus = payment;
+        const selected = order.items.filter(i=>!sellerId || sellerOf(i)===String(sellerId));
+        if (!selected.length) conflict("This shipment is unavailable.");
+        const changed = stage && selected.some(i=>(i.fulfillment || previous)!==stage);
+        if (stage && (stage!==previous || sellerId)) {
+            if (!advance(order,stage,sellerId && String(sellerId))) conflict("Shipments cannot move backwards. Review the latest status.");
+        } else if (payment===oldPayment || !payment) {
+            conflict("Choose a new shipment or payment status.");
         }
-        if (payment && order.orderStatus !== "Cancelled" && order.returnStatus !== "Return Approved") {
-            order.paymentStatus = payment;
+        const cod = ["Cash on Delivery","COD"].includes(order.paymentMethod);
+        if (order.orderStatus==="Delivered" && previous!=="Delivered" && cod && ["Pending","Processing"].includes(order.paymentStatus)) {
+            order.paymentStatus = "Paid";
         }
-        if (adminId) {
-            await require("../models/Activity").create([{
-                actor:adminId, summary:"Order " + order._id + " updated to " + order.orderStatus + " / " + order.paymentStatus
-            }],{session});
+        if (order.orderStatus==="Delivered" && previous!=="Delivered" && order.paymentStatus!=="Paid") {
+            conflict("Payment must be complete before marking this order delivered.");
         }
-        if (previous !== order.orderStatus) {
+        if (adminId) await require("../models/Activity").create([{
+            actor:adminId, summary:"Order "+order._id+" updated to "+order.orderStatus+" / "+order.paymentStatus
+        }],{session});
+        if (changed && (sellerId || previous!==order.orderStatus)) {
+            const mixed = sellerId && selected.length<order.items.length;
+            const label = mixed ? "Shipment" : "Order";
+            const sample = selected.find(i=>i.title)?.title?.slice(0,100);
+            const subject = mixed && sample ? "Your shipment with "+sample : "Your "+label.toLowerCase();
             await Notification.create([{
-                recipient: order.buyer, type:"ORDER_" + order.orderStatus.toUpperCase(),
-                title:"Order #" + String(order._id).slice(-8),
-                message:"Your order is now " + order.orderStatus.toLowerCase() + ".",
-                link:"/api/user/orders", relatedOrder:order._id
+                recipient:order.buyer, type:"ORDER_"+stage.toUpperCase(),
+                title:label+" "+stage.toLowerCase()+" #"+String(order._id).slice(-8),
+                message:subject+" is now "+stage.toLowerCase()+".",
+                link:"/api/payment/confirmation/"+order._id, relatedOrder:order._id
             }],{session});
         }
     });
@@ -184,6 +221,7 @@ async function updateShipment(original, {stage, sellerId, payment, adminId}) {
 
 module.exports = {
     requestReturn,
+    paymentOptions,
     updateShipment,
     canCancelOrder,
     canReturnOrder,

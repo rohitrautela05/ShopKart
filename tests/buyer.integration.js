@@ -104,5 +104,78 @@ test("buyer journeys",async t=>{
                 assert.equal(await Order.countDocuments({checkoutToken:orderToken}),1);
             }
         });
+        await t.test("unpaid cancellation never fabricates a refund, and paid restoration occurs only once",async()=>{
+            const Order = require("../models/Order");
+            const api = {accept:"application/json"};
+            for (const paymentMethod of ["Cash on Delivery","Card"]) {
+                const placed = await Order.findOne({paymentMethod,orderStatus:"Placed"});
+                const cancel = "/api/user/orders/"+placed.id+"/cancel";
+                const initial = (await Product.findById(item.id)).stock;
+                const response = await shopper(cancel,{reason:"Testing"},api);
+                assert.equal(response.status,200);
+                assert.ok(!response.html.includes("unitCost"));
+                assert.equal((await shopper(cancel,{},api)).status,409);
+                const final = await Order.findById(placed.id);
+                assert.equal(final.paymentStatus,paymentMethod==="Card"?"Refunded":"Not collected");
+                assert.equal(!!final.refundTransactionId,paymentMethod==="Card");
+                assert.equal((await Product.findById(item.id)).stock,initial+1);
+                const receipt = await shopper("/api/payment/confirmation/"+placed.id);
+                assert.ok(receipt.html.includes(final.paymentStatus));
+                if (paymentMethod==="Card") assert.ok(receipt.html.includes(final.refundTransactionId));
+                else assert.ok(!receipt.html.includes("Refunded"));
+            }
+        });
+        await t.test("private order lookup, legacy owner, shipment visibility and atomic returns",async()=>{
+            const Order = require("../models/Order");
+            const Notification = require("../models/Notification");
+            const {Buyer} = require("../models/User");
+            const stranger = await Buyer.create({username:"another",name:"Shopper",email:"another@example.test",password});
+            const foreign = await client(stranger), merchant=await client(seller), manager=await client(admin);
+            const api = {accept:"application/json"};
+            const second = await Product.create({title:"Unlisted other seller",price:9467,owner:other.id,stock:1,sold:1});
+            await Product.updateOne({_id:item.id},{$inc:{sold:1}});
+            const mixed = await Order.create({buyer:buyer.id,totalAmount:11657,shippingAddress:db.address,items:[
+                {product:item.id,price:2190,title:item.title,quantity:1,unitCost:319.21},
+                {seller:other.id,product:second.id,price:9467,title:second.title,quantity:1}
+            ]});
+            const track = "/api/payment/confirmation/"+mixed.id;
+            const own = "/api/user/orders/"+mixed.id;
+            const update = "/api/seller/orders/"+mixed.id+"/status?_method=PUT";
+            const manage = "/api/admin/orders/"+mixed.id;
+            for(const url of [track,own+"/invoice.pdf"]) assert.equal((await foreign(url,undefined,api)).status,404);
+            for(const route of ["/cancel","/return"]) assert.equal((await foreign(own+route,{},api)).status,404);
+            const detail = (await shopper(track)).html;
+            assert.ok(detail.includes("Shipment 2 of 2") && !detail.includes("319.21"));
+            const view = (await merchant("/api/seller/orders?q="+mixed.id)).html;
+            assert.ok(view.includes(item.title) && !view.includes(second.title) && !view.includes("9,467") && !view.includes("11,657"));
+            const alt = (await outsider("/api/seller/orders?q="+mixed.id)).html;
+            assert.ok(!alt.includes(item.title) && alt.includes(second.title));
+            assert.equal((await outsider(update.replace(mixed.id,db.order.id),{orderStatus:"Delivered"},api)).status,404);
+            assert.equal((await merchant(update,{orderStatus:"Cancelled"},api)).status,409);
+            assert.equal((await merchant(update,{paymentStatus:"Paid"},api)).status,403);
+            assert.equal((await manager(manage+"/status?_method=PUT",{paymentStatus:"Refunded"},api)).status,409);
+            assert.equal((await merchant(update,{orderStatus:"Shipped"},api)).status,200);
+            const partial = await Order.findById(mixed.id);
+            assert.equal(partial.orderStatus,"Placed");
+            assert.equal(partial.items[0].fulfillment,"Shipped");
+            assert.equal(partial.items[1].fulfillment,"Placed");
+            assert.equal((await shopper(own+"/cancel",{},api)).status,409);
+            assert.equal((await merchant(update,{orderStatus:"Packed"},api)).status,409);
+            await merchant(update,{orderStatus:"Shipped"},api);
+            assert.equal(await Notification.countDocuments({relatedOrder:mixed.id,type:"ORDER_SHIPPED"}),1);
+            await outsider(update,{orderStatus:"Delivered"},api);
+            assert.equal((await Order.findById(mixed.id)).paymentStatus,"Pending");
+            assert.equal((await merchant(update,{orderStatus:"Delivered",version:0},api)).status,409);
+            await merchant(update,{orderStatus:"Delivered"},api);
+            assert.equal((await Order.findById(mixed.id)).paymentStatus,"Paid");
+            assert.equal((await shopper(own+"/return",{reason:"  "},api)).status,400);
+            assert.equal((await shopper(own+"/return",{reason:"Incorrect size"},api)).status,200);
+            assert.equal((await manager(manage+"/return-review",{action:"approve"},api)).status,200);
+            assert.equal((await manager(manage+"/return-review",{action:"approve"},api)).status,409);
+            const approved = await Order.findById(mixed.id);
+            assert.ok(approved.refundTransactionId && approved.isInventoryRestored);
+            assert.equal((await Product.findById(second.id)).stock,2);
+            assert.ok((await shopper("/api/user/orders?status=Returns&q="+mixed.id.slice(-8))).html.includes("Return Approved"));
+        });
     } finally { await db.stop(); }
 });

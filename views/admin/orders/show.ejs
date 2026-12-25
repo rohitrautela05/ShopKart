@@ -10,7 +10,8 @@ const closed=order.orderStatus==="Cancelled"||order.returnStatus==="Return Appro
   <h2>Review return request</h2><p><%= order.returnReason %></p>
   <form method="post" action="/api/admin/orders/<%= order._id %>/return-review">
     <input type="hidden" name="_csrf" value="<%= csrfToken %>">
-    <label>Note to buyer<textarea rows="2" name="adminComment" placeholder="Explain your decision"></textarea></label>
+    <input type="hidden" name="version" value="<%= order.__v || 0 %>">
+    <label>Note to buyer<textarea rows="2" name="adminComment" maxlength="500" placeholder="Explain your decision"></textarea></label>
     <div class="actions"><button class="primary" name="action" value="approve" data-confirm="Approve this return, restore inventory and issue a simulated refund?">Approve return</button>
     <button name="action" value="reject" data-confirm="Decline this return request?">Decline</button></div>
   </form>
@@ -40,16 +41,16 @@ const closed=order.orderStatus==="Cancelled"||order.returnStatus==="Return Appro
       <% if(order.returnStatus && order.returnStatus!=="None"){ %><p><strong><%= order.returnStatus %></strong> · <%= order.returnAdminComment || order.returnReason %></p><% } %>
       <% if(order.refundTransactionId){ %><small>Simulated refund · <%= order.refundTransactionId %></small><% } %>
       <% if(closed){ %><p><%= order.cancellationReason || "Inventory restored." %></p><% }else{ %>
-      <form class="stack" action="/api/admin/orders/<%= order._id %>/status?_method=PUT" method="post">
+      <form class="stack" action="/api/admin/orders/<%= order._id %>/status?_method=PUT" method="post" data-confirm="Update this order? Changes apply to all shipments. Cancellation also restores inventory.">
         <input type="hidden" name="_csrf" value="<%= csrfToken %>">
-        <input type="hidden" name="version" value="<%= order.__v %>">
+        <input type="hidden" name="version" value="<%= order.__v || 0 %>">
         <label>Fulfillment<select name="orderStatus">
           <% for(const [index,stage] of stages.entries()){ %><option <%= order.orderStatus===stage?"selected":index<furthest?"disabled":"" %>><%= stage %></option><% } %>
           <% if(furthest<2){ %><option>Cancelled</option><% } %>
         </select></label>
-        <label id="reason" hidden>Cancellation reason<input name="cancellationReason"></label>
-        <label>Payment<select name="paymentStatus"><% for(const status of ["Pending","Processing","Paid","Failed","Refunded","Refund Received"]){ %><option <%= order.paymentStatus===status?"selected":"" %>><%= status %></option><% } %></select></label>
-        <small>Fulfillment changes apply to all shipments in this order.</small>
+        <label id="reason" hidden>Cancellation reason<input name="cancellationReason" maxlength="500"></label>
+        <label>Payment<select name="paymentStatus"><% for(const status of paymentOptions){ %><option <%= order.paymentStatus===status?"selected":"" %>><%= status %></option><% } %></select></label>
+        <small>Changes apply to all shipments. Cash on delivery is collected after the final shipment arrives. Use cancellations and returns for refunds.</small>
         <button class="primary">Update order</button>
       </form>
       <% } %>
