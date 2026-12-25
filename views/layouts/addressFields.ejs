@@ -1,0 +1,29 @@
+<div class="field-grid">
+  <% for(const [id,label,shipping,autofill,max] of [
+    ["name","Full name","shippingName","name",100],["mobile_number","Mobile number","shippingPhone","tel-national",10],
+    ["address","House, street and locality","shippingAddress","street-address",300],
+    ["city","City","shippingCity","address-level2",80],["state","State or union territory","shippingState","address-level1",80],
+    ["zip_code","PIN code","shippingZip","postal-code",6]
+  ]){
+    const name=checkout?shipping:"address["+id+"]";
+    const phone=id==="mobile_number", zip=id==="zip_code";
+    const numeric=phone||zip;
+    const required=!checkout||!phone;
+  %>
+    <label class="<%= id==='address'?'wide':'' %>">
+      <span><%= label %><%= !required?' (optional)':'' %></span>
+      <% if(id==="address"){ %>
+        <textarea rows="2" name="<%= name %>" autocomplete="<%= autofill %>" maxlength="<%= max %>" required
+          <%- errors[id]?'aria-invalid="true" aria-describedby="err-'+id+'"':'' %>><%= values[id] || '' %></textarea>
+      <% } else { %>
+        <input type="<%= phone?'tel':'text' %>" name="<%= name %>" autocomplete="<%= autofill %>" maxlength="<%= max %>"
+          <%= required?'required':'' %> value="<%= values[id] || '' %>" <% if(numeric){ %>inputmode="numeric" pattern="[1-9][0-9]{<%= max-1 %>}" title="Enter <%= max %> digits, beginning with 1 to 9"<% } %>
+          <%- errors[id]?'aria-invalid="true" aria-describedby="err-'+id+'"':'' %>>
+      <% } %>
+      <% if(errors[id]){ %><small class="warning" id="err-<%= id %>"><%= errors[id] %></small><% } %>
+    </label>
+  <% } %>
+  <label>Country<input value="India" readonly autocomplete="country-name" name="<%= checkout?'shippingCountry':'address[country]' %>">
+    <% if(errors.country){ %><small class="warning"><%= errors.country %></small><% } %>
+  </label>
+</div>

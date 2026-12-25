@@ -8,44 +8,6 @@ const mongoose = require("mongoose");
 const crypto = require("crypto");
 
 
-// Helper: Normalize shipping address from request
-function extractShippingAddress(req, buyer) {
-    const { addressId, shippingName, shippingAddress, shippingCity, shippingState, shippingZip, shippingCountry, shippingPhone } = req.body;
-
-    // 1. If buyer selected an existing saved address
-    if (addressId && buyer.addresses && buyer.addresses.length > 0) {
-        const matched = buyer.addresses.find(addr => String(addr._id) === String(addressId));
-        if (matched) {
-            return {
-                name: matched.name,
-                address: matched.address,
-                city: matched.city,
-                state: matched.state,
-                zip_code: matched.zip_code,
-                country: matched.country || "India",
-                mobile_number: matched.mobile_number
-            };
-        }
-    }
-
-    if (addressId) return null;
-    // 2. Otherwise use entered manual fields
-    if (shippingName && shippingAddress && shippingCity && shippingState && /^[1-9][0-9]{5}$/.test(String(shippingZip)) && (!shippingPhone || /^[0-9]{10}$/.test(String(shippingPhone)))) {
-        return {
-            name: String(shippingName).trim(),
-            address: String(shippingAddress).trim(),
-            city: String(shippingCity).trim(),
-            state: String(shippingState).trim(),
-            zip_code: Number(shippingZip),
-            country: shippingCountry ? String(shippingCountry).trim() : "India",
-            mobile_number: shippingPhone ? Number(shippingPhone) : undefined
-        };
-    }
-
-    // Never substitute another address for an incomplete selection.
-    return null;
-}
-
 // Helper: Collect raw checkout items from session (Buy Now) or Cart
 async function getRawCheckoutItems(req, buyer) {
     let rawItems = [];
@@ -124,6 +86,10 @@ module.exports.renderCheckoutPage = asyncWrapper(async (req, res) => {
         });
     }
 
+    if (!pricing.valid) {
+        req.flash("error","Checkout totals could not be calculated. Review the items in your cart.");
+        return res.redirect("/api/cart");
+    }
     // Generate single-use idempotency orderToken
     const orderToken = crypto.randomBytes(16).toString("hex");
     await startAttempt(orderToken, buyerId, isBuyNow, pricing);
@@ -181,7 +147,7 @@ module.exports.buyNow = asyncWrapper(async (req, res) => {
 // 3. Apply Coupon
 module.exports.applyCoupon = asyncWrapper(async (req, res) => {
     const isJson = req.xhr || (req.headers.accept && req.headers.accept.includes("json"));
-    const buyerId = (req.user && req.user._id) || (req.session.user && req.session.user._id);
+    const buyerId = req.session.user._id;
     const buyer = await Buyer.findById(buyerId).populate({
         path: "cart",
         populate: { path: "items.product" }
@@ -235,7 +201,9 @@ module.exports.applyCoupon = asyncWrapper(async (req, res) => {
     req.session.appliedCoupon = pricing.couponCode;
     const msg = `Coupon "${pricing.couponCode}" applied successfully! You saved ₹${pricing.couponDiscount.toLocaleString('en-IN')}.`;
     if (isJson) {
-        return res.json({ success: true, message: msg, pricing });
+        return res.json({success:true,message:msg,pricing:{
+            subtotal:pricing.subtotal,couponDiscount:pricing.couponDiscount,finalTotal:pricing.finalTotal,couponCode:pricing.couponCode
+        }});
     }
     req.flash("success", msg);
     return res.redirect("/api/payment");
@@ -309,9 +277,9 @@ module.exports.processPayment = asyncWrapper(async (req, res) => {
     const serverTotal = pricing.finalTotal;
 
     // --- 4. Validate and Snapshot Shipping Address ---
-    const shippingAddress = extractShippingAddress(req, buyer);
-    if (!shippingAddress || !shippingAddress.name || !shippingAddress.address || !shippingAddress.city || !shippingAddress.state || !shippingAddress.zip_code) {
-        req.flash("error", "Please provide a complete shipping address.");
+    const {value:shippingAddress, errors} = require("../utility/address").shipping(req.body,buyer);
+    if (!shippingAddress) {
+        req.flash("error",Object.values(errors).join(" "));
         return res.redirect("/api/payment");
     }
 
@@ -340,10 +308,12 @@ module.exports.processPayment = asyncWrapper(async (req, res) => {
 
     // CARD SIMULATION
     if (paymentMethod === "Card") {
-        const cardNumber = String(req.body.cardNumber || "").replace(/[\s-]/g, "");
-        const cardHolder = String(req.body.cardHolder || "").trim();
-        const cardExpiry = String(req.body.cardExpiry || "").trim();
-        const cardCvv = String(req.body.cardCvv || "").trim();
+        const demo = {approved:"4111111111111234", declined:"4111111111110000"};
+        const chosen = typeof req.body.demoCard==="string" && Object.hasOwn(demo,req.body.demoCard) && demo[req.body.demoCard];
+        const cardNumber = chosen || String(req.body.cardNumber || "").replace(/[\s-]/g, "");
+        const cardHolder = chosen ? "ShopKart Demo" : String(req.body.cardHolder || "").trim();
+        const cardExpiry = chosen ? "12/99" : String(req.body.cardExpiry || "").trim();
+        const cardCvv = chosen ? "123" : String(req.body.cardCvv || "").trim();
 
         if (!cardNumber || !/^\d{16}$/.test(cardNumber)) {
             return res.status(400).render("payment/failure.ejs", {
@@ -376,7 +346,7 @@ module.exports.processPayment = asyncWrapper(async (req, res) => {
         // Deterministic Demo Rule: Cards ending in 0000 or CVV 000 simulate failure
         if (cardNumber.endsWith("0000") || cardCvv === "000") {
             return res.status(402).render("payment/failure.ejs", {
-                reason: "Simulated Card Decline: Demo test card ending in 0000 was declined by issuer.",
+                reason: "The simulated card was declined. Choose the demo card ending in 1234 or a different method.",
                 totalAmount: serverTotal
             });
         }
@@ -400,7 +370,7 @@ module.exports.processPayment = asyncWrapper(async (req, res) => {
         // Deterministic Failure Rule
         if (upiId.toLowerCase().includes("fail") || upiId.toLowerCase().includes("decline")) {
             return res.status(402).render("payment/failure.ejs", {
-                reason: "Simulated UPI Failure: Bank rejected demo transaction for requested handle.",
+                reason: "The simulated UPI payment was declined. Try the approved demo account or another method.",
                 totalAmount: serverTotal
             });
         }
@@ -411,7 +381,7 @@ module.exports.processPayment = asyncWrapper(async (req, res) => {
 
     // EMI SIMULATION
     else if (paymentMethod === "EMI") {
-        const duration = parseInt(req.body.emiDuration, 10);
+        const duration = typeof req.body.emiDuration==="string" ? Number(req.body.emiDuration) : NaN;
         if (![3, 6, 9, 12].includes(duration)) {
             return res.status(400).render("payment/failure.ejs", {
                 reason: "Invalid EMI tenure selected. Choose 3, 6, 9, or 12 months.",

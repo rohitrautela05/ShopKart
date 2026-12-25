@@ -125,6 +125,44 @@ test("responsive storefront and account workspaces", {timeout: 300000}, async t 
                 await page.waitForURL(/q=headphones/);
                 assert.equal(await page.locator(".product-grid .product-tile").count(),1);
             }
+            if (role === "buyer" && (!checks || checks.includes("checkout"))) {
+                await page.setViewportSize({width:375,height:812});
+                await page.goto("/api/products/"+item.id);
+                await page.click(".photo-choices button:nth-child(2)");
+                assert.equal(await page.getAttribute("#main-photo","src"),item.image[1].url);
+                await page.selectOption('.purchase select',"2");
+                await page.getByRole("button",{name:"Buy now"}).click();
+                await page.waitForURL("**/api/payment");
+                assert.ok((await page.textContent(".mini-list")).includes("2 ×"));
+                await page.locator("#delivery-estimate",{hasText:"3 days"}).waitFor();
+                await page.check('[name=addressId][value=""]');
+                await page.fill("[name=shippingAddress]","12 Test Lane");
+                await page.fill("[name=shippingCity]","Delhi");
+                await page.fill("[name=shippingState]","Delhi");
+                await page.fill("[name=shippingZip]","110001");
+                await page.check('[value=EMI]');
+                await page.selectOption("[name=emiDuration]","6");
+                const before = await page.inputValue("[name=orderToken]");
+                await page.fill("#coupon-code","WEEKEND");
+                await page.click(".coupon-entry button");
+                await page.locator(".coupon-input",{hasText:"WEEKEND applied"}).waitFor();
+                assert.notEqual(await page.inputValue("[name=orderToken]"),before);
+                assert.equal(await page.inputValue("[name=emiDuration]"),"6");
+                assert.equal(await page.inputValue("[name=shippingAddress]"),"12 Test Lane");
+                assert.equal(Number(await page.getAttribute(".checkout-summary","data-total")),3942);
+                await page.locator("#place-order").scrollIntoViewIfNeeded();
+                await page.screenshot({path:output+"/coupon-checkout-375.png"});
+                await page.click(".coupon-entry button");
+                await page.locator("#coupon-code").waitFor();
+                assert.equal(Number(await page.getAttribute(".checkout-summary","data-total")),4380);
+                await page.check('[value=Card]');
+                await page.click("#place-order");
+                await page.waitForURL("**/api/payment/confirmation/*");
+                const placed = await require("../models/Order").findById(page.url().split("/").pop());
+                assert.equal(placed.paymentStatus,"Paid");
+                assert.equal(placed.shippingAddress.address,"12 Test Lane");
+                assert.equal(placed.totalAmount,4380);
+            }
             if (!checks && role === "seller") {
                 await page.setViewportSize({width:375,height:812});
                 await page.goto("/api/seller/products");

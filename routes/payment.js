@@ -12,6 +12,7 @@ router.get("/checkout", controllers.renderCheckoutPage);
 
 router.get("/delivery/:pin", (req,res) => {
     const {pin} = req.params;
+    if (!/^[1-9][0-9]{5}$/.test(pin)) return res.status(400).json({days:null,message:"Enter a six-digit PIN."});
     const map = (process.env.DELIVERY_DAYS || "").split(",").map(pair => pair.trim().split(":"));
     const days = Number(map.find(([code]) => code === pin)?.[1]);
     res.json({days:Number.isInteger(days) && days > 0 ? days : null});

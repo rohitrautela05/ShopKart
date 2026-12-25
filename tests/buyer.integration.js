@@ -51,5 +51,58 @@ test("buyer journeys",async t=>{
             assert.equal((await Product.findById(item.id)).reviewCount,0);
             assert.equal(await Review.countDocuments(),0);
         });
+        await t.test("address validation, edits and deletion affect only the owner and leave order snapshots intact",async()=>{
+            const {Buyer} = require("../models/User");
+            const base = "/api/addresses";
+            const id = buyer.addresses[0].id;
+            const route = base+"/"+id;
+            const form = Object.fromEntries(Object.entries({...db.address,mobile_number:"9876543210"})
+                .map(([name,value])=>["address["+name+"]",value]));
+            assert.equal((await outsider(base)).status,302);
+            assert.equal((await shopper(route+"/edit")).status,200);
+            const bad = await shopper(base,{...form,"address[zip_code]":"1e5","address[city]":" ","address[country]":"Other","address[mobile_number]":"123"});
+            assert.equal(bad.status,422);
+            for(const text of ["six-digit PIN","ten-digit mobile","within India","Enter the city","14 Garden Street"]) assert.ok(bad.html.includes(text),text);
+            const foreign = new Product.base.Types.ObjectId();
+            await shopper(base+"/"+foreign+"?_method=PUT",form);
+            await shopper(base+"/"+foreign+"?_method=DELETE",{});
+            assert.equal((await Buyer.findById(buyer.id)).addresses.length,1);
+            await shopper(route+"?_method=PUT",{...form,"address[address]":"8 West Lane"});
+            assert.equal((await Buyer.findById(buyer.id)).addresses.id(id).address,"8 West Lane");
+            assert.equal((await require("../models/Order").findById(db.order.id)).shippingAddress.address,db.address.address);
+            await shopper(base,form);
+            const next = (await Buyer.findById(buyer.id)).addresses;
+            assert.equal(next.length,2);
+            await shopper(base+"/"+next[1].id+"?_method=DELETE",{});
+            assert.equal((await Buyer.findById(buyer.id)).addresses.length,1);
+        });
+        await t.test("one-time delivery, bad inputs, payment declines, all demo methods and idempotent retries",async()=>{
+            const Order = require("../models/Order");
+            assert.equal(JSON.parse((await shopper("/api/payment/delivery/110001")).html).days,3);
+            assert.equal((await shopper("/api/payment/delivery/bad")).status,400);
+            const processPath="/api/payment/process";
+            for (const payment of [{paymentMethod:"Card",demoCard:"approved"},{paymentMethod:"UPI",upiId:"shopper@demo"},{paymentMethod:"EMI",emiDuration:"6"},{paymentMethod:"COD"}]) {
+                await shopper("/api/payment/buy/"+item.id,{quantity:"1"});
+                const page = await shopper("/api/payment");
+                const orderToken = page.html.match(/name="orderToken" value="([^"]+)"/)[1];
+                const body = {orderToken, ...payment, addressId:buyer.addresses[0].id, totalAmount:"0.01",discount:"99999"};
+                if (payment.paymentMethod==="Card") {
+                    await shopper(processPath,{...body,addressId:new Product.base.Types.ObjectId()});
+                    await shopper(processPath,{...body,addressId:"",shippingName:"  ",shippingAddress:"a",shippingCity:"b",shippingZip:"123456",shippingState:"c"});
+                    assert.equal((await shopper(processPath,{...body,demoCard:"declined"})).status,402);
+                    assert.equal((await shopper(processPath,{...body,paymentMethod:"UPI",upiId:"fail@demo"})).status,402);
+                    assert.equal((await shopper(processPath,{...body,paymentMethod:"EMI",emiDuration:"6bad"})).status,400);
+                    assert.equal(await Order.countDocuments({checkoutToken:orderToken}),0);
+                }
+                const result = await shopper(processPath,body);
+                assert.match(result.location,/confirmation/);
+                const placed = await Order.findOne({checkoutToken:orderToken});
+                assert.equal(placed.totalAmount,item.price);
+                assert.equal(placed.shippingAddress.address,"8 West Lane");
+                assert.equal(placed.paymentStatus,payment.paymentMethod==="COD"?"Pending":"Paid");
+                assert.equal((await shopper(processPath,body)).location,result.location);
+                assert.equal(await Order.countDocuments({checkoutToken:orderToken}),1);
+            }
+        });
     } finally { await db.stop(); }
 });
