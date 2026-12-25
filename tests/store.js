@@ -20,6 +20,23 @@ async function store(t) {
         GOOGLE_CLIENT_ID: "", GOOGLE_CLIENT_SECRET: "", GOOGLE_REDIRECT_URI: "",
         DELIVERY_DAYS: "110001:3", REQUIRE_SELLER_APPROVAL: "false"
     });
+    const media = {uploads:[],removed:[]};
+    const uploader = require("cloudinary").v2.uploader;
+    t.mock.method(uploader,"upload_stream",(options,callback)=>{
+        const name = "ShopKart/"+randomUUID();
+        return new (require("node:stream").Writable)({
+            write(chunk,encoding,next){next();},
+            final(next){
+                if (media.reject) callback(new Error("Mock upload unavailable"));
+                else {
+                    media.uploads.push(name);
+                    callback(null,{public_id:name,secure_url:"https://example.test/"+name+".jpg"});
+                }
+                next();
+            }
+        });
+    });
+    t.mock.method(uploader,"destroy",async name=>{media.removed.push(name);return {result:"ok"};});
     const { server, stop } = await require("../server").start(0, "127.0.0.1");
     const origin = "http://127.0.0.1:" + server.address().port;
     const password = randomUUID();
@@ -44,10 +61,11 @@ async function store(t) {
         let cookie = "", csrf;
         async function request(path, data, headers = {}) {
             assert.ok(path.startsWith("/api/"));
+            if (data instanceof FormData) data.set("_csrf",csrf);
             const response = await fetch(origin + path, {
-                redirect:"manual", headers:{cookie,...headers},
+                redirect:"manual", headers:{cookie,...(data instanceof FormData && {"x-csrf-token":csrf}),...headers},
                 method:data ? "POST" : "GET",
-                body:data ? new URLSearchParams({_csrf:csrf, ...data}) : undefined
+                body:data instanceof FormData ? data : data ? new URLSearchParams({_csrf:csrf, ...data}) : undefined
             });
             cookie = response.headers.get("set-cookie")?.split(";")[0] || cookie;
             const html = await response.text();
@@ -62,7 +80,7 @@ async function store(t) {
         }
         return request;
     }
-    return { origin, stop, buyer, seller, other, admin, item, order, address, password, client };
+    return { origin, stop, media, buyer, seller, other, admin, item, order, address, password, client };
 }
 
 // Synthetic artwork keeps browser fixtures independent of Cloudinary and third-party assets.

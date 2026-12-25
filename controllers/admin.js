@@ -3,10 +3,7 @@ const Product = require("../models/Product");
 const Order = require("../models/Order");
 const { User, Buyer, Seller } = require("../models/User");
 const Review = require("../models/Reviews");
-const Cart = require("../models/Cart");
-const Wishlist = require("../models/Wishlist");
 const Coupon = require("../models/Coupon");
-const cloudinary = require("cloudinary").v2;
 const { asyncWrapper } = require("../utility/wrapAsync");
 
 
@@ -152,99 +149,6 @@ module.exports.renderProducts = asyncWrapper(async (req, res) => {
         paginationBase
     });
 });
-
-module.exports.renderEditProductForm = asyncWrapper(async (req, res) => {
-    const { id } = req.params;
-    if (!id || !mongoose.Types.ObjectId.isValid(id)) {
-        req.flash("error", "Invalid product ID.");
-        return res.redirect("/api/admin/products");
-    }
-
-    const product = await Product.findById(id).populate("owner", "name username email");
-    if (!product) {
-        req.flash("error", "Product not found.");
-        return res.redirect("/api/admin/products");
-    }
-
-    const availableCategories = await Product.distinct("category");
-
-    res.render("admin/products/edit.ejs", {
-        currentTab: "products",
-        product,
-        availableCategories: (availableCategories || []).filter(Boolean).sort()
-    });
-});
-
-module.exports.updateProduct = asyncWrapper(async (req, res) => {
-    const { id } = req.params;
-    if (!id || !mongoose.Types.ObjectId.isValid(id)) {
-        req.flash("error", "Invalid product ID.");
-        return res.redirect("/api/admin/products");
-    }
-
-    const product = await Product.findById(id);
-    if (!product) {
-        req.flash("error", "Product not found.");
-        return res.redirect("/api/admin/products");
-    }
-
-    const { title, description, price, stock, category, discountPercentage } = req.body.product || {};
-
-    if (!title || !description || price === undefined || stock === undefined || !category) {
-        req.flash("error", "All product fields are required.");
-        return res.redirect(`/api/admin/products/${id}/edit`);
-    }
-
-    const parsedPrice = Number(price);
-    const parsedStock = Number(stock);
-    const parsedDiscount = Number(discountPercentage || 0);
-    if (req.body.initialStock != null && Number(req.body.initialStock) !== product.stock) {
-        req.flash("error", "Stock changed while you were editing. Check the latest quantity and try again.");
-        return res.redirect("/api/admin/products/"+id+"/edit");
-    }
-    if (!String(price).trim() || !String(stock).trim() || !Number.isFinite(parsedDiscount)) {
-        req.flash("error", "Enter valid prices, stock and discount.");
-        return res.redirect("/api/admin/products/"+id+"/edit");
-    }
-
-    if (!Number.isFinite(parsedPrice) || parsedPrice < 0 || !Number.isSafeInteger(parsedStock) || parsedStock < 0) {
-        req.flash("error", "Price and stock must be non-negative numbers.");
-        return res.redirect(`/api/admin/products/${id}/edit`);
-    }
-
-    product.title = String(title).trim();
-    product.description = String(description).trim();
-    product.price = parsedPrice;
-    const wasEmpty = product.stock === 0;
-    const change = parsedStock - product.stock;
-    if (change) {
-        product.$where = {stock:product.stock};
-        const record = await Product.findById(product._id).select("+movements");
-        product.movements = [...(record.movements || []), {at:new Date(), reason:"Admin edit", change}].slice(-50);
-    }
-    product.stock = parsedStock;
-    product.category = String(category).trim();
-    product.discountPercentage = Math.min(100, Math.max(0, parsedDiscount));
-
-    // Handle replacement images
-    const previousImages = req.files?.length ? product.image.map(img=>img.filename).filter(Boolean) : [];
-    if (req.files?.length) {
-        product.image = req.files.map(file => ({
-            filename: file.filename || file.public_id || file.originalname,
-            url: file.path || file.url || file.secure_url
-        }));
-    }
-
-    await product.save();
-    require("../services/catalog").invalidateCategories();
-    for (const filename of previousImages) {
-        if (!product.image.some(img=>img.filename===filename)) await cloudinary.uploader.destroy(filename).catch(()=>{});
-    }
-    if (wasEmpty && product.stock > 0) await require("../services/catalog").notifyRestock(product).catch(console.error);
-    req.flash("success", `Product "${product.title}" updated successfully.`);
-    return res.redirect("/api/admin/products");
-});
-
 
 // ==========================================
 // 3. ORDER MANAGEMENT
@@ -428,66 +332,16 @@ module.exports.updateUser = asyncWrapper(async (req, res) => {
         return res.redirect("/api/admin/users");
     }
 
-    const user = await User.findById(id);
-    if (!user) {
-        req.flash("error", "User not found.");
+    const {edit,AccountError} = require("../services/accounts");
+    try {
+        await edit(req.session.user,id,req.body?.user,req.file,true);
+        req.flash("success","Account updated.");
         return res.redirect("/api/admin/users");
+    } catch(error) {
+        if (!(error instanceof AccountError) && error.code!==11000) throw error;
+        req.flash("error",error.code===11000?"Another account already uses that email or username.":error.message);
+        return res.redirect("/api/admin/users/"+id+"/edit");
     }
-
-    const { name, username, email, role } = req.body.user || {};
-
-    if (!name || !username || !email) {
-        req.flash("error", "Name, username, and email are required.");
-        return res.redirect(`/api/admin/users/${id}/edit`);
-    }
-
-    // Check username/email conflicts if modified
-    const existing = await User.findOne({
-        _id: { $ne: id },
-        $or: [{ email: String(email).trim().toLowerCase() }, { username: String(username).trim() }]
-    });
-    if (existing) {
-        req.flash("error", "Another account already uses that email or username.");
-        return res.redirect(`/api/admin/users/${id}/edit`);
-    }
-
-    user.name = String(name).trim();
-    user.username = String(username).trim();
-    user.email = String(email).trim().toLowerCase();
-
-    const previousImage = user.image?.filename;
-    if (req.file) user.image = {filename:req.file.filename, url:req.file.path};
-    if (role && role !== user.role) {
-        const linked = String(req.session.user._id) === String(id) || user.cart || user.wishlist ||
-            user.addresses?.length || user.orders?.length || user.products?.length ||
-            await Order.exists({buyer:id}) || await Product.exists({owner:id}) || await Review.exists({user:id});
-        if (linked || !["buyer","seller","admin"].includes(role)) {
-            req.flash("error", "This account must keep its current type.");
-            return res.redirect("/api/admin/users/"+id+"/edit");
-        }
-        const fields = {name:user.name, username:user.username, email:user.email, role};
-        if (req.file) fields.image = user.image;
-        if (role === "seller") fields.approvalPending = true;
-        // A role change crosses Mongoose discriminators. Validate the profile first.
-        await user.validate();
-        fields.updatedAt = new Date();
-        const update = {$set:fields};
-        if (user.role === "seller") update.$unset = {approvalPending:"",products:""};
-        if (user.role === "buyer") update.$unset = {addresses:"",orders:"",cart:"",wishlist:""};
-        const changed = await User.collection.updateOne(
-            {_id:user._id,role:user.role,updatedAt:user.updatedAt},update);
-        if (!changed.matchedCount) {
-            req.flash("error", "Account changed. Review the latest details and try again.");
-            return res.redirect("/api/admin/users/"+id+"/edit");
-        }
-    } else {
-        await user.save();
-    }
-    if (req.file && previousImage && previousImage !== req.file.filename) {
-        await cloudinary.uploader.destroy(previousImage).catch(()=>{});
-    }
-    req.flash("success", `User "${user.name}" updated successfully.`);
-    return res.redirect("/api/admin/users");
 });
 
 module.exports.deleteUser = asyncWrapper(async (req, res) => {
@@ -503,15 +357,14 @@ module.exports.deleteUser = asyncWrapper(async (req, res) => {
         return res.redirect("/api/admin/users");
     }
 
-    const user = await User.findById(id);
-    if (!user) {
-        req.flash("error", "User not found.");
-        return res.redirect("/api/admin/users");
+    const {removeAccount,ListingConflict} = require("../services/listings");
+    try {
+        await removeAccount(id,req.session.user._id);
+        req.flash("success","Unused account removed.");
+    } catch (error) {
+        if (!(error instanceof ListingConflict) && !(error instanceof require("../services/accounts").AccountError)) throw error;
+        req.flash("error",error.message);
     }
-
-    await require("../services/listings").removeAccount(id);
-
-    req.flash("success", `User "${user.name}" and associated records deleted.`);
     return res.redirect("/api/admin/users");
 });
 

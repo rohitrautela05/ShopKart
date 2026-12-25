@@ -1,0 +1,10 @@
+<% if(product?.image?.length){ %>
+  <div class="existing-photos"><% for(const photo of product.image){ %><img src="<%= photo.url %>" alt="Current product photo" class="thumb"><% } %></div>
+<% } %>
+<label><%= product?'Replace photos':'Choose photos' %>
+  <input type="file" name="product[images]" id="listing-images" multiple <%= product?'':'required' %> accept="image/jpeg,image/png,image/webp">
+  <small>Use up to 5 JPEG, PNG or WebP files. Each can be up to 5 MB. The first is the cover.<%= product?' Leave empty to keep the current set.':'' %></small>
+</label>
+<p id="photo-error" class="warning" role="alert"><%= errors.image || '' %></p>
+<div id="photo-previews"></div>
+<script src="/js/listing.js" defer></script>

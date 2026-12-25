@@ -1,6 +1,6 @@
 const Product = require("../models/Product");
 const { User } = require("../models/User");
-const { productSchema, userSchema } = require("../schema");
+const { userSchema } = require("../schema");
 
 // Helper: Strip CSRF tokens that have already been validated by the CSRF middleware
 function sanitizeValidationPayload(body) {
@@ -8,17 +8,6 @@ function sanitizeValidationPayload(body) {
     const { _csrf, csrfToken, ...payload } = body;
     return payload;
 }
-
-module.exports.validateProduct = (req, res, next) => {
-    const payload = sanitizeValidationPayload(req.body);
-    let { error } = productSchema.validate(payload);
-    if (error) {
-        req.flash("error", error.details[0].message);
-        const backUrl = req.header("Referer") || "/api/seller/products/add";
-        return res.redirect(backUrl); 
-    }
-    return next();
-};
 
 module.exports.validateUser = (req, res, next) => {
     const payload = sanitizeValidationPayload(req.body);
@@ -118,7 +107,7 @@ module.exports.isAdmin = async (req, res, next) => {
         }
 
         // Fetch the latest user data from DB to confirm their role
-        let user = await User.findById(req.session.user._id);
+        const user = req.verifiedAccount || await User.findById(req.session.user._id).select("role");
 
         // Verify if the user exists and has the 'admin' role
         if (!user || user.role !== "admin") {

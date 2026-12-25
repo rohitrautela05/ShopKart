@@ -7,8 +7,9 @@ const { User } = require("../models/User");
 test("password and Google sign-in with isolated sessions and database", async t => {
     const { url } = await require("./replica")(t);
     await mongoose.disconnect();
+    t.mock.method(require("dotenv"),"config",()=>({}));
     Object.assign(process.env, {
-        NODE_ENV: "test", MONGODB_ATLAS_URI: url,
+        NODE_ENV: "test", MONGODB_ATLAS_URI: url, SESSION_SECRET: require("node:crypto").randomUUID(),
         GOOGLE_CLIENT_ID: "test-client", GOOGLE_CLIENT_SECRET: "fixture",
         GOOGLE_REDIRECT_URI: "http://localhost:8080/api/auth/google/callback"
     });

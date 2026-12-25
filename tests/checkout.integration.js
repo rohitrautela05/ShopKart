@@ -13,6 +13,7 @@ const Coupon = require("../models/Coupon");
 
 test("checkout on an isolated replica set", async t => {
     const {url,restart} = await replica(t);
+    t.mock.method(require("dotenv"),"config",()=>({}));
     await Promise.all(Object.values(mongoose.models).map(m => m.init()));
     const owner = new mongoose.Types.ObjectId();
     const a = await Product.create({owner,title:"A",unitCost:300,price:999,discountPercentage:150/999*100,stock:3});

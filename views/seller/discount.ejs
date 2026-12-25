@@ -1,164 +1,47 @@
-<% layout("./boilerplate/boilerplate.ejs") -%>
-
-<div class="container mx-auto px-4 py-6 sm:py-10 max-w-7xl min-h-screen font-sans">
-    
-    <!-- Header Section -->
-    <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-6 sm:mb-8 bg-white p-5 sm:p-6 rounded-2xl sm:rounded-3xl shadow-xs border border-gray-100">
-        <div class="flex items-center gap-3.5 sm:gap-4">
-            <div class="w-12 h-12 sm:w-14 sm:h-14 rounded-xl sm:rounded-2xl bg-yellow-50 text-yellow-600 flex items-center justify-center text-xl sm:text-2xl shadow-inner shrink-0">
-                <i class="fa-solid fa-tags"></i>
-            </div>
-            <div>
-                <h1 class="text-xl sm:text-2xl md:text-3xl font-extrabold text-gray-900 tracking-tight">Product Discounts & Offers</h1>
-                <p class="text-gray-500 text-xs sm:text-sm mt-0.5">Manage custom percentage cuts or set target promotional prices for your inventory.</p>
-            </div>
+<% layout("./boilerplate/boilerplate.ejs")
+const money=n=>"₹"+n.toLocaleString("en-IN",{maximumFractionDigits:2});
+%>
+<main class="workspace">
+  <header class="work-heading"><div><h1>Discounts</h1><p>Update prices on active listings. Existing orders keep their original totals.</p></div>
+    <a class="text-action" href="/api/seller/products">← Inventory</a>
+  </header>
+  <form method="get" action="/api/seller/discount" class="work-filters">
+    <input type="search" name="q" value="<%= term %>" maxlength="80" placeholder="Product or SKU" aria-label="Search listings">
+    <select name="sale" aria-label="Discount filter"><option value="">All listings</option><option value="true" <%= sale?'selected':'' %>>On sale</option></select>
+    <button class="control">Apply</button>
+    <% if(term||sale){ %><a class="text-action" href="/api/seller/discount">Reset</a><% } %>
+  </form>
+  <% if(!total){ %><div class="empty-state"><h2>No matching listings</h2><p>Choose another filter or add a product to your inventory.</p></div><% } %>
+  <section class="surface">
+    <% for(const product of products){
+        const action="/api/seller/discount/"+product._id;
+    %>
+      <article class="price-editor">
+        <div class="item-name">
+          <img src="<%= product.image?.[0]?.url || '/placeholder.svg' %>" loading="lazy" alt="">
+          <div><h2><%= product.title %></h2><small><%= product.sku || product._id %></small></div>
         </div>
-        
-        <!-- Back Button -->
-        <a href="/api/seller/dashboard" class="inline-flex items-center justify-center gap-2 bg-gray-50 hover:bg-gray-100 text-gray-700 font-semibold px-4 py-2.5 rounded-xl border border-gray-200 transition-all shadow-2xs w-full sm:w-fit text-xs sm:text-sm">
-            <i class="fa-solid fa-arrow-left text-xs"></i> Back to Dashboard
-        </a>
-    </div>
-
-    <% if (!products || products.length === 0) { %>
-        <!-- Empty State -->
-        <div class="text-center py-16 sm:py-24 bg-white rounded-2xl sm:rounded-3xl shadow-xs border border-gray-100 max-w-xl mx-auto p-6 sm:p-8">
-            <div class="inline-flex items-center justify-center w-16 h-16 sm:w-20 sm:h-20 rounded-full bg-yellow-50 text-yellow-500 mb-4 sm:mb-5 shadow-inner">
-                <i class="fa-solid fa-box-open text-2xl sm:text-3xl"></i>
-            </div>
-            <h2 class="text-xl sm:text-2xl font-bold text-gray-800">No products found</h2>
-            <p class="text-gray-500 mt-2 text-xs sm:text-sm leading-relaxed">Add items to your store inventory first before managing discounts.</p>
+        <div><strong><%= money(product.discountPrice ?? product.price) %></strong>
+          <% if(product.discountPercentage){ %><small><del><%= money(product.price) %></del> · <%= +product.discountPercentage.toFixed(2) %>% off</small>
+          <% }else{ %><small>List price</small><% } %>
         </div>
-    <% } else { %>
-
-        <!-- ================= MOBILE CARD VIEW (Visible on screens smaller than md) ================= -->
-        <div class="block md:hidden space-y-4">
-            <% for (let product of products) { %>
-                <div class="bg-white rounded-2xl p-4 border border-gray-200 shadow-2xs space-y-4">
-                    
-                    <!-- Product Info & Badge Header -->
-                    <div class="flex items-start justify-between gap-3">
-                        <div class="flex items-center gap-3 min-w-0">
-                            <img src="<%= product.image && product.image[0] ? product.image[0].url : '/placeholder.svg' %>"
-                                 alt="Product" 
-                                 class="w-12 h-12 rounded-xl border border-gray-200 object-cover shadow-2xs shrink-0">
-                            <div class="min-w-0">
-                                <a href="/api/products/<%= product._id %>" class="font-bold text-gray-900 truncate hover:text-blue-600 transition-colors block text-sm">
-                                    <%= product.title %>
-                                </a>
-                                <span class="text-[11px] text-gray-400">ID: <%= product._id.toString().slice(-6) %></span>
-                            </div>
-                        </div>
-
-                        <!-- Badge -->
-                        <div class="shrink-0">
-                            <% if (product.discountPercentage > 0) { %>
-                                <span class="inline-flex items-center gap-1 bg-green-50 text-green-700 px-2.5 py-1 rounded-xl text-[11px] font-bold border border-green-200">
-                                    <i class="fa-solid fa-percent text-[9px]"></i> <%= Number(product.discountPercentage.toFixed(2)) %>% OFF
-                                </span>
-                            <% } else { %>
-                                <span class="text-gray-400 italic text-[11px]">No discount</span>
-                            <% } %>
-                        </div>
-                    </div>
-
-                    <!-- Base Price Details -->
-                    <div class="flex items-center justify-between pt-2 border-t border-gray-100 text-xs">
-                        <span class="text-gray-500 font-medium">Base Price:</span>
-                        <span class="font-bold text-gray-900 text-sm">&#8377;<%= product.price ? product.price.toLocaleString('en-IN') : '0' %></span>
-                    </div>
-
-                    <!-- Quick Update Form -->
-                    <div class="pt-2 border-t border-gray-100 space-y-2">
-                        <span class="text-[11px] font-semibold text-gray-400 uppercase tracking-wider block">Update Offer</span>
-                        <form action="/api/seller/discount/<%= product._id %>" method="POST" class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
-                          <input type="hidden" name="_csrf" value="<%= csrfToken %>">
-                            <div class="grid grid-cols-2 gap-2 flex-1">
-                                <input type="number" name="discountPercentage" aria-label="Discount percentage" placeholder="Cut %" min="0" max="100" 
-                                       class="w-full px-3 py-2 text-xs bg-gray-50 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-yellow-400">
-                                <input type="number" name="newPrice" aria-label="Target discounted price" placeholder="New ₹" min="0" 
-                                       class="w-full px-3 py-2 text-xs bg-gray-50 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-yellow-400">
-                            </div>
-                            <button type="submit" class="bg-yellow-500 hover:bg-yellow-600 active:bg-yellow-700 text-white font-bold py-2 px-4 rounded-xl text-xs transition-all shadow-xs cursor-pointer w-full sm:w-auto text-center">
-                                Apply
-                            </button>
-                        </form>
-                    </div>
-
-                </div>
-            <% } %>
-        </div>
-
-        <!-- ================= DESKTOP TABLE VIEW (Visible on md screens and larger) ================= -->
-        <div class="hidden md:block bg-white rounded-3xl shadow-xs border border-gray-200 overflow-hidden">
-            <div class="overflow-x-auto">
-                <table class="w-full text-left border-collapse">
-                    <thead class="bg-gray-50/70 text-gray-500 uppercase text-xs font-bold tracking-wider border-b border-gray-200">
-                        <tr>
-                            <th class="px-6 py-4">Product</th>
-                            <th class="px-6 py-4">Base Price</th>
-                            <th class="px-6 py-4">Current Discount</th>
-                            <th class="px-6 py-4">Quick Update</th>
-                        </tr>
-                    </thead>
-                    <tbody class="text-gray-700 divide-y divide-gray-100 text-sm">
-                        <% for (let product of products) { %>
-                            <tr class="hover:bg-yellow-50/20 transition-colors">
-                                <!-- Product Info -->
-                                <td class="px-6 py-4">
-                                    <div class="flex items-center gap-3">
-                                        <img src="<%= product.image && product.image[0] ? product.image[0].url : '/placeholder.svg' %>"
-                                             alt="Product" 
-                                             class="w-12 h-12 rounded-xl border border-gray-200 object-cover shadow-2xs shrink-0">
-                                        <div class="min-w-0">
-                                            <a href="/api/products/<%= product._id %>" class="font-bold text-gray-900 truncate hover:text-blue-600 transition-colors block">
-                                                <%= product.title %>
-                                            </a>
-                                            <span class="text-xs text-gray-400">ID: <%= product._id.toString().slice(-6) %></span>
-                                        </div>
-                                    </div>
-                                </td>
-
-                                <!-- Base Price -->
-                                <td class="px-6 py-4 font-bold text-gray-800">
-                                    &#8377;<%= product.price ? product.price.toLocaleString('en-IN') : '0' %>
-                                </td>
-
-                                <!-- Current Discount Badge -->
-                                <td class="px-6 py-4">
-                                    <% if (product.discountPercentage > 0) { %>
-                                        <span class="inline-flex items-center gap-1 bg-green-50 text-green-700 px-3 py-1 rounded-xl text-xs font-bold border border-green-200">
-                                            <i class="fa-solid fa-percent text-[10px]"></i> <%= Number(product.discountPercentage.toFixed(2)) %>% OFF
-                                        </span>
-                                    <% } else { %>
-                                        <span class="text-gray-400 italic text-xs">No active discount</span>
-                                    <% } %>
-                                </td>
-
-                                <!-- Action Form to Update Discount/New Amount -->
-                                <td class="px-6 py-4">
-                                    <form action="/api/seller/discount/<%= product._id %>" method="POST" class="flex items-center gap-2">
-                                      <input type="hidden" name="_csrf" value="<%= csrfToken %>">
-                                        <div class="relative">
-                                            <input type="number" name="discountPercentage" aria-label="Discount percentage" placeholder="%" min="0" max="100" 
-                                                   class="w-20 px-3 py-1.5 text-xs bg-gray-50 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-yellow-400">
-                                        </div>
-                                        <span class="text-xs text-gray-400">OR</span>
-                                        <div class="relative">
-                                            <input type="number" name="newPrice" aria-label="Target discounted price" placeholder="New ₹" min="0" 
-                                                   class="w-24 px-3 py-1.5 text-xs bg-gray-50 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-yellow-400">
-                                        </div>
-                                        <button type="submit" class="bg-yellow-500 hover:bg-yellow-600 text-white font-bold px-3 py-1.5 rounded-xl text-xs transition-all shadow-xs cursor-pointer">
-                                            Apply
-                                        </button>
-                                    </form>
-                                </td>
-                            </tr>
-                        <% } %>
-                    </tbody>
-                </table>
-            </div>
-        </div>
-
+        <details>
+          <summary class="text-action">Set discount</summary>
+          <% for(const [name,label,max] of [["discountPercentage","Percentage off",100],["newPrice","Sale price (₹)",product.price]]){ %>
+            <form class="work-filters" action="<%= action %>" method="post" data-confirm="Update the sale price for <%= product.title %>?">
+              <input type="hidden" name="_csrf" value="<%= csrfToken %>"><input type="hidden" name="revision" value="<%= product.updatedAt?.toISOString() || '' %>">
+              <label><%= label %><input type="number" name="<%= name %>" min="0" step="0.01" max="<%= max %>" required></label>
+              <button class="control">Save</button>
+            </form>
+            <% if(name==='discountPercentage'){ %><small>or</small><% } %>
+          <% } %>
+          <% if(product.discountPercentage){ %><form method="post" action="<%= action %>" data-confirm="Restore the list price?">
+            <input type="hidden" name="_csrf" value="<%= csrfToken %>"><input type="hidden" name="revision" value="<%= product.updatedAt?.toISOString() || '' %>">
+            <input type="hidden" name="discountPercentage" value="0"><button class="text-action destructive">Remove discount</button>
+          </form><% } %>
+        </details>
+      </article>
     <% } %>
-</div>  
+  </section>
+  <%- include("../layouts/pager",pager) %>
+</main>

@@ -17,7 +17,7 @@ module.exports = async function replica(t) {
     let db, exited;
     async function launch() {
         db = spawn("mongod", ["--dbpath", dir, "--bind_ip", "127.0.0.1", "--port", host.split(":")[1],
-        "--replSet", "shoptest", "--oplogSize", "50", "--logpath", path.join(dir,"server.log")],
+        "--replSet", "shoptest", "--oplogSize", "50", "--wiredTigerCacheSizeGB", "0.25", "--logpath", path.join(dir,"server.log")],
         { windowsHide: true, stdio:"ignore" });
         await once(db,"spawn");
         exited = once(db,"exit");

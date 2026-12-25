@@ -7,9 +7,8 @@ const Review = require("../models/Reviews");
 const Cart = require("../models/Cart");
 const Wishlist = require("../models/Wishlist");
 const { isLoggedIn, isAdmin } = require("../middleware/middleware");
-const multer = require("multer");
-const { storage, uploadLimits } = require("../cloudConfig");
-const upload = multer({ storage, limits: uploadLimits });
+const {avatar,productPhotos} = require("../cloudConfig");
+const catalog = require("../controllers/catalogEdits");
 const controllers = require("../controllers/admin");
 
 // Enforce admin authentication & authorization across all admin routes
@@ -25,9 +24,14 @@ router.use((req,res,next) => {
 
 const Activity = require("../models/Activity");
 router.post("/sellers/:id/approve", async (req,res) => {
+    if (!require("mongoose").isObjectIdOrHexString(req.params.id)) {
+        req.flash("error","Select a valid seller.");
+        return res.redirect("/api/admin/sellers");
+    }
     const approved = await transact(async session => {
         const result = await Seller.updateOne({_id:req.params.id,approvalPending:true}, {$set:{approvalPending:false}}, {session});
         if (!result.modifiedCount) return false;
+        await require("../models/Notification").create([{recipient:req.params.id,type:"SELLER_APPROVED",title:"Seller account approved",message:"Your store is ready. Add a product or import listings.",link:"/api/seller/products"}],{session});
         await Activity.create([{actor:req.session.user._id, summary:"Approved seller " + req.params.id}],{session});
         return true;
     });
@@ -60,8 +64,8 @@ router.get("/dashboard", controllers.renderDashboard);
 
 // --- 2. Product Management Routes ---
 router.get("/products", controllers.renderProducts);
-router.get("/products/:id/edit", controllers.renderEditProductForm);
-router.put("/products/:id", upload.array('product[images]', 5), controllers.updateProduct);
+router.get("/products/:id/edit", catalog.render);
+router.put("/products/:id", productPhotos, catalog.save, catalog.imageError);
 const { listingAction } = require("../controllers/product");
 router.post("/products/:id/archive", listingAction("archive"));
 router.post("/products/:id/restore", listingAction("restore"));
@@ -76,7 +80,7 @@ router.post("/orders/:id/return-review", controllers.reviewOrderReturn);
 // --- 4. User Management Routes ---
 router.get("/users", controllers.renderUsers);
 router.get("/users/:id/edit", controllers.renderEditUserForm);
-router.put("/users/:id", upload.single('user[image]'), controllers.updateUser);
+router.put("/users/:id", avatar, controllers.updateUser);
 router.delete("/users/:id", controllers.deleteUser);
 
 // --- 5. Seller Management Routes ---

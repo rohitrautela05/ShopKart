@@ -2,12 +2,13 @@
 <main class="settings-card">
   <a href="/api/user/profile">← My profile</a>
   <h1>Edit profile</h1>
-  <form action="/api/user/profile?_method=PUT" method="post" class="credentials">
+  <form action="/api/user/profile?_method=PUT&amp;_csrf=<%= csrfToken %>" method="post" enctype="multipart/form-data" class="credentials">
     <input type="hidden" name="_csrf" value="<%= csrfToken %>">
     <label>Username<input readonly autocomplete="username" value="<%= user.username %>"></label>
     <label>Full name<input name="user[name]" required maxlength="50" autocomplete="name" value="<%= user.name %>"></label>
     <label>Email address<input name="user[email]" required type="email" autocomplete="email" value="<%= user.email %>"></label>
     <% if(user.googleId){ %><small>Changing the contact email does not change your connected Google account.</small><% } %>
+    <label>Replace photo (optional)<input type="file" name="user[image]" accept="image/png,image/jpeg,image/webp"><small>JPEG, PNG or WebP up to 5 MB</small></label>
     <button type="submit">Save changes</button>
   </form>
 </main>

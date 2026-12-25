@@ -3,11 +3,14 @@ const { Schema, model } = mongoose;
 const bcrypt = require("bcrypt");
 
 const userSchema = new Schema({
+    sessionVersion: {type:Number,default:0},
+    adminRevision:{type:Number,select:false},
     username: { type: String, required: true, unique: true },
     name: { type: String, required: true },
     email: { type: String, required: true, lowercase: true, trim: true },
     password: { type: String, required() { return !this.googleId; } },
     googleId: { type: String, unique: true, sparse: true },
+    preferences: {wishlist:{type:Boolean,default:true},inventory:{type:Boolean,default:true}},
     role: { type: String, enum: ['admin', 'seller', 'buyer'], required: true },
     image: {
         filename: String,
@@ -86,6 +89,7 @@ const buyerSchema = new Schema({
 const Buyer = User.discriminator('buyer', buyerSchema);
 
 const sellerSchema = new Schema({
+    catalogRevision:{type:Number,select:false},
     approvalPending: Boolean,
     products: [
         {

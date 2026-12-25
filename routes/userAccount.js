@@ -1,10 +1,7 @@
 const { User } = require("../models/User");
 const express = require("express");
 const router = express.Router({});
-const multer = require("multer");
-const cloudinary = require("cloudinary").v2;
-const { storage, uploadLimits } = require("../cloudConfig");
-const upload = multer({ storage, limits: uploadLimits });
+const { avatar } = require("../cloudConfig");
 const { isLoggedIn } = require("../middleware/middleware");
 
 
@@ -41,49 +38,14 @@ router.get("/profile/edit", isLoggedIn, async (req, res, next) => {
 });
 
 // PUT /api/user/profile - Update profile (Strictly whitelisted fields only, no role changes)
-router.put("/profile", isLoggedIn, upload.single('user[image]'), async (req, res, next) => {
+router.put("/profile", isLoggedIn, avatar, async (req, res, next) => {
     try {
-        const currUserId = req.session.user._id;
-        const { name, email } = (req.body && req.body.user) ? req.body.user : {};
-
-        let user = await User.findById(currUserId);
-        if (!user) {
-            req.flash("error", "User not found");
-            return res.redirect("/api/auth/login");
-        }
-
-        // Whitelist editable fields - NEVER permit role changes or arbitrary field injection
-        if (name && typeof name === "string" && name.trim()) {
-            user.name = name.trim();
-        }
-        if (email && typeof email === "string" && email.trim()) {
-            user.email = email.trim().toLowerCase();
-        }
-
-        if (req.file) {
-            if (user.image && user.image.filename) {
-                await cloudinary.uploader.destroy(user.image.filename);
-            }
-            user.image = {
-                filename: req.file.filename,
-                url: req.file.path
-            };
-        }
-
-        await user.save();
-
-        // Sync safe fields to session
-        req.session.user.name = user.name;
-        req.session.user.email = user.email;
-        if (user.image) {
-            req.session.user.image = user.image;
-        }
-
+        const user = await require("../services/accounts").edit(req.session.user,req.session.user._id,req.body?.user,req.file);
+        Object.assign(req.session.user,{name:user.name,email:user.email,...(user.image && {image:user.image})});
         req.flash("success", "Profile updated successfully");
         res.redirect(`/api/user/profile`);
     } catch (err) {
-        console.error(err);
-        req.flash("error", "Failed to update profile: " + (err.message || ""));
+        req.flash("error",err.code===11000?"That email is already registered.":"Check your details and photo, then try again.");
         res.redirect("/api/user/profile/edit");
     }
 });
@@ -128,7 +90,11 @@ router.post("/profile", isLoggedIn, async (req, res, next) => {
         }
 
         user.password = newPassword;
+        user.sessionVersion = (user.sessionVersion || 0)+1;
         await user.save();
+        const current = {...req.session.user,sessionVersion:user.sessionVersion};
+        await new Promise((resolve,reject)=>req.session.regenerate(err=>err?reject(err):resolve()));
+        req.session.user=current;
 
         req.flash("success", "Password changed successfully");
         return res.redirect("/api/user/profile");

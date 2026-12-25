@@ -1,14 +1,9 @@
-const { transact } = require("../services/database");
-// File: routes/seller.js (or whatever you named your routes file)
-const express = require("express");
-const { isLoggedIn, isSeller, isAdmin, isOwner, validateProduct } = require("../middleware/middleware");
-const router = express.Router();
-const multer = require("multer")
-const { storage, uploadLimits } = require("../cloudConfig");
+const router = require("express").Router();
+const {isLoggedIn,isSeller,isOwner} = require("../middleware/middleware");
+const {productPhotos} = require("../cloudConfig");
 const controllers = require("../controllers/seller");
-const { User, Seller } = require("../models/User");
-const ExpressError = require("../utility/ExpressError");
-const upload = multer({ storage, limits: uploadLimits });
+const catalog = require("../controllers/catalogEdits");
+const {Seller} = require("../models/User");
 
 async function approvedToList(req, res, next) {
     const seller = await Seller.findById(req.session.user._id);
@@ -20,33 +15,11 @@ async function approvedToList(req, res, next) {
 //  Seller’s own products
 router.get("/products", isLoggedIn, isSeller, controllers.sellerProducts)
 
-router.post("/products/import", isLoggedIn, isSeller, approvedToList, async (req, res) => {
-    const owner = req.session.user._id;
-    try {
-        const rows = require("../services/catalog").parseListings(req.body.csv);
-        await transact(async session => {
-            const docs = await require("../models/Product").insertMany(rows.map(row => ({ ...row, owner })), { session });
-            await Seller.updateOne({ _id:owner }, { $push:{ products:{ $each:docs.map(d => d._id) } } }, {session});
-        });
-        require("../services/catalog").invalidateCategories();
-        req.flash("success", rows.length + " listings imported. Add photos from Edit.");
-    } catch (error) {
-        req.flash("error", error.code === 11000 ? "A SKU is already in use." : "Import failed. Check the header, prices and stock.");
-    }
-    res.redirect("/api/seller/products");
-});
-
-//Show New Product Form
-router.get("/products/add", isLoggedIn, isSeller, controllers.renderNewProductForm)
-
-// Add new product
-router.post("/products", isLoggedIn, isSeller, approvedToList, upload.array("product[images]", 5), validateProduct, controllers.createNewProduct);
-
-// Render Edit product Form
-router.get("/products/:id/edit", isLoggedIn, isSeller, isOwner, controllers.renderEditProductForm);
-
-// Edit Product
-router.put("/products/:id", isLoggedIn, isSeller, isOwner, upload.array("product[images]", 5), controllers.updateProduct)
+router.post("/products/import",isLoggedIn,isSeller,approvedToList,catalog.importRows);
+router.get("/products/add",isLoggedIn,isSeller,approvedToList,catalog.render);
+router.post("/products",isLoggedIn,isSeller,approvedToList,productPhotos,catalog.save,catalog.imageError);
+router.get("/products/:id/edit",isLoggedIn,isSeller,isOwner,catalog.render);
+router.put("/products/:id",isLoggedIn,isSeller,isOwner,approvedToList,productPhotos,catalog.save,catalog.imageError);
 
 const { listingAction } = require("../controllers/product");
 router.post("/products/:id/archive", isLoggedIn, isSeller, isOwner, listingAction("archive"));
@@ -59,13 +32,13 @@ router.get("/orders", isLoggedIn, isSeller, controllers.sellerOrders);
 router.get("/customers", isLoggedIn, isSeller, (req,res)=>res.redirect("/api/seller/orders"));
 
 // Update Order Status
-router.put("/orders/:id/status", isLoggedIn, isSeller, controllers.updateOrderStatus);
+router.put("/orders/:id/status", isLoggedIn, isSeller, require("../controllers/shipments").update);
 
 // See Discount & Coupons Management Page
-router.get("/discount", isLoggedIn, isSeller, controllers.renderDiscountPage);
+router.get("/discount", isLoggedIn, isSeller, catalog.promotions);
 
 // Save/Update Product Discounts
-router.post("/discount/:id", isLoggedIn, isSeller, isOwner, controllers.updateProductDiscount);
+router.post("/discount/:id", isLoggedIn, isSeller, isOwner, approvedToList,catalog.discount);
 
 // =============================================================
 // PHASE 11: SELLER INTELLIGENCE & ANALYTICS ROUTES

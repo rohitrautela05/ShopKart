@@ -44,13 +44,6 @@ module.exports.registerUser = asyncWrapper(async (req, res, next) => {
             role: assignedRole
         };
 
-        if (req.file) {
-            userData.image = {
-                filename: req.file.filename,
-                url: req.file.path
-            };
-        }
-
         let user;
         if (assignedRole === "seller") {
             user = new Seller({ ...userData, approvalPending: process.env.REQUIRE_SELLER_APPROVAL === "true" });
@@ -58,7 +51,11 @@ module.exports.registerUser = asyncWrapper(async (req, res, next) => {
             user = new Buyer(userData);
         }
 
-        await user.save();
+        await require("../cloudConfig").withImages(req.file?[req.file]:[],async images=>{
+            if (images.length) user.image=images[0];
+            await user.save();
+            return {};
+        });
 
         req.flash("success", "Account created successfully! Please log in.");
         return res.redirect("/api/auth/login");

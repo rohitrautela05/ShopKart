@@ -1,6 +1,6 @@
 <% layout("admin/partials/shell") %>
 <%- include("../partials/title",{title:"Edit user",subtitle:"Joined "+ui.date(user.createdAt)}) %>
-<form method="post" enctype="multipart/form-data" class="panel editor" action="/api/admin/users/<%= user._id %>?_method=PUT&_csrf=<%= encodeURIComponent(csrfToken) %>">
+<form data-confirm="Save these account details and permissions?" method="post" enctype="multipart/form-data" class="panel editor" action="/api/admin/users/<%= user._id %>?_method=PUT&_csrf=<%= encodeURIComponent(csrfToken) %>">
   <input type="hidden" name="_csrf" value="<%= csrfToken %>">
   <%- include("../partials/person",{person:user}) %>
   <div class="fields">

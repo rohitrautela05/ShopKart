@@ -20,7 +20,7 @@ const money = amount => "₹"+amount.toLocaleString("en-IN",{maximumFractionDigi
         <label>Paste the header and up to 100 rows
           <textarea name="csv" required rows="5" aria-describedby="csv-header"></textarea>
         </label>
-        <code id="csv-header">title,description,price,stock,category,sku,variantGroup,variantLabel</code>
+        <code id="csv-header">title,description,price,stock,category,sku,unitCost,variantGroup,variantLabel</code>
         <small>Leave optional cells blank. All rows are checked before import.</small>
         <button class="control">Import listings</button>
       </form>
@@ -62,7 +62,7 @@ const money = amount => "₹"+amount.toLocaleString("en-IN",{maximumFractionDigi
         <div class="item-name">
           <img src="<%= row.image?.[0]?.url || '/placeholder.svg' %>" alt="" loading="lazy">
           <div>
-            <h2><a href="/api/<%= archived?'seller/products/'+row._id+'/edit':'products/'+row._id %>"><%= row.title %></a></h2>
+            <h2><% if(row.archivedByAdmin){ %><%= row.title %><% } else { %><a href="/api/<%= archived?'seller/products/'+row._id+'/edit':'products/'+row._id %>"><%= row.title %></a><% } %></h2>
             <small><%= [row.sku,row.category,row.variantLabel].filter(Boolean).join(" · ") %></small>
           </div>
         </div>

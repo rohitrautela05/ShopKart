@@ -13,9 +13,9 @@ exports.finishLogin = (req, res, user) => {
         ? target : roleHome(user.role);
     req.session.regenerate(error => {
         if (error) return res.status(500).send("Unable to start your session. Please try again.");
-        const { _id, name, username, email, image, role, approvalPending } = user;
+        const { _id, name, username, email, image, role, approvalPending, sessionVersion } = user;
         Object.assign(req.session,browsing);
-        req.session.user = { _id, name, username, email, image, role, approvalPending };
+        req.session.user = { _id, name, username, email, image, role, approvalPending, sessionVersion };
         req.flash("success", "Login successful");
         res.redirect(destination);
     });

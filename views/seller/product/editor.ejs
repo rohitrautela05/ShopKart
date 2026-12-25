@@ -1,0 +1,75 @@
+<%
+const edit=!!product;
+const fields=[
+  ["title","Product name",160],["category","Category",80],["description","Description",4000],
+  ["price","List price (₹)"],["stock","Units in stock"],["sku","SKU"],["unitCost","Unit cost (₹)"],
+  ["variantGroup","Variant group",80],["variantLabel","Option",80]
+];
+const base="/api/seller/products";
+%>
+<main class="workspace product-editor">
+  <header class="work-heading">
+    <div><h1><%= edit?'Edit product':'Add product' %></h1>
+      <p><%= edit&&product.archivedAt?'This listing stays archived until you restore it.':'Give shoppers clear details, pricing and photos.' %></p>
+    </div>
+    <a class="text-action" href="<%= base %>">← Inventory</a>
+  </header>
+  <% if(Object.keys(errors).length){ %>
+    <div class="surface notice-line warning" role="alert">
+      <%= errors.form || "Check the highlighted fields." %> If you selected photos, choose them again.
+      <% if(!errors.form){ %><ul><% for(const message of new Set(Object.values(errors))){ %><li><%= message %></li><% } %></ul><% } %>
+    </div>
+  <% } %>
+  <form class="listing-grid" method="post" enctype="multipart/form-data"
+    action="<%= base %><%= edit?'/'+product._id+'?_method=PUT&':'?' %>_csrf=<%= encodeURIComponent(csrfToken) %>">
+    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+    <% if(edit){ %>
+      <input type="hidden" name="initialStock" value="<%= product.stock %>">
+      <input type="hidden" name="revision" value="<%= product.updatedAt?.toISOString() || '' %>">
+    <% } %>
+    <section class="surface panel work-form">
+      <h2>Listing details</h2>
+      <div class="field-grid">
+        <% for(const [name,label,max] of fields){
+            const required=["title","description","price","stock","category"].includes(name);
+            const numeric=["price","stock","unitCost"].includes(name);
+        %>
+          <label class="<%= name==='description'?'wide':'' %>">
+            <span><%= label %><%= required?'':' (optional)' %></span>
+            <% if(name==="description"){ %>
+              <textarea name="product[description]" maxlength="4000" rows="5" required aria-invalid="<%= !!errors[name] %>"><%= values.description || '' %></textarea>
+            <% } else { %>
+              <input name="product[<%= name %>]" value="<%= values[name] ?? '' %>" <%= required?'required':'' %>
+                <% if(numeric){ %>type="number" min="<%= name==='price'&&!edit?1:0 %>" step="<%= name==='stock'?1:'0.01' %>" inputmode="<%= name==='stock'?'numeric':'decimal' %>"
+                <% } else { %>maxlength="<%= max || 64 %>"<% } %> <%- name==='category'?'list="categories"':'' %>
+                aria-invalid="<%= !!errors[name] %>">
+            <% } %>
+            <% if(errors[name]){ %><small class="warning"><%= errors[name] %></small><% } %>
+          </label>
+        <% } %>
+      </div>
+      <datalist id="categories"><% for(const name of availableCategories){ %><option value="<%= name %>"></option><% } %></datalist>
+      <p class="work-caption">Use a distinct SKU for each listing. To link variants, give them the same group, such as “Trail Tee”, and different options, such as “Blue / M”.</p>
+      <small>Unit cost stays private. Leave it blank if it’s unknown. Orders keep the cost recorded at purchase.</small>
+    </section>
+    <section class="surface panel work-form">
+      <h2>Product photos</h2>
+      <%- include("../../layouts/photos",{product,errors}) %>
+    </section>
+    <div class="work-actions">
+      <button class="control"><%= edit?'Save changes':'Add product' %></button>
+      <a href="<%= base %>" class="control secondary">Cancel</a>
+    </div>
+  </form>
+  <% if(edit){ %>
+    <section class="surface panel movements">
+      <h2>Stock history</h2>
+      <p class="work-caption">Last 50 recorded changes · <%= product.stock %> units now</p>
+      <% for(const movement of [...(product.movements || [])].reverse()){ %>
+        <div><span><%= movement.reason %><small><%= movement.at?.toLocaleString('en-IN',{dateStyle:'medium',timeStyle:'short',timeZone:'Asia/Kolkata'}) %> IST</small></span>
+          <strong><%= movement.change>0?'+':'' %><%= movement.change %></strong></div>
+      <% } %>
+      <% if(!product.movements?.length){ %><small>No stock changes recorded yet.</small><% } %>
+    </section>
+  <% } %>
+</main>

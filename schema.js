@@ -1,18 +1,19 @@
 const Joi = require("joi");
 
 module.exports.productSchema = Joi.object({
-    product : Joi.object({
-        title: Joi.string().required(),
-        description: Joi.string().required(),
-        price: Joi.number().min(1).required(),
-        stock: Joi.number().integer().min(0).required(),
-        unitCost: Joi.number().min(0).empty(""),
-        sku: Joi.string().trim().max(64).allow(""),
-        variantGroup: Joi.string().trim().max(80).allow(""),
-        variantLabel: Joi.string().trim().max(80).allow(""),
-        category: Joi.string().required(),
+    product:Joi.object({
+        title:Joi.string().trim().max(160).required().label("Product name"),
+        description:Joi.string().trim().max(4000).required().label("Description"),
+        price:Joi.number().min(0).max(1000000000).required().label("List price"),
+        stock:Joi.number().integer().min(0).max(100000000).required().label("Stock"),
+        unitCost:Joi.number().min(0).max(1000000000).empty("").label("Unit cost"),
+        sku:Joi.string().trim().max(64).allow("").label("SKU"),
+        variantGroup:Joi.string().trim().max(80).allow("").label("Variant group"),
+        variantLabel:Joi.string().trim().max(80).allow("").label("Option"),
+        category:Joi.string().trim().max(80).required().label("Category"),
+        discountPercentage:Joi.number().min(0).max(100).label("Discount")
     }).required()
-})
+});
 
 module.exports.userSchema = Joi.object({
     user : Joi.object({

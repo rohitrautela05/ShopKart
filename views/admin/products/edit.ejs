@@ -3,17 +3,18 @@
 <form method="post" enctype="multipart/form-data" class="panel editor" action="/api/admin/products/<%= product._id %>?_method=PUT&_csrf=<%= encodeURIComponent(csrfToken) %>">
   <input type="hidden" name="_csrf" value="<%= csrfToken %>">
   <input type="hidden" name="initialStock" value="<%= product.stock %>">
+  <input type="hidden" name="revision" value="<%= product.updatedAt?.toISOString() || '' %>">
   <h2>Listing details</h2>
+  <% if(Object.keys(errors).length){ %><div class="alert" role="alert"><% for(const message of Object.values(errors)){ %><p><%= message %></p><% } %></div><% } %>
   <div class="fields">
-    <label>Product name<input name="product[title]" required value="<%= product.title %>"></label>
-    <label>Category<input name="product[category]" list="categories" required value="<%= product.category %>"></label>
+    <label>Product name<input name="product[title]" required value="<%= values.title %>"></label>
+    <label>Category<input name="product[category]" list="categories" required value="<%= values.category %>"></label>
     <datalist id="categories"><% for(const c of availableCategories){ %><option value="<%= c %>"></option><% } %></datalist>
-    <label class="wide">Description<textarea name="product[description]" rows="4" required><%= product.description %></textarea></label>
-    <label>List price (₹)<input name="product[price]" type="number" min="0" step=".01" required value="<%= product.price %>"></label>
-    <label>Discount (%)<input name="product[discountPercentage]" type="number" min="0" max="100" step="any" value="<%= product.discountPercentage||0 %>"></label>
-    <label>Units in stock<input name="product[stock]" type="number" min="0" step="1" required value="<%= product.stock %>"></label>
-    <label>Replace photos<input type="file" name="product[images]" multiple accept="image/jpeg,image/png,image/webp"><small>Up to five photos, 5 MB each. Leave empty to keep existing photos.</small></label>
-    <div class="actions wide"><% for(const img of product.image || []){ %><img class="thumb" src="<%= img.url %>" alt="Current product photo"><% } %></div>
+    <label class="wide">Description<textarea name="product[description]" rows="4" required><%= values.description %></textarea></label>
+    <label>List price (₹)<input name="product[price]" type="number" min="0" step=".01" required value="<%= values.price %>"></label>
+    <label>Discount (%)<input name="product[discountPercentage]" type="number" min="0" max="100" step="any" value="<%= values.discountPercentage||0 %>"></label>
+    <label>Units in stock<input name="product[stock]" type="number" min="0" step="1" required value="<%= values.stock %>"></label>
+    <div class="wide"><%- include("../../layouts/photos",{product,errors}) %></div>
   </div>
   <%- include("../partials/save",{label:"Save product"}) %>
 </form>

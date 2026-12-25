@@ -5,7 +5,6 @@ const Review = require("../models/Reviews");
 const Wishlist = require("../models/Wishlist");
 const Cart = require("../models/Cart");
 const { Seller, User } = require("../models/User");
-const cloudinary = require("cloudinary").v2;
 
 const { invalidateCategories } = require("./catalog");
 const Activity = require("../models/Activity");
@@ -93,24 +92,27 @@ async function removeListing(id, actor) {
     const product = await transact(session => deleteRecords(id,session,actor));
     invalidateCategories();
     // External media deletion must never run in a retried database callback.
-    for (const image of product?.image || []) {
-        if (image.filename) await cloudinary.uploader.destroy(image.filename)
-            .catch(() => console.error(JSON.stringify({event:"media_cleanup_failed",product:id,filename:image.filename})));
-    }
+    await require("../cloudConfig").discardImages(product?.image || []);
     return product;
 }
 
-async function removeAccount(id) {
+async function removeAccount(id,actor) {
+    if (!actor || String(actor)===String(id)) throw new ListingConflict("You cannot delete your own administrator account.");
     const files = await transact(async session => {
+        await require("./accounts").lockAdmin(actor,session);
         const user = await User.findById(id).session(session);
-        if (!user) return [];
+        if (!user) throw new ListingConflict("This account is no longer available.");
         if (await Order.exists({buyer:id}).session(session)) {
-            throw Object.assign(new Error("Accounts with orders must be retained for order history."),{statusCode:409});
+            throw new ListingConflict("Keep accounts with orders so invoices and returns stay available.");
         }
         const images = [user.image?.filename];
         if (await Product.exists({owner:id}).session(session) ||
             await Order.exists({"items.seller":id}).session(session)) {
             throw new ListingConflict("Keep this seller account for its listings and sales history.");
+        }
+        if (await Coupon.exists({$or:[{seller:id},{"usedBy.user":id}]}).session(session) ||
+            await Activity.exists({actor:id}).session(session)) {
+            throw new ListingConflict("This account is linked to coupons or audit history. Keep it for your records.");
         }
         const reviews = await Review.distinct("_id",{user:id}).session(session);
         if (reviews.length) {
@@ -126,11 +128,12 @@ async function removeAccount(id) {
         }
         if (user.cart) await Cart.deleteOne({_id:user.cart},{session});
         if (user.wishlist) await Wishlist.deleteOne({_id:user.wishlist},{session});
+        await Notification.deleteMany({recipient:id},{session});
         await User.deleteOne({_id:id},{session});
+        await Activity.create([{actor,summary:"Deleted unused "+user.role+" account "+id}],{session});
         return images.filter(Boolean);
     });
-    for (const filename of files) await cloudinary.uploader.destroy(filename)
-        .catch(()=>console.error(JSON.stringify({event:"media_cleanup_failed",filename})));
+    await require("../cloudConfig").discardImages(files.map(filename=>({filename})));
 }
 
 module.exports = { markUnused, removeListing, removeAccount, setArchived, retainActive, ListingConflict };

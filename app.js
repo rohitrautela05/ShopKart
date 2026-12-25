@@ -15,7 +15,7 @@ if (!dbUrl && isProduction) {
     throw new Error("FATAL: MONGODB_ATLAS_URI environment variable is required in production mode.");
 }
 const ExpressError = require("./utility/ExpressError");
-const { Buyer } = require("./models/User");
+const { User, Buyer } = require("./models/User");
 
 // Express Hardening: Disable X-Powered-By header
 app.disable("x-powered-by");
@@ -35,8 +35,7 @@ if (!sessionSecret) {
     if (isProduction) {
         throw new Error("FATAL: SESSION_SECRET environment variable is required in production mode.");
     }
-    // Stable development secret (avoids invalidating sessions on every server restart)
-    sessionSecret = "shopkart-default-development-session-secret-key-987654";
+    sessionSecret = require("node:crypto").randomBytes(32).toString("hex");
 }
 
 if (isProduction) {
@@ -77,6 +76,19 @@ app.use(flash());
 
 // Flash & View Locals Middleware (Configured before CSRF and routes)
 app.use(async (req, res, next) => {
+    res.set("Cache-Control","private, no-store");
+    if (req.session.user) {
+        const current = await User.findById(req.session.user._id)
+            .select("name username email image role approvalPending sessionVersion").lean();
+        if (!current || current.role!==req.session.user.role ||
+            (current.sessionVersion || 0)!==(req.session.user.sessionVersion || 0)) {
+            await new Promise((resolve,reject)=>req.session.regenerate(err=>err?reject(err):resolve()));
+            req.flash("error","Account access changed. Sign in again to continue.");
+            return res.redirect("/api/auth/login");
+        }
+        req.session.user = {...current,_id:String(current._id)};
+        req.verifiedAccount = current;
+    }
     res.locals.pagePath = req.path;
     res.locals.googleEnabled = require("./controllers/google").enabled();
     res.locals.currUser = req.session ? req.session.user : null;
@@ -116,7 +128,7 @@ app.use(async (req, res, next) => {
                 res.locals.wishlistItems = buyer.wishlist.items.filter(item => item !== null).length;
             }
         } catch (err) {
-            console.error("Session buyer lookup error:", err);
+            console.warn(JSON.stringify({event:"badge_unavailable"}));
         }
     }
 
