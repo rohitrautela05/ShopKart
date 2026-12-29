@@ -70,7 +70,7 @@ const money = amount => "₹"+amount.toLocaleString("en-IN",{maximumFractionDigi
           <small class="<%= !archived && row.stock<=5?'warning':'' %>"><%= archived?'Archived · ':'' %><%= row.stock %> units</small>
         </div>
         <div><strong><%= row.sold %> sold</strong>
-          <small><%= money(row.revenue) %> before coupons</small>
+          <small><%= row.revenue==null?"Sales unavailable":money(row.revenue)+" delivered" %></small>
           <% if(row.returnRate){ %><small><%= row.returnRate %>% returned</small><% } %>
         </div>
         <div class="work-actions"><%- include("../../layouts/listingActions",{row,admin:false}) %></div>

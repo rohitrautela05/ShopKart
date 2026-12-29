@@ -9,5 +9,5 @@
   <% } %>
   <input type="hidden" name="limit" value="<%= limit %>">
   <button class="primary">Apply</button>
-  <% if(searchQuery || filters.some(([name])=>query[name])){ %><a class="btn" href="/api/admin/<%= currentTab %>">Reset</a><% } %>
+  <% if(searchQuery || filters.some(([name])=>query[name])){ %><a class="btn" href="<%= typeof resetPath==='string'?resetPath:'/api/admin/'+currentTab %>">Reset</a><% } %>
 </form>

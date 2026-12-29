@@ -68,3 +68,5 @@
     document.addEventListener("error", event => imageFallback(event.target), true);
     for (const img of document.images) if (img.complete && !img.naturalWidth) imageFallback(img);
 })();
+
+document.querySelector("[data-print]")?.addEventListener("click",()=>window.print());

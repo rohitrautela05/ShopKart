@@ -1,0 +1,20 @@
+<%
+const presets=[["today","Today"],["7days","7 days"],["30days","30 days"],["this_month","This month"],["last_month","Last month"]];
+const filters=typeof options==="undefined" ? {} : {search:options.search,stockStatus:options.stockStatus,sort:options.sort,limit:options.limit};
+%>
+<nav aria-label="Reporting period" class="range-links">
+  <% for (const [key,label] of presets) { %>
+    <a href="?<%= new URLSearchParams({...filters,range:key}) %>" <%= dateRange.preset===key?"aria-current=true":"" %>><%= label %></a>
+  <% } %>
+</nav>
+<% if(dateRange.notice){ %><p role="status" class="surface notice-line"><%= dateRange.notice %></p><% } %>
+<details class="seller-dates" <%= dateRange.preset==="custom"?"open":"" %>>
+  <summary><%= dateRange.from %> – <%= dateRange.to %> IST · Edit</summary>
+  <form method="get" class="work-filters">
+    <input type="hidden" name="range" value="custom">
+    <% for(const [key,val] of Object.entries(filters)){ %><input type="hidden" name="<%= key %>" value="<%= val %>"><% } %>
+    <label>From<input type="date" required name="startDate" value="<%= dateRange.from %>"></label>
+    <label>To<input type="date" required name="endDate" value="<%= dateRange.to %>"></label>
+    <button type="submit" class="seller-action">Apply dates</button>
+  </form>
+</details>

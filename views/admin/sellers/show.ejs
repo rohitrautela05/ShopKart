@@ -1,14 +1,15 @@
 <% layout("admin/partials/shell") %>
 <%- include("../partials/title",{title:seller.name,subtitle:seller.email+" · Joined "+ui.date(seller.createdAt),target:"/api/admin/users/"+seller._id+"/edit",symbol:"pen",actionLabel:"Edit account"}) %>
 <% if(seller.approvalPending){ %>
-<form class="notice" method="post" action="/api/admin/sellers/<%= seller._id %>/approve">
+<form class="notice" data-confirm="Approve this seller to publish listings?" method="post" action="/api/admin/sellers/<%= seller._id %>/approve">
   <input type="hidden" name="_csrf" value="<%= csrfToken %>">This seller is awaiting approval.<button class="primary">Approve</button>
 </form><% } %>
 <%- include("../partials/metrics",{cards:[
-["Sales",ui.money(totalRevenue),"indian-rupee-sign","Paid items before coupons"],["Units sold",totalUnitsSold,"bag-shopping","Across all products"],
-["Inventory",totalInventory,"boxes-stacked","Units in stock"],["Listings",products.length,"cube","Products in catalog"]]}) %>
+["Paid sales",totalRevenue==null?"Unavailable":ui.money(totalRevenue),"indian-rupee-sign","After discounts and returns"],["Paid units",totalUnitsSold,"bag-shopping","Including past listings"],
+["Inventory",stats.totalStock,"boxes-stacked","Active stock"],["Active listings",stats.totalProducts,"cube",stats.outOfStockCount+" out of stock"]]}) %>
 <section class="panel"><div class="panel-title"><h2>Product catalog</h2><a href="/api/admin/sellers">All sellers →</a></div>
+<%- include("../partials/filters",{resetPath:"/api/admin/sellers/"+seller._id,placeholder:"Product, SKU or category",filters:[["status","All listings",[["active","Active"],["archived","Archived"]]]]}) %>
 <% if(!products.length){ %><p class="empty">No products listed.</p><% } else { %>
-<table><thead><tr><th>Product</th><th>Category</th><th>Price</th><th>Stock</th><th>Sold</th></tr></thead>
-<tbody><% for(const p of products){ %><tr><td><a href="/api/admin/products/<%= p._id %>/edit"><%= p.title %></a></td><td><%= p.category %></td><td><%= ui.money(p.discountPrice ?? p.price) %></td><td><%= p.stock %></td><td><%= p.sold %></td></tr><% } %></tbody></table>
-<% } %></section>
+<table><thead><tr><th>Product</th><th>Category</th><th>Price</th><th>Stock</th><th>Paid units</th></tr></thead>
+<tbody><% for(const p of products){ %><tr><td><a href="/api/admin/products/<%= p._id %>/edit"><%= p.title %></a><small><%= [p.sku,p.archivedAt?"Archived":"Active"].filter(Boolean).join(" · ") %></small></td><td><%= p.category %></td><td><%= ui.money(p.discountPrice ?? p.price) %></td><td><%= p.stock %></td><td><%= p.sold %></td></tr><% } %></tbody></table>
+<% } %><%- include("../partials/pagination",{total}) %></section>

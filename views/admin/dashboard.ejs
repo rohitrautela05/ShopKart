@@ -37,7 +37,7 @@
       <a class="rank" href="/api/admin/orders?orderStatus=<%= status %>"><span><%= status %></span><strong><%= counts[status]||0 %></strong></a>
     <% } %>
   </section>
-  <section class="panel"><div class="panel-title"><h2>Top sellers</h2><small>Units sold</small></div>
+  <section class="panel"><div class="panel-title"><h2>Top sellers</h2><small>Paid units</small></div>
     <% for(const leader of leaders){ %><a class="rank" href="/api/admin/sellers/<%= leader._id %>"><span><%= leader.name||"Unavailable" %></span><strong><%= leader.units %></strong></a><% } %>
     <a class="rank" href="/api/admin/coupons"><span>Active coupons</span><strong><%= activeCoupons %> of <%= totalCoupons %></strong></a>
   </section>

@@ -121,3 +121,32 @@ test("coupon value, expiry, minimum and per-buyer limits use qualifying items on
     assert.match((await quote({usedBy:[{user:b}]})).couponError,/per-buyer/);
     assert.match((await quote({active:false})).couponError,/inactive/);
 });
+
+test("store dates use IST boundaries and guard custom periods",()=>{
+    const {getDateRangeBoundaries:dates}=require("../utility/sellerAnalytics");
+    const today=dates("today",null,null,new Date("2026-12-31T18:30:00.000Z"));
+    assert.equal(today.from,"2027-01-01");
+    assert.equal(today.startDate.toISOString(),"2026-12-31T18:30:00.000Z");
+    assert.equal(today.endDate.toISOString(),"2027-01-01T18:29:59.999Z");
+    assert.equal(dates("last_month",null,null,today.startDate).from,"2026-12-01");
+    assert.equal(dates("custom","2028-02-28","2028-03-01").daysInPeriod,3);
+    assert.equal(dates("custom","2027-02-29","2027-03-01").preset,"30days");
+    assert.equal(dates("custom","2024-01-01","2026-01-01").daysInPeriod,365);
+});
+
+test("historic seller shares use snapshot ownership and keep missing metrics unknown",()=>{
+    const {sellerLines}=require("../services/salesLedger");
+    const legacy={items:[{product:"a",price:1,quantity:2},{product:"b",seller:"previous",price:4,quantity:1}],coupon:{discount:1}};
+    const owned=new Set(["a","b"]);
+    const [row,...extra]=sellerLines(legacy,"current",owned);
+    assert.equal(extra.length,0);
+    assert.equal(row.value,167);
+    assert.equal(row.list,null);
+    assert.equal(row.cost,null);
+    assert.equal(sellerLines(legacy,"previous",new Set())[0].value,333);
+    legacy.coupon.couponId="scoped";
+    assert.equal(sellerLines(legacy,"current",owned)[0].value,null);
+    legacy.items[0].couponDiscount=1;
+    legacy.items[1].couponDiscount=0;
+    assert.equal(sellerLines(legacy,"current",owned)[0].value,100);
+});

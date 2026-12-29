@@ -5,7 +5,7 @@
   <%- include("../partials/filters",{placeholder:"Name, username or email",filters:[["approval","All sellers",[["pending","Awaiting approval"]]]]}) %>
   <% if(sellers.length){ %>
   <table>
-    <thead><tr><th scope="col">Seller</th><th scope="col">Products</th><th scope="col">Units sold</th><th scope="col">Inventory value</th><th scope="col">Status</th><th scope="col">Actions</th></tr></thead>
+    <thead><tr><th scope="col">Seller</th><th scope="col">Active listings</th><th scope="col">Paid units</th><th scope="col">Inventory value</th><th scope="col">Status</th><th scope="col">Actions</th></tr></thead>
     <tbody>
     <% for(const row of sellers){ %>
       <tr>
@@ -14,7 +14,7 @@
         <td><%= row.totalUnitsSold %></td>
         <td><%= ui.money(row.catalogValue) %></td>
         <td><%- include("../partials/badge",{value:row.approvalPending?"Awaiting approval":"Approved"}) %></td>
-        <td><div class="actions"><% if(row.approvalPending){ %><form action="/api/admin/sellers/<%= row._id %>/approve" method="post"><input type="hidden" name="_csrf" value="<%= csrfToken %>"><button class="primary">Approve</button></form><% } %><a class="btn" href="/api/admin/sellers/<%= row._id %>">View</a></div></td>
+        <td><div class="actions"><% if(row.approvalPending){ %><form data-confirm="Approve this seller to publish listings?" action="/api/admin/sellers/<%= row._id %>/approve" method="post"><input type="hidden" name="_csrf" value="<%= csrfToken %>"><button class="primary">Approve</button></form><% } %><a class="btn" href="/api/admin/sellers/<%= row._id %>">View</a></div></td>
       </tr>
     <% } %>
     </tbody>

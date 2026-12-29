@@ -30,6 +30,19 @@ async function startAttempt(token, buyer, buyNow, pricing) {
         expiresAt: new Date(Date.now() + 30 * 60000) });
 }
 
+function redemptionFilter(couponId,buyerId,orderId,now=new Date()) {
+    return {
+        _id:couponId, active:true, expiresAt:{$gt:now},
+        $or:[{startsAt:null},{startsAt:{$lte:now}}],
+        "usedBy.order":{$ne:orderId},
+        $expr:{$and:[
+            {$lt:[{$ifNull:["$usedCount",0]},{$ifNull:["$usageLimit",Number.MAX_SAFE_INTEGER]}]},
+            {$lt:[{$size:{$filter:{input:{$ifNull:["$usedBy",[]]},as:"entry",cond:{$eq:["$$entry.user",buyerId]}}}},
+                {$ifNull:["$perUserLimit",1]}]}
+        ]}
+    };
+}
+
 // A consumed attempt and its order commit together. There is no persistent buyer lock.
 async function placeOrder({ token, buyerId, isBuyNow, pricing, details, saveAddress }) {
     return transact(async session => {
@@ -69,17 +82,8 @@ async function placeOrder({ token, buyerId, isBuyNow, pricing, details, saveAddr
             coupon: { couponId:fresh.coupon?.id, code:fresh.couponCode, discount:fresh.couponDiscount, eligibleSubtotal:fresh.coupon?.eligibleSubtotal }
         });
         if (fresh.coupon) {
-            const now = new Date();
-            const redemption = {
-                _id:fresh.coupon.id, active:true, expiresAt:{$gt:now},
-                $or:[{startsAt:null},{startsAt:{$lte:now}}],
-                "usedBy.order":{$ne:order._id},
-                $expr:{$and:[
-                    {$lt:[{$ifNull:["$usedCount",0]},{$ifNull:["$usageLimit",Number.MAX_SAFE_INTEGER]}]},
-                    {$lt:[{$size:{$filter:{input:{$ifNull:["$usedBy",[]]},as:"entry",cond:{$eq:["$entry.user",buyer._id]}}}},
-                        {$ifNull:["$perUserLimit",1]}]}
-                ]}
-            };
+            const now=new Date();
+            const redemption=redemptionFilter(fresh.coupon.id,buyer._id,order._id,now);
             const result = await Coupon.updateOne(redemption,
                 {$inc:{usedCount:1},$push:{usedBy:{user:buyer._id,order:order._id,usedAt:now}}},{session});
             if (!result.matchedCount) throw new CheckoutError("Coupon expired or exhausted. Review your total.");
@@ -109,4 +113,4 @@ async function placeOrder({ token, buyerId, isBuyNow, pricing, details, saveAddr
     });
 }
 
-module.exports = { startAttempt, placeOrder, CheckoutError, Attempt };
+module.exports = { redemptionFilter, startAttempt, placeOrder, CheckoutError, Attempt };

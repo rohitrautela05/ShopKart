@@ -1,33 +1,18 @@
 <% layout("./boilerplate/boilerplate.ejs")
-const money = n => "₹"+Number(n).toLocaleString("en-IN",{maximumFractionDigits:2});
-const day = d => [d.getFullYear(),String(d.getMonth()+1).padStart(2,"0"),String(d.getDate()).padStart(2,"0")].join("-");
-const presets = [["today","Today"],["7days","7 days"],["30days","30 days"],["this_month","This month"],["last_month","Last month"]];
-const query = new URLSearchParams({range:dateRange.preset,startDate:day(dateRange.startDate),endDate:day(dateRange.endDate)});
+const money = n => n==null?"Unavailable":"₹"+Number(n).toLocaleString("en-IN",{maximumFractionDigits:2});
+const query=dateRange.query;
 const performance = "/api/seller/analytics/products?"+query;
 %>
-<div class="seller-overview">
+<main class="seller-overview">
   <header>
     <div><small>Seller dashboard</small><h1>Store overview</h1></div>
     <a class="seller-action" href="/api/seller/reports?<%= query %>"><i class="fa-solid fa-chart-line" aria-hidden="true"></i> Sales report</a>
   </header>
-  <nav aria-label="Reporting period">
-    <% for(const [key,label] of presets){ %>
-      <a href="?range=<%= key %>" <%= dateRange.preset===key?'aria-current=true':'' %>><%= label %></a>
-    <% } %>
-  </nav>
-  <details class="seller-dates" <%= dateRange.preset==="custom"?"open":"" %>>
-    <summary><%= day(dateRange.startDate) %> – <%= day(dateRange.endDate) %> · Change dates</summary>
-    <form method="get">
-      <input type="hidden" name="range" value="custom">
-      <label>From<input type="date" required name="startDate" value="<%= day(dateRange.startDate) %>"></label>
-      <label>To<input type="date" required name="endDate" value="<%= day(dateRange.endDate) %>"></label>
-      <button type="submit" class="seller-action">Apply dates</button>
-    </form>
-  </details>
+  <%- include("period") %>
   <div class="seller-metrics">
     <% for(const [label,value,info] of [
-        ["Delivered sales",money(kpis.deliveredSales),kpis.deliveredOrders+" delivered orders"],
-        ["Pending sales",money(kpis.pendingSales),"Awaiting delivery"],
+        ["Delivered sales",money(kpis.deliveredSales),kpis.completedOrders+(kpis.completedOrders===1?" paid delivery":" paid deliveries")],
+        ["Pending sales",money(kpis.pendingSales),"Awaiting payment or delivery"],
         ["Orders",kpis.totalOrders,kpis.cancelledOrders+" cancelled"],
         ["Units sold",kpis.unitsSold,money(kpis.aov)+" avg. order"]
     ]){ %>
@@ -43,7 +28,7 @@ const performance = "/api/seller/analytics/products?"+query;
       <small><%= inventoryStats.totalProducts %> products · <%= inventoryStats.totalStock %> units</small>
     </section>
     <section>
-      <header><h2>Top products</h2><a href="<%= performance %>">View all</a></header>
+      <header><h2>Top products by net sales</h2><a href="<%= performance %>">View all</a></header>
       <% if(!topProducts.length){ %><p>No sales for this period.</p><% } %>
       <% for(const item of topProducts){ %>
         <div class="seller-row"><span><%= item.title %><small><%= item.unitsSold %> sold</small></span><b><%= money(item.revenue) %></b></div>
@@ -51,11 +36,11 @@ const performance = "/api/seller/analytics/products?"+query;
     </section>
   </div>
   <details class="seller-breakdown">
-    <summary>Sales trend</summary>
+    <summary>Net sales trend</summary>
     <% if(!salesTrend.length){ %><p>No sales for this period.</p><% } %>
     <% for(const point of salesTrend){ %>
       <div class="seller-row">
-        <span><%= point.date %><small><%= point.orders %> orders · <%= point.units %> units</small></span>
+        <span><%= point.date %><small><%= point.orders %> order<%= point.orders===1?"":"s" %> · <%= point.units %> unit<%= point.units===1?"":"s" %></small></span>
         <meter value="<%= point.revenue>0?point.percentage:0 %>" min="0" max="100" aria-label="Relative sales"></meter>
         <b><%= money(point.revenue) %></b>
       </div>
@@ -67,4 +52,4 @@ const performance = "/api/seller/analytics/products?"+query;
       <div class="seller-row"><span><%= label %></span><b><%= value %></b></div>
     <% } %>
   </details>
-</div>
+</main>

@@ -243,3 +243,38 @@
 #photo-previews>div {display:flex;flex-direction:column;align-items:center;gap:5px;font-size:13px;min-width:0}
 #photo-previews img,.existing-photos img {width:88px;height:88px;border-radius:12px;object-fit:contain}
 #photo-previews button {font-size:13px;min-height:42px;padding:5px 8px}
+
+/* Seller reports share their date picker, metrics and print treatment. */
+.seller-overview {font-variant-numeric:tabular-nums}
+.seller-overview .seller-action,.seller-overview .range-links a,.seller-overview summary,.seller-overview section header a {min-height:44px;align-content:center}
+.seller-overview .seller-action {font-weight:620;padding-inline:16px}
+.seller-overview section header a,.seller-overview section .seller-row[href] {color:var(--brand)}
+.seller-overview .range-links {margin-bottom:0}
+.seller-overview .seller-dates {padding-top:0}
+.seller-overview b,.seller-overview .seller-row,.seller-overview small,.seller-overview h2 {color:var(--ink)}
+.seller-overview small {color:var(--muted)}
+.seller-overview section,.seller-row,.seller-breakdown {border-color:var(--rule)}
+.seller-overview .inventory-row h2 {line-height:1.35}
+.seller-overview .inventory-row h2 a {font-size:16px}
+.seller-overview .seller-row b {max-width:50%}
+.seller-overview meter {accent-color:var(--brand)}
+@media(max-width:520px){
+ .seller-overview>header {padding:18px}
+ .seller-overview .work-actions {gap:8px}
+ .seller-overview .work-actions .seller-action {font-size:13px;padding:10px 12px}
+ .seller-overview .work-filters select,.seller-overview .seller-dates label {flex:1 1 146px}
+ .seller-overview .seller-dates input {width:100%}
+ .seller-overview .seller-metrics strong {font-size:18px}
+ .seller-overview .seller-metrics section {padding:13px}
+ .seller-overview .range-links a {padding-inline:10px}
+}
+@media print{
+ .report .work-actions,.report .range-links,.report .seller-dates,.report section header a {display:none}
+ .report {margin:0;width:100%}
+ #shop-content .report>header,#shop-content .report>header h1,.report>header small {color:#111;background:white;padding:0}
+ .report section,.report .seller-row {break-inside:avoid}
+ .report .seller-metrics {grid-template-columns:repeat(4,minmax(0,1fr))}
+ .report .seller-panels {grid-template-columns:repeat(2,minmax(0,1fr))}
+ .report .seller-row,.report section {padding:7px;font-size:12px}
+ .report .seller-metrics strong {font-size:16px}
+}

@@ -78,6 +78,13 @@ test("responsive storefront and account workspaces", {timeout: 300000}, async t 
                     continue;
                 }
                 await page.evaluate(() => document.fonts.ready);
+                if (key==="shipments") {
+                    assert.ok((await page.textContent(".order-card:last-of-type .mini-list")).includes(item.title));
+                }
+                if (key==="report") {
+                    const csvLink=await page.getAttribute("[href*=format]","href");
+                    assert.ok(csvLink.includes("range=30days") && csvLink.includes("format=csv"));
+                }
                 for (const width of widths) {
                     await page.setViewportSize({ width, height:width < 768 ? 812 : 940 });
                     const result = await page.evaluate(async () => {

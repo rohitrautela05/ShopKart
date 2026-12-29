@@ -23,13 +23,18 @@ async function list(req,res) {
         query.$or=[{"items.title":regex},{"shippingAddress.name":regex}];
     }
     // A seller snapshot takes precedence. Only older lines fall back to current product ownership.
+    const ours={$or:[
+        {$eq:["$$i.seller",seller]},{$and:[{$eq:[{$ifNull:["$$i.seller",null]},null]},{$in:["$$i.product",products]}]}
+    ]};
     const pipeline = [
         {$match:{$or:[{"items.seller":seller},{items:{$elemMatch:{seller:null,product:{$in:products}}}}]}},
         {$project:{
             createdAt:1, __v:1, shippingAddress:1, orderStatus:1, returnStatus:1, paymentStatus:1, paymentMethod:1,
-            totalLines:{$size:"$items"}, items:{$filter:{input:"$items",as:"i",cond:{$or:[
-                {$eq:["$$i.seller",seller]},{$and:[{$eq:[{$ifNull:["$$i.seller",null]},null]},{$in:["$$i.product",products]}]}
-            ]}}}
+            totalLines:{$size:"$items"},items:{$filter:{input:"$items",as:"i",cond:ours}},
+            "coupon.couponId":1,"coupon.discount":1,
+            amounts:{$cond:[{$gt:["$coupon.discount",0]},{$map:{input:"$items",as:"i",in:{
+                ours,price:"$$i.price",quantity:"$$i.quantity",couponDiscount:"$$i.couponDiscount"
+            }}},[]]}
         }},
         {$set:{mixed:{$ne:["$totalLines",{$size:"$items"}]}, orderStatus:{$cond:[
             {$eq:["$orderStatus","Cancelled"]},"Cancelled",{$ifNull:[{$arrayElemAt:["$items.fulfillment",0]},"$orderStatus"]}
@@ -41,11 +46,15 @@ async function list(req,res) {
     const pager = pagination(req.query,count,10);
     const orders = await Order.aggregate([...pipeline,{$sort:{createdAt:-1,_id:-1}},
         {$skip:(pager.page-1)*pager.limit},{$limit:pager.limit},{$unset:["totalLines","items.unitCost"]}]);
-    await Order.populate(orders,{path:"items.product",select:"title image sku",options:{lean:true}});
+    await Order.populate(orders,{path:"items.product",match:{owner:seller},select:"title image sku",options:{lean:true}});
     for (const order of orders) {
         order.paymentStatus = paymentLabel(order);
         order.gross = order.items.reduce((n,i)=>n+i.price*i.quantity,0);
-        order.discount = order.items.reduce((n,i)=>n+(i.couponDiscount || 0),0);
+        // Compute historical allocations before discarding the anonymous price weights.
+        const shares=require("../utility/discountAllocation").orderShares({coupon:order.coupon,items:order.amounts});
+        order.discount=shares.some(n=>n==null)?null:shares.reduce((sum,n,i)=>sum+(order.amounts[i].ours?n:0),0);
+        delete order.amounts;
+        delete order.coupon;
         order.canCancel = !order.mixed && lifecycle.canCancelOrder(order).allowed;
     }
     return res.render("seller/orders",{orders,filters,status,term,pager,count,stages});

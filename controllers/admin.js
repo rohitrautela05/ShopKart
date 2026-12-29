@@ -8,7 +8,7 @@ const { asyncWrapper } = require("../utility/wrapAsync");
 
 
 // Helper: Escape special regex characters to prevent ReDoS
-const {paid, report} = require("../services/adminSales");
+const {sellerUnits, report} = require("../services/adminSales");
 const {couponFilter} = require("../services/coupons");
 
 function escapeRegex(text) {
@@ -42,15 +42,14 @@ module.exports.renderDashboard = asyncWrapper(async (req, res) => {
     // 1. Core KPIs
     const [sales,totalUsers,totalSellers,totalBuyers,totalProducts,totalCoupons,activeCoupons,
         recentOrders,statuses,lowStock,returns,approvals,stock,leaders] = await Promise.all([
-        report(), User.countDocuments(), Seller.countDocuments(), Buyer.countDocuments(), Product.countDocuments({archivedAt:null}),
+        report({rankings:false}), User.countDocuments(), Seller.countDocuments(), Buyer.countDocuments(), Product.countDocuments({archivedAt:null}),
         Coupon.countDocuments(),Coupon.countDocuments(couponFilter("active")),
         Order.find().sort({createdAt:-1,_id:-1}).limit(6).populate("buyer","name username").lean(),
         Order.aggregate([{ $group:{_id:"$orderStatus",count:{$sum:1}} }]),
         Product.countDocuments({archivedAt:null,stock:{$lte:5}}),Order.countDocuments({returnStatus:"Return Requested"}),
         Seller.countDocuments({approvalPending:true}),
         Product.aggregate([{$match:{archivedAt:null}},{$group:{_id:null,total:{$sum:"$stock"}}}]),
-        Product.aggregate([{$group:{_id:"$owner",units:{$sum:"$sold"}}},{$sort:{units:-1}},{$limit:5},
-            {$lookup:{from:"users",localField:"_id",foreignField:"_id",as:"seller"}},{$project:{units:1,name:{$first:"$seller.name"}}}])
+        sellerUnits()
     ]);
     res.render("admin/dashboard", {currentTab:"dashboard",...sales,totalUsers,totalSellers,totalBuyers,
         totalProducts,totalCoupons,activeCoupons,recentOrders,lowStock,returns,approvals,leaders,
@@ -388,18 +387,18 @@ module.exports.renderSellers = asyncWrapper(async (req, res) => {
 
     // Compute live seller statistics for each seller
     const sellerIds = sellers.map(s => s._id);
-    const sellerStatsAgg = await Product.aggregate([
-        { $match: { owner: { $in: sellerIds } } },
+    const [sellerStatsAgg,units] = await Promise.all([Product.aggregate([
+        { $match: { owner: { $in: sellerIds }, archivedAt:null } },
         {
             $group: {
                 _id: "$owner",
                 productCount: { $sum: 1 },
-                totalUnitsSold: { $sum: "$sold" },
                 catalogValue: { $sum: { $multiply: ["$price", "$stock"] } }
             }
         }
-    ]);
+    ]),sellerUnits(sellerIds)]);
 
+    const paidUnitMap=new Map(units.map(row=>[String(row._id),row.units]));
     const statsMap = new Map(sellerStatsAgg.map(stat => [String(stat._id), stat]));
 
     const enrichedSellers = sellers.map(seller => {
@@ -407,7 +406,7 @@ module.exports.renderSellers = asyncWrapper(async (req, res) => {
         return {
             ...seller,
             productCount: stat.productCount || 0,
-            totalUnitsSold: stat.totalUnitsSold || 0,
+            totalUnitsSold: paidUnitMap.get(String(seller._id)) || 0,
             catalogValue: stat.catalogValue || 0
         };
     });
@@ -441,34 +440,28 @@ module.exports.renderSellerDetail = asyncWrapper(async (req, res) => {
         return res.redirect("/api/admin/sellers");
     }
 
-    const products = await Product.find({ owner: id }).sort({ createdAt: -1, _id:-1 }).lean();
-
-    const productIds = products.map(p => p._id);
-    const totalUnitsSold = products.reduce((acc, p) => acc + (p.sold || 0), 0);
-    const totalInventory = products.reduce((acc, p) => acc + (p.stock || 0), 0);
-
-    // Calculate revenue from completed orders
-    const ordersWithSellerProducts = await Order.find({
-        "items.product": { $in: productIds },
-        ...paid
-    }).lean();
-
-    let totalRevenue = 0;
-    for (const order of ordersWithSellerProducts) {
-        for (const item of order.items) {
-            if (productIds.some(pid => String(pid) === String(item.product))) {
-                totalRevenue += (item.price || 0) * (item.quantity || 1);
-            }
-        }
+    const searchQuery=typeof req.query.search==="string"?req.query.search.trim().slice(0,100):"";
+    const filter={owner:seller._id};
+    if (req.query.status==="archived") filter.archivedAt={$ne:null};
+    if (req.query.status==="active") filter.archivedAt=null;
+    if (searchQuery) {
+        const pattern=new RegExp(escapeRegex(searchQuery),"i");
+        filter.$or=[{title:pattern},{sku:pattern},{category:pattern}];
     }
-
+    const [total,stats,sales]=await Promise.all([
+        Product.countDocuments(filter),
+        require("../utility/sellerAnalytics").getSellerInventoryStats(id),
+        require("../services/salesLedger").summarize(id)
+    ]);
+    const limit=Math.min(50,Math.max(1,Number.parseInt(req.query.limit,10)||10));
+    const {page,pages}=require("../utility/pagination")(req.query,total,limit);
+    const products=await Product.find(filter).select("title category price discountPrice stock archivedAt sku")
+        .sort({createdAt:-1,_id:-1}).skip((page-1)*limit).limit(limit).lean();
+    for (const product of products) product.sold=sales.products.get(String(product._id))?.paidUnits || 0;
     res.render("admin/sellers/show.ejs", {
-        currentTab: "sellers",
-        seller,
-        products,
-        totalUnitsSold,
-        totalInventory,
-        totalRevenue
+        currentTab:"sellers",seller,products,stats,total,searchQuery,currentPage:page,totalPages:pages,limit,
+        paginationBase:"/api/admin/sellers/"+id+buildQueryString(req.query),
+        totalUnitsSold:sales.kpis.paidUnits,totalRevenue:sales.kpis.paidSales
     });
 });
 

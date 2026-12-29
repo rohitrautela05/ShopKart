@@ -19,10 +19,18 @@ function allocate(discount, weights) {
 }
 
 function orderShares(order) {
-    if (order.items.every(i=>i.couponDiscount!=null)) return order.items.map(i=>i.couponDiscount);
+    const saved = order.items.map(i=>i.couponDiscount);
+    const total = paise(order.coupon?.discount ?? 0);
+    const unknown = saved.map(()=>null);
+    if (!Number.isSafeInteger(total) || total<0) return unknown;
+    if (saved.every(n=>n!=null)) {
+        if (saved.some((n,index)=>!Number.isFinite(n) || n<0 || paise(n)>paise(order.items[index].price*order.items[index].quantity))) return unknown;
+        return saved.reduce((sum,n)=>sum+paise(n),0)===total ? saved : unknown;
+    }
+    // New scoped orders must have a complete allocation. Never spread a missing share across sellers.
+    if (total && (order.coupon?.couponId || saved.some(n=>n!=null))) return unknown;
     // Before scope support every line was eligible. Use historical line prices only.
     const amounts = order.items.map(i=>paise(i.price*i.quantity));
-    const total = paise(order.coupon?.discount || 0);
     if (!total) return amounts.map(()=>0);
     if (amounts.some(n=>!Number.isSafeInteger(n) || n<0) || total>amounts.reduce((n,p)=>n+p,0)) {
         return amounts.map(()=>null);

@@ -34,7 +34,7 @@ const money = n=>"₹"+Number(n).toLocaleString("en-IN",{maximumFractionDigits:2
             <div><h2>Order #<%= id %></h2>
               <small><%= order.createdAt?.toLocaleDateString("en-IN",{day:"numeric",month:"short",year:"numeric",timeZone:"Asia/Kolkata"}) %> · <%= order.paymentMethod %> · <%= order.paymentStatus %></small>
             </div>
-            <div><strong><%= money(order.gross-order.discount) %></strong><small><%= order.discount?'After '+money(order.discount)+' coupon share':'Item subtotal' %></small></div>
+            <div><strong><%= money(order.gross-(order.discount ?? 0)) %></strong><small><%= order.discount==null?'Subtotal · coupon share unavailable':order.discount?'After '+money(order.discount)+' coupon share':'Item subtotal' %></small></div>
           </header>
           <section class="shipment">
             <header><strong><%= order.shippingAddress?.name || "Recipient" %></strong>
