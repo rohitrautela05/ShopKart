@@ -63,7 +63,7 @@ async function store(t) {
             assert.ok(path.startsWith("/api/"));
             if (data instanceof FormData) data.set("_csrf",csrf);
             const response = await fetch(origin + path, {
-                redirect:"manual", headers:{cookie,...(data instanceof FormData && {"x-csrf-token":csrf}),...headers},
+                redirect:"manual", headers:{cookie,...headers},
                 method:data ? "POST" : "GET",
                 body:data instanceof FormData ? data : data ? new URLSearchParams({_csrf:csrf, ...data}) : undefined
             });

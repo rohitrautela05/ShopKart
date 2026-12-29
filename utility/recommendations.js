@@ -171,7 +171,7 @@ async function getPersonalizedRecommendations(req, { limit = 6, exclude = [] } =
                 }
             }
         } catch (err) {
-            console.error("Personalized recommendations history lookup error:", err);
+            console.warn(JSON.stringify({event:"recommendations_unavailable"}));
         }
     }
 

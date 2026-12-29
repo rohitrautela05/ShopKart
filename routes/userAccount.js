@@ -18,7 +18,6 @@ router.get("/profile", isLoggedIn, async (req, res, next) => {
             currentUser: user 
         });
     } catch (err) {
-        console.error(err);
         req.flash("error", "Failed to load profile");
         res.redirect("/api/products");
     }
@@ -31,7 +30,6 @@ router.get("/profile/edit", isLoggedIn, async (req, res, next) => {
         let user = await User.findById(currUser._id);
         res.render("user/Account/edit.ejs", { user });
     } catch (err) {
-        console.error(err);
         req.flash("error", "Failed to load edit form");
         res.redirect("/api/user/profile");
     }
@@ -53,22 +51,25 @@ router.put("/profile", isLoggedIn, avatar, async (req, res, next) => {
 // Render Change Password Form
 router.get("/profile/change-password", isLoggedIn, async (req, res, next) => {
     try {
-        let user = await User.findById(req.session.user._id);
-        res.render("user/Account/changePassword.ejs", { user });
+        const user = await User.findById(req.session.user._id).select("password");
+        if (!user?.password) {
+            req.flash("error","This account uses Google sign-in.");
+            return res.redirect("/api/user/profile");
+        }
+        res.render("user/Account/changePassword.ejs");
     } catch (err) {
-        console.error(err);
         req.flash("error", "Failed to load password form");
         res.redirect("/api/user/profile");
     }
 });
 
 // Change Password for authenticated user
-router.post("/profile", isLoggedIn, async (req, res, next) => {
+router.post("/profile", isLoggedIn, require("../utility/rateLimiter").passwordLimiter, async (req, res, next) => {
     try {
         let user = await User.findById(req.session.user._id);
         let { oldPassword, newPassword, newPasswordAgain } = (req.body && req.body.user) ? req.body.user : {};
 
-        if (!oldPassword || !newPassword || !newPasswordAgain) {
+        if (![oldPassword,newPassword,newPasswordAgain].every(value=>typeof value==="string" && value)) {
             req.flash("error", "All password fields are required");
             return res.redirect("/api/user/profile/change-password");
         }
@@ -79,8 +80,8 @@ router.post("/profile", isLoggedIn, async (req, res, next) => {
             return res.redirect("/api/user/profile/change-password");
         }
 
-        if (newPassword.length < 6) {
-            req.flash("error", "New password must be at least 6 characters long");
+        if (newPassword.length < 6 || Buffer.byteLength(newPassword,"utf8")>72) {
+            req.flash("error", "Use at least 6 characters and up to 72 bytes.");
             return res.redirect("/api/user/profile/change-password");
         }
 
@@ -99,7 +100,6 @@ router.post("/profile", isLoggedIn, async (req, res, next) => {
         req.flash("success", "Password changed successfully");
         return res.redirect("/api/user/profile");
     } catch (err) {
-        console.error(err);
         req.flash("error", "Error changing password");
         return res.redirect("/api/user/profile/change-password");
     }

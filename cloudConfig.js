@@ -26,15 +26,38 @@ function validImage({buffer,mimetype}) {
 }
 
 function parseImages(parser) {
-    return (req,res,next)=>parser(req,res,error=>{
-        const files = req.files || (req.file ? [req.file] : []);
-        if (error || files.some(file=>!validImage(file))) {
-            const message = error?.code==="LIMIT_FILE_SIZE" ? "Choose photos up to 5 MB each." :
-                error ? "Check the photo count and form size." : "Upload valid JPEG, PNG or WebP photos.";
-            return next(new ImageError(message));
-        }
-        next();
-    });
+    // Both plain HTML forms and clients supplying a CSRF header use this parser, once per request.
+    const parsed=new WeakSet();
+    return (req,res,next)=>{
+        if (parsed.has(req)) return next();
+        return parser(req,res,error=>{
+            const files=req.files || (req.file ? [req.file] : []);
+            if (error || files.some(file=>!validImage(file))) {
+                const message = error?.code==="LIMIT_FILE_SIZE" ? "Choose photos up to 5 MB each." :
+                    error ? "Check the photo count and form size." : "Upload valid JPEG, PNG or WebP photos.";
+                return next(new ImageError(message));
+            }
+            parsed.add(req);
+            next();
+        });
+    };
+}
+
+const productPhotos=parseImages(upload.array("product[images]",5));
+const avatar=parseImages(upload.single("user[image]"));
+function photoForm(req) {
+    const role=req.session.user?.role;
+    if (req.method==="POST") {
+        if (req.path==="/api/auth/register") return avatar;
+        if (role==="seller" && req.path==="/api/seller/products") return productPhotos;
+    }
+    if (role && req.method==="PUT") {
+        if (req.path==="/api/user/profile") return avatar;
+        if (role==="admin" && /^\/api\/admin\/users\/[a-f\d]{24}$/i.test(req.path)) return avatar;
+        if (["seller","admin"].includes(role) && req.path.startsWith("/api/"+role+"/") &&
+            /^\/api\/(seller|admin)\/products\/[a-f\d]{24}$/i.test(req.path)) return productPhotos;
+    }
+    return null;
 }
 
 function storeImage(file) {
@@ -76,6 +99,5 @@ async function withImages(files, save) {
 
 module.exports = {
     cloudinary, uploadLimits, withImages, discardImages, ImageError,
-    productPhotos:parseImages(upload.array("product[images]",5)),
-    avatar:parseImages(upload.single("user[image]"))
+    productPhotos,avatar,photoForm
 };

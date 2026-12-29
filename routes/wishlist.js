@@ -26,7 +26,6 @@ router.get("/", isLoggedIn, isBuyer, async (req, res) => {
 
         res.render("user/Wishlist/userWishlist.ejs", { buyer: currUser });
     } catch (err) {
-        console.error(err);
         req.flash("error", "Could not load your wishlist");
         return res.redirect("/api/products");
     }
@@ -43,7 +42,6 @@ router.post("/:id", isLoggedIn, isBuyer, async (req, res) => {
         req.flash(saved ? "success" : "error", saved ? "Saved to your wishlist." : "That listing is no longer available.");
         return res.redirect("/api/wishlist");
     } catch (err) {
-        console.error(err);
         req.flash("error", "Failed to add to wishlist");
         return res.redirect(`/api/products/${req.params.id}`);
     }
@@ -84,7 +82,6 @@ router.delete("/:itemId", isLoggedIn, isBuyer, async (req, res) => {
         req.flash("success", "Item Successfully deleted");
         return res.redirect(`/api/wishlist`);
     } catch (err) {
-        console.error(err);
         req.flash("error", "Failed to delete item from wishlist");
         return res.redirect("/api/wishlist");
     }

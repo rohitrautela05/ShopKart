@@ -16,7 +16,7 @@ test("password and Google sign-in with isolated sessions and database", async t 
     const { server, stop } = await require("../server").start(0, "127.0.0.1");
     try {
         const origin = "http://127.0.0.1:" + server.address().port;
-        let cookie = "", csrf, identity;
+        let cookie = "", csrf, identity, challenge, lastCallback, exchanges=0;
         async function request(path, data) {
             const response = await fetch(origin + path, {
                 redirect: "manual", headers: { cookie },
@@ -30,7 +30,12 @@ test("password and Google sign-in with isolated sessions and database", async t 
             csrf = html.match(/name="csrf-token" content="([^"]+)"/)[1];
             return html;
         }
-        t.mock.method(OAuth2Client.prototype, "getToken", async () => ({ tokens: { id_token: "test" } }));
+        t.mock.method(OAuth2Client.prototype, "getToken", async ({code,codeVerifier}) => {
+            assert.equal(code,"test");
+            assert.equal(require("node:crypto").createHash("sha256").update(codeVerifier).digest("base64url"),challenge);
+            exchanges++;
+            return {tokens:{id_token:"test"}};
+        });
         t.mock.method(OAuth2Client.prototype, "verifyIdToken", async ({ audience }) => {
             assert.equal(audience, "test-client");
             return { getPayload: () => identity };
@@ -38,11 +43,15 @@ test("password and Google sign-in with isolated sessions and database", async t 
         async function google(email, sub, overrides = {}, invalidState = false) {
             const auth = new URL(await request("/api/auth/google", {}));
             assert.equal(auth.hostname, "accounts.google.com");
+            assert.equal(auth.searchParams.get("code_challenge_method"),"S256");
+            challenge=auth.searchParams.get("code_challenge");
+            assert.ok(challenge);
             const nonce = auth.searchParams.get("nonce");
             const state = auth.searchParams.get("state");
             assert.ok(state && nonce);
             identity = { email, sub, nonce, email_verified: true, ...overrides };
-            return request("/api/auth/google/callback?code=test&state=" + (invalidState ? "bad" : state));
+            lastCallback="/api/auth/google/callback?code=test&state=" + state;
+            return request(invalidState ? "/api/auth/google/callback?code=test&state=bad" : lastCallback);
         }
         const email = "shopper@example.com";
         const login = "/api/auth/login";
@@ -55,8 +64,12 @@ test("password and Google sign-in with isolated sessions and database", async t 
         assert.match(await request(login), /user\[password\]/);
         assert.equal(await google(email, "one"), login);
         assert.equal((await User.findOne({ email })).googleId, undefined);
+        const oldCookie=cookie;
         assert.equal(await request(login, credentials), "/api/seller/dashboard");
+        assert.notEqual(cookie,oldCookie);
         assert.match(await request(profile), /Link Google/);
+        assert.equal(await google("different@example.test", "different"), profile);
+        assert.equal((await User.findOne({email})).googleId,undefined);
         assert.equal(await google(email, "one"), profile);
         assert.match(await request(profile), /Google connected/);
         cookie = "";
@@ -65,7 +78,10 @@ test("password and Google sign-in with isolated sessions and database", async t 
         cookie = "";
         await request(login);
         const other = "buyer@example.com";
-        assert.equal(await google(other, "two", {}, true), login);
+        const before=exchanges;
+        assert.equal(await google(other,"two",{},true),login);
+        assert.equal(await request(lastCallback),login);
+        assert.equal(exchanges,before);
         assert.equal(await google(other, "two", { nonce: "wrong" }), login);
         assert.equal(await google(other, "two", { email_verified: false }), login);
         assert.equal(await User.countDocuments({ email: other }), 0);
@@ -74,6 +90,11 @@ test("password and Google sign-in with isolated sessions and database", async t 
         assert.equal(buyer.role, "buyer");
         assert.equal(await buyer.validatePassword("guess"), false);
         assert.doesNotMatch(await request(profile), /Change password/);
+        const completed=exchanges;
+        assert.equal(await request(lastCallback),profile);
+        assert.equal(exchanges,completed);
+        assert.equal(await User.countDocuments({email:other}),1);
+        assert.equal(await request("/api/user/profile/change-password"),profile);
     } finally {
         await stop();
     }

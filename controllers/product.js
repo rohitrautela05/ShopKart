@@ -216,7 +216,6 @@ module.exports.searchProducts = async (req, res, next) => {
 
         return module.exports.allProducts(req, res, next);
     } catch (err) {
-        console.error("Search error:", err);
         req.flash("error", "Error searching for products");
         res.redirect("/api/products");
     }

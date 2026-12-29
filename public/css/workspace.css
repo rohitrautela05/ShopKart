@@ -306,3 +306,9 @@
  .inbox-tools .work-filters {width:100%}
  .inbox-tools .work-filters select {flex:1}
 }
+
+.feedback-page {max-width:560px;padding:clamp(22px,7vw,80px) 0;overflow-wrap:anywhere}
+.feedback-page section {padding:clamp(22px,4vw,42px)}
+.feedback-page .status-label {display:inline-block;background:var(--mint);padding:6px 12px;border-radius:18px;color:var(--brand);font-weight:640;font-size:13px;margin-bottom:16px}
+.feedback-page p {margin:12px 0 24px;color:var(--muted);font-size:16px}
+.feedback-page small {margin-top:20px}

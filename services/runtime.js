@@ -26,12 +26,12 @@ function install(app) {
         }
         res.status(503).json({ready:false});
     });
-    app.use((req,res,next) => {
-        if (!app.locals.accepting || mongoose.connection.readyState !== 1) {
-            return res.set("Retry-After","5").status(503).send("Store temporarily unavailable.");
-        }
-        next();
-    });
 }
 
-module.exports = { install };
+function requireReady(req,res,next) {
+    if (req.app.locals.accepting && mongoose.connection.readyState===1) return next();
+    res.set("Retry-After","5");
+    return require("../utility/httpFeedback").problem(req,res,503);
+}
+
+module.exports={install,requireReady};

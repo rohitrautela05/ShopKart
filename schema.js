@@ -20,7 +20,7 @@ module.exports.userSchema = Joi.object({
         username: Joi.string().trim().min(3).max(30).required(),
         name: Joi.string().trim().min(1).max(50).required(),
         email: Joi.string().trim().email().required(),
-        password: Joi.string().min(6).required(),
+        password: Joi.string().min(6).max(72,"utf8").required().messages({"string.max":"Use a password up to 72 bytes long."}),
         role: Joi.string().valid("seller", "buyer").default("buyer"),
     }).required()
 })

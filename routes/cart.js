@@ -32,7 +32,6 @@ router.get("/", isLoggedIn, isBuyer, async (req, res) => {
         const pricing = await require("../utility/pricing").calculateOrderPricing({items:available});
         res.render("user/Cart/userCarts.ejs", { buyer, pricing });
     } catch (err) {
-        console.error("Cart retrieval error:", err);
         req.flash("error", "Could not load your cart");
         return res.redirect("/api/products");
     }
@@ -51,15 +50,18 @@ router.post("/:id", isLoggedIn, isBuyer, async (req, res) => {
         const fromWishlist = req.body?.fromWishlist === "1";
         const error = await addItem(req.session.user._id, id, Number(req.body?.quantity ?? 1), fromWishlist);
         req.flash(error ? "error" : "success", error || "Product added to your cart!");
-        return res.redirect(fromWishlist ? "/api/wishlist" : (req.get("Referer") || "/api/cart"));
+        return res.redirect(fromWishlist ? "/api/wishlist" : "/api/cart");
     } catch (err) {
-        console.error("Add to cart error:", err);
         req.flash("error", "Something went wrong adding to cart.");
         return res.redirect("/api/products");
     }
 });
 
 router.post("/:itemId/save", isLoggedIn, isBuyer, async (req, res) => {
+    if (!mongoose.isObjectIdOrHexString(req.params.itemId)) {
+        req.flash("error","Choose a valid cart item.");
+        return res.redirect("/api/cart");
+    }
     const moved = await transact(async session => {
         const buyer = await Buyer.findById(req.session.user._id).session(session);
         const cart = await Cart.findById(buyer.cart).session(session);
@@ -152,7 +154,6 @@ router.post("/:itemId/quantity", isLoggedIn, isBuyer, async (req, res) => {
         req.flash("success", "Cart updated successfully");
         return res.redirect("/api/cart");
     } catch (err) {
-        console.error("Cart quantity update error:", err);
         req.flash("error", "Failed to update quantity");
         return res.redirect("/api/cart");
     }
@@ -172,7 +173,6 @@ router.delete("/clear", isLoggedIn, isBuyer, async (req, res) => {
         req.flash("success", "Cart cleared successfully");
         return res.redirect("/api/cart");
     } catch (err) {
-        console.error("Clear cart error:", err);
         req.flash("error", "Failed to clear cart");
         return res.redirect("/api/cart");
     }
@@ -215,7 +215,6 @@ router.delete("/:itemId", isLoggedIn, isBuyer, async (req, res) => {
         req.flash("success", "Item successfully deleted from cart");
         return res.redirect("/api/cart");
     } catch (err) {
-        console.error("Delete cart item error:", err);
         req.flash("error", "Failed to delete item from cart");
         return res.redirect("/api/cart");
     }

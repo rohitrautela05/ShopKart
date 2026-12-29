@@ -1,30 +1,13 @@
-<% layout("./boilerplate/boilerplate.ejs") -%>
-
-<div class="min-h-[70vh] flex items-center justify-center py-16 px-4 font-sans">
-    <div class="max-w-md w-full text-center bg-white p-8 sm:p-10 rounded-3xl shadow-sm border border-gray-100">
-        <div class="w-20 h-20 bg-rose-50 text-rose-500 rounded-3xl flex items-center justify-center mx-auto mb-6 text-3xl shadow-inner">
-            <i class="fa-solid fa-triangle-exclamation"></i>
-        </div>
-
-        <span class="text-xs font-bold uppercase tracking-widest text-rose-500 bg-rose-50 px-3 py-1 rounded-full border border-rose-100">
-            Error <%= typeof statusCode !== 'undefined' ? statusCode : 500 %>
-        </span>
-
-        <h1 class="text-2xl sm:text-3xl font-extrabold text-gray-900 mt-4 tracking-tight">
-            <%= (typeof statusCode !== 'undefined' && statusCode === 404) ? 'Page Not Found' : 'Something Went Wrong' %>
-        </h1>
-
-        <p class="text-gray-500 text-sm mt-2 leading-relaxed">
-            <%= message || "The requested resource could not be found or an unexpected error occurred." %>
-        </p>
-
-        <div class="mt-8 flex flex-col sm:flex-row gap-3 justify-center">
-            <a href="/api/products" class="inline-flex items-center justify-center gap-2 bg-blue-600 hover:bg-blue-700 text-white font-semibold px-6 py-2.5 rounded-xl text-sm transition shadow-sm">
-                <i class="fa-solid fa-house text-xs"></i> Return Home
-            </a>
-            <button onclick="window.history.back()" class="inline-flex items-center justify-center gap-2 bg-gray-50 hover:bg-gray-100 text-gray-700 font-semibold px-5 py-2.5 rounded-xl text-sm transition border border-gray-200 cursor-pointer">
-                <i class="fa-solid fa-arrow-left text-xs"></i> Go Back
-            </button>
-        </div>
+<% layout("./boilerplate/boilerplate.ejs") %>
+<main class="workspace feedback-page">
+  <section class="surface">
+    <span class="status-label">ShopKart · <%= statusCode %></span>
+    <h1><%= title %></h1>
+    <p role="alert"><%= message %></p>
+    <div class="work-actions">
+      <a href="<%= href %>" class="control"><%= action %></a>
+      <a href="/api/support" class="control secondary">Get help</a>
     </div>
-</div>
+    <% if(requestId){ %><small>Request reference <%= requestId %></small><% } %>
+  </section>
+</main>

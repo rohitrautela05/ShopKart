@@ -86,7 +86,7 @@ module.exports.loginUser = async (req, res) => {
     try {
         const { username, password } = req.body.user || {};
 
-        if (!username || !password) {
+        if (typeof username!=="string" || !username.trim() || typeof password!=="string" || !password) {
             req.flash("error", "Username and password are required");
             return res.redirect("/api/auth/login");
         }
@@ -107,7 +107,7 @@ module.exports.loginUser = async (req, res) => {
 
         return finishLogin(req, res, user);
     } catch (err) {
-        console.error(err);
+        console.error(JSON.stringify({event:"signin_error"}));
         req.flash("error", "An error occurred during login");
         return res.redirect("/api/auth/login");
     }
@@ -118,7 +118,7 @@ module.exports.logout = (req, res) => {
     if (req.session && req.session.user) {
         req.session.destroy((err) => {
             if (err) {
-                console.error("Session destroy error:", err);
+                console.error(JSON.stringify({event:"logout_error"}));
             }
             res.clearCookie("shopkart.sid");
             res.clearCookie("connect.sid");

@@ -14,7 +14,7 @@ const dbUrl = process.env.MONGODB_ATLAS_URI || (isProduction ? undefined : "mong
 if (!dbUrl && isProduction) {
     throw new Error("FATAL: MONGODB_ATLAS_URI environment variable is required in production mode.");
 }
-const ExpressError = require("./utility/ExpressError");
+const {problem,handleError} = require("./utility/httpFeedback");
 const { User, Buyer } = require("./models/User");
 
 // Express Hardening: Disable X-Powered-By header
@@ -60,9 +60,10 @@ let sessionOptions = {
 app.use("/fonts", express.static(path.join(__dirname,"node_modules/@fontsource-variable/inter/files")));
 app.use("/icons", express.static(path.join(__dirname, "node_modules/@fortawesome/fontawesome-free")));
 app.use(express.static(path.join(__dirname, "public")));
+app.use(require("./services/runtime").requireReady);
 
 // Body Parsers & Method Override (Must precede session, CSRF, and routes)
-app.use(express.urlencoded({ extended: true }));
+app.use(express.urlencoded({extended:true,parameterLimit:500,depth:8}));
 app.use(express.json());
 app.use(methodOverride("_method"));
 
@@ -204,33 +205,8 @@ app.get("/api/support", (req, res) => {
 
 
 
-// 404 Catch-All Middleware
-app.use((req, res, next) => {
-
-    next(new ExpressError("Page Not Found", 404));
-});
-
-// Error Handling Middleware
-app.use((err, req, res, next) => {
-    if (res.headersSent) return next(err);
-    if (err.name === "VersionError") {
-        return res.status(409).send("This record changed. Refresh and try again.");
-    }
-    let { message = "An error occurred", statusCode = 500 } = err;
-    if (statusCode >= 500) {
-        console.error(JSON.stringify({event:"request_error",id:res.getHeader("X-Request-Id"),type:err.name,code:err.code}));
-        if (isProduction) {
-            message = "An unexpected error occurred. Please try again later.";
-        }
-    }
-    if (!res.locals.error) {
-        res.locals.error = (req.flash && typeof req.flash === "function") ? req.flash("error") : [];
-    }
-    if (!res.locals.success) {
-        res.locals.success = (req.flash && typeof req.flash === "function") ? req.flash("success") : [];
-    }
-    res.status(statusCode).render("error.ejs", { message, statusCode });
-});
+app.use((req,res)=>problem(req,res,404));
+app.use(handleError);
 
 module.exports = app;
 if (require.main === module) require("./server").main();

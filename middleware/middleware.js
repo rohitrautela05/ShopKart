@@ -1,6 +1,8 @@
 const Product = require("../models/Product");
 const { User } = require("../models/User");
 const { userSchema } = require("../schema");
+const {problem,json}=require("../utility/httpFeedback");
+const {returnPage}=require("../utility/finishLogin");
 
 // Helper: Strip CSRF tokens that have already been validated by the CSRF middleware
 function sanitizeValidationPayload(body) {
@@ -24,7 +26,8 @@ module.exports.isLoggedIn = (req, res, next) => {
     
     if (!currUser) {
         // A sign-in redirect can only return to a page, never resubmit a form.
-        if (req.method === "GET") req.session.redirectUrl = req.originalUrl;
+        if (json(req)) return problem(req,res,401);
+        if (req.method === "GET") req.session.redirectUrl = returnPage(req.originalUrl);
         else delete req.session.redirectUrl;
         req.flash("error", "You are not logged in");
         return res.redirect("/api/auth/login");
@@ -37,6 +40,7 @@ module.exports.isSeller = (req, res, next) => {
     let currUser = req.session.user;
     // FIX: Check if currUser exists first to prevent app crashes
     if (!currUser || currUser.role !== "seller") {
+        if (json(req)) return problem(req,res,403);
         req.flash("error", "This page is for sellers.");
         return res.redirect(require("../utility/roleHome")(currUser?.role));
     }
@@ -47,6 +51,7 @@ module.exports.isBuyer = (req, res, next) => {
     let currUser = req.session.user;
     // FIX: Check if currUser exists first to prevent app crashes
     if (!currUser || currUser.role !== "buyer") {
+        if (json(req)) return problem(req,res,403);
         req.flash("error", "Shopping actions are available to buyer accounts.");
         return res.redirect(require("../utility/roleHome")(currUser?.role));
     }
@@ -60,65 +65,24 @@ module.exports.redirectUrl = (req, res, next) => {
     return next();
 };
 
-module.exports.isOwner = async (req, res, next) => {
-    try {
-        let { id } = req.params;
-        let currUser = req.session.user;
-
-        if (!currUser) {
-            req.flash("error", "You must be logged in.");
-            return res.redirect("/api/auth/login");
-        }
-
-        if (!id || !Product.base.Types.ObjectId.isValid(id)) {
-            req.flash("error", "Invalid product ID.");
-            return res.redirect("/api/products");
-        }
-
-        let product = await Product.findById(id);
-        if (!product) {
-            req.flash("error", "Product not found.");
-            return res.redirect("/api/products");
-        }
-
-        // Support both raw ObjectId and populated owner object
-        const ownerId = product.owner && product.owner._id ? product.owner._id : product.owner;
-        const isUserOwner = ownerId && String(ownerId) === String(currUser._id);
-        const isUserAdmin = currUser.role === "admin";
-
-        if (!isUserOwner && !isUserAdmin) {
-            req.flash("error", "You do not have permission for this product.");
-            return res.redirect("/api/products");
-        }
-        return next();
-    } catch (err) {
-        console.error(err);
-        req.flash("error", "Error checking product ownership.");
-        return res.redirect("/api/products");
-    }
+module.exports.isOwner=async(req,res,next)=>{
+    const actor=req.session.user;
+    const {id}=req.params;
+    if (!actor) return module.exports.isLoggedIn(req,res,next);
+    const valid=Product.base.isObjectIdOrHexString(id);
+    const owner=valid && ["admin","seller"].includes(actor.role) &&
+        await Product.exists({_id:id,...(actor.role==="seller" && {owner:actor._id})});
+    if (owner) return next();
+    if (json(req)) return problem(req,res,valid?404:400);
+    req.flash("error",valid?"Listing unavailable for this account.":"Invalid listing reference.");
+    return res.redirect(actor.role==="seller"?"/api/seller/products":"/api/products");
 };
 
-module.exports.isAdmin = async (req, res, next) => {
-    try {
-        // Check if a user is logged into the session
-        if (!req.session.user) {
-            req.flash("error", "You must be logged in to access the admin panel.");
-            return res.redirect("/api/auth/login");
-        }
-
-        // Fetch the latest user data from DB to confirm their role
-        const user = req.verifiedAccount || await User.findById(req.session.user._id).select("role");
-
-        // Verify if the user exists and has the 'admin' role
-        if (!user || user.role !== "admin") {
-            req.flash("error", "You do not have permission to access the admin panel.");
-            return res.redirect("/api/products");
-        }
-
-        return next();
-    } catch (err) {
-        console.error(err);
-        req.flash("error", "An error occurred while checking permissions.");
-        return res.redirect("/api/products");
-    }
+module.exports.isAdmin=async(req,res,next)=>{
+    if (!req.session.user) return module.exports.isLoggedIn(req,res,next);
+    const user=req.verifiedAccount || await User.findById(req.session.user._id).select("role");
+    if (user?.role==="admin") return next();
+    if (json(req)) return problem(req,res,403);
+    req.flash("error","This area is for administrators.");
+    return res.redirect(require("../utility/roleHome")(req.session.user.role));
 };

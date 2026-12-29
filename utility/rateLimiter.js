@@ -1,80 +1,31 @@
-/**
- * Lightweight, zero-dependency in-memory rate limiter for sensitive endpoints
- */
-function createRateLimiter({ windowMs = 15 * 60 * 1000, max = 10, message, redirectUrl }) {
-    const hits = new Map();
+const {problem}=require("./httpFeedback");
 
-    // Prune expired records periodically
-    const timer = setInterval(() => {
-        const now = Date.now();
-        for (const [key, record] of hits.entries()) {
-            if (now > record.resetTime) {
-                hits.delete(key);
-            }
-        }
-    }, 5 * 60 * 1000);
+function createRateLimiter({windowMs=15*60*1000,max=10,message}) {
+    const hits=new Map();
+    const timer=setInterval(()=>{
+        const now=Date.now();
+        for (const [key,record] of hits) if (now>=record.resetTime) hits.delete(key);
+    },5*60*1000);
+    timer.unref();
 
-    if (timer.unref) {
-        timer.unref();
-    }
-
-    const limiter = function (req, res, next) {
-        const ip = req.ip || 
-            (req.headers['x-forwarded-for'] ? req.headers['x-forwarded-for'].split(',')[0].trim() : null) || 
-            req.socket.remoteAddress || 
-            '127.0.0.1';
-
-        const now = Date.now();
-        let record = hits.get(ip);
-
-        if (!record || now > record.resetTime) {
-            record = { count: 1, resetTime: now + windowMs };
-            hits.set(ip, record);
-            return next();
-        }
-
-        record.count += 1;
-
-        if (record.count > max) {
-            console.warn(`[RATE LIMIT] rate limit exceeded on ${req.method} ${req.originalUrl} (${record.count}/${max})`);
-            res.status(429);
-            const remainingMinutes = Math.max(1, Math.ceil((record.resetTime - now) / 60000));
-            const limitMessage = message || `Too many requests. Please try again after ${remainingMinutes} minute(s).`;
-
-            if (req.flash) {
-                req.flash("error", limitMessage);
-            }
-
-            if (redirectUrl) {
-                return res.redirect(redirectUrl);
-            }
-
-            if (req.headers.accept && req.headers.accept.includes("application/json")) {
-                return res.json({ error: limitMessage, retryAfter: remainingMinutes * 60 });
-            }
-
-            return res.redirect(req.headers.referer || "/");
-        }
-
-        return next();
+    const limiter=(req,res,next)=>{
+        // Express applies the deployment's trust-proxy policy when determining req.ip.
+        const ip=req.ip || req.socket.remoteAddress;
+        const now=Date.now();
+        const previous=hits.get(ip);
+        const record=previous && now<previous.resetTime ? previous : {count:0,resetTime:now+windowMs};
+        record.count++;
+        hits.set(ip,record);
+        if (record.count<=max) return next();
+        const retryAfter=Math.max(1,Math.ceil((record.resetTime-now)/1000));
+        res.set("Retry-After",String(retryAfter));
+        return problem(req,res,429,message,{retryAfter});
     };
-
-    // Helper for testing resets
-    limiter.reset = () => hits.clear();
-    limiter.getHits = () => hits;
-
+    limiter.reset=()=>hits.clear();
+    limiter.getHits=()=>hits;
     return limiter;
 }
 
-// 10 attempts per 15 minutes for authentication
-const authLimiter = createRateLimiter({
-    windowMs: 15 * 60 * 1000,
-    max: 10,
-    message: "Too many authentication attempts from this IP. Please try again after 15 minutes.",
-    redirectUrl: "/api/auth/login"
-});
-
-module.exports = {
-    createRateLimiter,
-    authLimiter
-};
+const authLimiter=createRateLimiter({max:10,message:"Too many sign-in attempts. Wait up to 15 minutes before trying again."});
+const passwordLimiter=createRateLimiter({max:8,message:"Too many password changes. Wait up to 15 minutes before trying again."});
+module.exports={createRateLimiter,authLimiter,passwordLimiter};

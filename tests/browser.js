@@ -98,7 +98,7 @@ test("responsive storefront and account workspaces", {timeout: 300000}, async t 
                             !e.labels?.length && !e.title && !e.querySelector("img[alt]") && !e.getAttribute("aria-labelledby")
                         ).map(e=>e.id || e.name || e.localName);
                         const missingTokens = [...document.forms].filter(form=>form.method==="post" &&
-                            !form.elements._csrf && !new URL(form.action).searchParams.has("_csrf")).map(form=>new URL(form.action).pathname);
+                            (!form.elements._csrf || new URL(form.action).searchParams.has("_csrf"))).map(form=>new URL(form.action).pathname);
                         const duplicateIds = [...document.querySelectorAll("[id]")].filter(e=>e.id && e!==document.getElementById(e.id)).map(e=>e.id);
                         return {overflow, outside, unlabeled, duplicateIds, missingTokens};
                     });

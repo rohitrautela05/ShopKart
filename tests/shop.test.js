@@ -150,3 +150,29 @@ test("historic seller shares use snapshot ownership and keep missing metrics unk
     legacy.items[1].couponDiscount=0;
     assert.equal(sellerLines(legacy,"current",owned)[0].value,100);
 });
+
+test("sign-in accepts the configured callback location and local buyer return pages",()=>{
+    const {validRedirect}=require("../controllers/google");
+    const {returnPage}=require("../utility/finishLogin");
+    const suffix="/api/auth/google/callback";
+    assert.ok(validRedirect("https://shop.example.test"+suffix,true));
+    assert.ok(validRedirect("http://localhost:8080"+suffix,false));
+    assert.ok(validRedirect("http://127.0.0.1"+suffix,false));
+    for(const input of ["http://shop.example.test"+suffix,"https://u@example.test"+suffix,
+        "https://shop.example.test"+suffix+"?next=any","https://shop.example.test/other",
+        "http://localhost:8080"+suffix,"invalid",""]) assert.equal(validRedirect(input,true),false);
+    for(const value of ["//remote.test","/\\remote.test","https://remote.test/","/api/admin/dashboard",
+        "/api/products/../../auth/login","/api/cart%2foops","/api/cart\r\n","/api/auth/google/callback"]) {
+        assert.equal(returnPage(value),null);
+    }
+    assert.equal(returnPage("/api/user/orders?page=2&_csrf=hidden&state=removed"),"/api/user/orders?page=2");
+});
+
+test("CSRF comparisons reject malformed and multibyte inputs",()=>{
+    const {matches}=require("../utility/csrf");
+    const token="a".repeat(64);
+    assert.equal(matches(token,token),true);
+    for(const value of [null,[token],"a","z".repeat(64),"₹".repeat(64),"b".repeat(64),token+"!"]) {
+        assert.equal(matches(value,token),false);
+    }
+});
