@@ -34,6 +34,8 @@ router.get("/customers", isLoggedIn, isSeller, (req,res)=>res.redirect("/api/sel
 // Update Order Status
 router.put("/orders/:id/status", isLoggedIn, isSeller, require("../controllers/shipments").update);
 
+router.use("/coupons",isLoggedIn,isSeller,approvedToList,require("./coupons"));
+
 // See Discount & Coupons Management Page
 router.get("/discount", isLoggedIn, isSeller, catalog.promotions);
 

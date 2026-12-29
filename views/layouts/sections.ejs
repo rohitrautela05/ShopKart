@@ -5,7 +5,7 @@ if (typeof currUser !== "undefined" && currUser?.role === "seller" && path.start
     links = [
         ["seller/dashboard","Overview"], ["seller/products","Inventory"],
         ["seller/products/add","Add product"], ["seller/orders","Orders"],
-        ["seller/discount","Discounts"], ["seller/analytics/products","Performance"],
+        ["seller/discount","Discounts"], ["seller/coupons","Coupons"], ["seller/analytics/products","Performance"],
         ["seller/reports","Sales report"]
     ];
 } else if (typeof currUser !== "undefined" && currUser?.role === "buyer" && /^\/api\/(user|wishlist|addresses|notifications)(\/|$)/.test(path)) {

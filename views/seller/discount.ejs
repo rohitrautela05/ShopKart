@@ -3,7 +3,7 @@ const money=n=>"₹"+n.toLocaleString("en-IN",{maximumFractionDigits:2});
 %>
 <main class="workspace">
   <header class="work-heading"><div><h1>Discounts</h1><p>Update prices on active listings. Existing orders keep their original totals.</p></div>
-    <a class="text-action" href="/api/seller/products">← Inventory</a>
+    <a class="control secondary" href="/api/seller/coupons">Manage coupons →</a>
   </header>
   <form method="get" action="/api/seller/discount" class="work-filters">
     <input type="search" name="q" value="<%= term %>" maxlength="80" placeholder="Product or SKU" aria-label="Search listings">

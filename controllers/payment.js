@@ -159,9 +159,15 @@ module.exports.applyCoupon = asyncWrapper(async (req, res) => {
         return res.redirect("/api/products");
     }
 
-    const code = req.body.couponCode || req.body.code;
+    if (req.session.appliedCoupon || (req.body?.couponCode && req.body?.code)) {
+        const message="One coupon per order. Remove the applied coupon before trying another.";
+        if (isJson) return res.status(400).json({success:false,message});
+        req.flash("error",message);
+        return res.redirect("/api/payment");
+    }
+    const code = req.body?.couponCode || req.body?.code;
     const rawCode = typeof code === "string" ? code.trim() : "";
-    if (!rawCode) {
+    if (!rawCode || rawCode.length>30) {
         if (isJson) return res.status(400).json({ success: false, message: "Please enter a coupon code." });
         req.flash("error", "Please enter a coupon code.");
         return res.redirect("/api/payment");
@@ -199,7 +205,7 @@ module.exports.applyCoupon = asyncWrapper(async (req, res) => {
     }
 
     req.session.appliedCoupon = pricing.couponCode;
-    const msg = `Coupon "${pricing.couponCode}" applied successfully! You saved ₹${pricing.couponDiscount.toLocaleString('en-IN')}.`;
+    const msg = "You saved ₹"+pricing.couponDiscount.toLocaleString("en-IN")+".";
     if (isJson) {
         return res.json({success:true,message:msg,pricing:{
             subtotal:pricing.subtotal,couponDiscount:pricing.couponDiscount,finalTotal:pricing.finalTotal,couponCode:pricing.couponCode

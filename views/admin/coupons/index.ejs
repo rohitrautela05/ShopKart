@@ -9,12 +9,12 @@
     <tbody>
     <% for(const row of coupons){ %>
       <tr>
-        <td><a class="code" href="/api/admin/coupons/<%= row._id %>/edit"><%= row.code %></a></td>
+        <td><a class="code" href="/api/admin/coupons/<%= row._id %>/edit"><%= row.code %></a><small><%= row.seller?"Seller":"Store" %> · <%= row.eligibleProducts?.length?row.eligibleProducts.length+" products":row.eligibleCategories?.length?row.eligibleCategories.length+" categories":"All listings" %></small></td>
         <td><%= row.discountType==="PERCENTAGE"?row.discountValue+"%":ui.money(row.discountValue) %></td>
         <td><%= row.usedCount %> / <%= row.usageLimit ?? "∞" %></td>
         <td><%= ui.date(row.expiresAt) %></td>
         <td><%- include("../partials/badge",{value:ui.couponStatus(row)}) %></td>
-        <td><div class="actions"><a class="btn" href="/api/admin/coupons/<%= row._id %>/edit">Edit</a><form method="post" action="/api/admin/coupons/<%= row._id %>/toggle?_method=PATCH"><input type="hidden" name="_csrf" value="<%= csrfToken %>"><button><%= row.active?"Pause":"Enable" %></button></form><% if(!row.usedCount){ %><%- include("../partials/delete",{url:"/api/admin/coupons/"+row._id,promptText:"Delete coupon "+row.code+"?"}) %><% } %></div></td>
+        <td><div class="actions"><a class="btn" href="/api/admin/coupons/<%= row._id %>/edit">Edit</a><form method="post" action="/api/admin/coupons/<%= row._id %>/toggle?_method=PATCH" data-confirm="<%= row.active?'Pause':'Enable' %> this coupon?"><input name="revision" type="hidden" value="<%= row.updatedAt?.toISOString() || '' %>"><input type="hidden" name="_csrf" value="<%= csrfToken %>"><button><%= row.active?"Pause":"Enable" %></button></form><% if(!row.usedCount){ %><%- include("../partials/delete",{url:"/api/admin/coupons/"+row._id,revision:row.updatedAt?.toISOString() || "",promptText:"Delete coupon "+row.code+"?"}) %><% } %></div></td>
       </tr>
     <% } %>
     </tbody>

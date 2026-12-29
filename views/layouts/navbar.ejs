@@ -25,7 +25,7 @@ const shortcuts = role === "buyer" ? [
 if (account) shortcuts.push(["notifications","Notifications","bell",counts.alerts]);
 const drawerLinks = [...links, ...shortcuts];
 if (role === "buyer") drawerLinks.push(["user/orders","My orders","box"],["addresses","Addresses","location-dot"]);
-if (role === "seller") drawerLinks.push(["seller/products/add","Add product","circle-plus"],["seller/discount","Discounts","tags"],["seller/analytics/products","Performance","chart-column"],["seller/reports","Sales report","file-lines"]);
+if (role === "seller") drawerLinks.push(["seller/products/add","Add product","circle-plus"],["seller/discount","Discounts","tags"],["seller/coupons","Coupons","ticket"],["seller/analytics/products","Performance","chart-column"],["seller/reports","Sales report","file-lines"]);
 if (role === "admin") drawerLinks.push(["admin/users","Users","users"],["admin/sellers","Sellers","people-group"],["admin/coupons","Coupons","ticket"]);
 if (account) drawerLinks.push(["user/profile","My profile","user"]);
 drawerLinks.push(["support","Support","circle-question"]);

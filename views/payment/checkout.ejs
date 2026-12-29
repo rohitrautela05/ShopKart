@@ -70,6 +70,7 @@ const selected = savedAddresses.length>0;
           <li><img alt="" src="<%= row.product.image?.[0]?.url || '/placeholder.svg' %>">
             <div><strong><%= row.title %></strong>
               <small><%= row.product.variantLabel ? row.product.variantLabel+' · ':'' %><%= row.quantity %> × <%= money(row.effectivePrice) %></small>
+              <% if(appliedCoupon){ %><small><%= row.couponDiscount?'Coupon savings · '+money(row.couponDiscount):row.couponEligible?'Eligible item':'Excluded from coupon' %></small><% } %>
             </div><b><%= money(row.itemEffectiveTotal) %></b>
           </li>
         <% } %>
@@ -78,6 +79,7 @@ const selected = savedAddresses.length>0;
         <input type="hidden" name="_csrf" value="<%= csrfToken %>">
         <% if(appliedCoupon){ %>
           <div class="coupon-input"><strong><%= appliedCoupon.code %> applied</strong><button class="text-action destructive">Remove</button></div>
+          <small>Eligible subtotal · <%= money(appliedCoupon.eligibleSubtotal) %></small>
         <% } else { %>
           <label for="coupon-code">Coupon code</label>
           <div class="coupon-input"><input id="coupon-code" name="couponCode" autocomplete="off" placeholder="Enter a code" required maxlength="64"><button class="control secondary">Apply</button></div>

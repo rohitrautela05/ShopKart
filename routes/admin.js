@@ -40,17 +40,32 @@ router.post("/sellers/:id/approve", async (req,res) => {
 });
 
 router.post("/categories/rename", async (req,res) => {
-    const from = String(req.body.from || "").trim();
-    const to = String(req.body.to || "").trim();
-    if (from && to && to !== from && to.length <= 80) {
-        const result = await transact(async session => {
-            const updated = await Product.updateMany({category:from}, {$set:{category:to}}, {session});
-            if (updated.modifiedCount) await Activity.create([{actor:req.session.user._id, summary:"Changed category from " + from + " to " + to + " on " + updated.modifiedCount + " listings"}],{session});
-            return updated;
+    const name = value=>typeof value==="string" ? value.trim() : "";
+    const from=name(req.body?.from),to=name(req.body?.to);
+    if (!from || !to || from===to || to.toLowerCase()==="all" || to.length>80) {
+        req.flash("error","Enter two different, specific category names of up to 80 characters.");
+        return res.redirect("/api/admin/products");
+    }
+    const result = await transact(async session=>{
+        const coupons = await require("../models/Coupon").find({eligibleCategories:{$in:[from,to]}}).session(session);
+        const merge = await Product.exists({category:to}).session(session);
+        const broadens = coupons.some(c=>{
+            const source = c.eligibleCategories.includes(from), target = c.eligibleCategories.includes(to);
+            return !source || (merge && !target);
         });
-        require("../services/catalog").invalidateCategories();
-        req.flash("success", result.modifiedCount + " products updated.");
-    } else req.flash("error","Enter two different category names.");
+        if (broadens) return {error:"This change would expand coupon eligibility. Review category rules on affected coupons before merging."};
+        const updated = await Product.updateMany({category:from},{$set:{category:to}},{session});
+        if (!updated.modifiedCount) return {error:"The source category is no longer available."};
+        for (const coupon of coupons) {
+            const categories=[...new Set(coupon.eligibleCategories.map(v=>v===from?to:v))];
+            await require("../models/Coupon").updateOne({_id:coupon._id},{$set:{eligibleCategories:categories}},{session});
+        }
+        await Activity.create([{actor:req.session.user._id,summary:"Changed category from "+from+" to "+to+
+            " on "+updated.modifiedCount+" listings and "+coupons.length+" coupons"}],{session});
+        return {count:updated.modifiedCount};
+    });
+    require("../services/catalog").invalidateCategories();
+    req.flash(result.error?"error":"success",result.error || result.count+" listings updated.");
     res.redirect("/api/admin/products");
 });
 
@@ -95,12 +110,6 @@ router.delete("/reviews/:id", controllers.deleteReview);
 router.get("/sales-report", controllers.renderSalesReport);
 
 // --- 8. Coupon Management Routes ---
-router.get("/coupons", controllers.renderCoupons);
-router.get("/coupons/new", controllers.renderCreateCouponForm);
-router.post("/coupons", controllers.createCoupon);
-router.get("/coupons/:id/edit", controllers.renderEditCouponForm);
-router.put("/coupons/:id", controllers.updateCoupon);
-router.patch("/coupons/:id/toggle", controllers.toggleCouponStatus);
-router.delete("/coupons/:id", controllers.deleteCoupon);
+router.use("/coupons",require("./coupons"));
 
 module.exports = router;

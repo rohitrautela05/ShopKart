@@ -2,7 +2,7 @@
 <%- include("../partials/title",{title:"Products",subtitle:totalProducts+" matching records"}) %>
 <details class="panel tools">
   <summary>Categories and recent activity</summary>
-  <form action="/api/admin/categories/rename" class="filters" method="post" data-confirm="Move all products in the selected category to the new category?">
+  <form action="/api/admin/categories/rename" class="filters" method="post" data-confirm="Rename this category for all listings, including archives? Associated coupon rules will be updated too.">
     <input type="hidden" name="_csrf" value="<%= csrfToken %>">
     <select name="from" aria-label="Category to rename" required><option value="">Select category</option><% for(const c of availableCategories){ %><option><%= c %></option><% } %></select>
     <input name="to" placeholder="New name" aria-label="New category" required maxlength="80">

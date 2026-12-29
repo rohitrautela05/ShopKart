@@ -82,3 +82,42 @@ test("default landing page matches the account role", () => {
     assert.equal(home("buyer"), "/api/products");
     assert.equal(home(), "/api/products");
 });
+
+test("discount allocations use paise across ties and preserve historic prices",()=>{
+    const {allocate,orderShares}=require("../utility/discountAllocation");
+    assert.deepEqual(allocate(2,[1,1,1,0]),[1,1,0,0]);
+    assert.deepEqual(allocate(101,[500,300,200]),[51,30,20]);
+    assert.throws(()=>allocate(101,[100]));
+    assert.deepEqual(orderShares({coupon:{discount:3},items:[{price:12,quantity:2},{price:6,quantity:1}]}),[2.4,0.6]);
+    assert.deepEqual(orderShares({coupon:{discount:3},items:[{couponDiscount:0},{couponDiscount:3}]}),[0,3]);
+    for (let n=1;n<=50;n++){
+        const weights=Array.from({length:n},(_,i)=>i*199+1);
+        const total=Math.floor(weights.reduce((sum,p)=>sum+p,0)*0.535);
+        const result=allocate(total,weights);
+        assert.equal(result.reduce((sum,p)=>sum+p,0),total);
+        assert.ok(result.every((p,i)=>Number.isInteger(p) && p>=0 && p<=weights[i]));
+    }
+});
+
+test("coupon value, expiry, minimum and per-buyer limits use qualifying items only",async()=>{
+    const a=new mongoose.Types.ObjectId(), b=new mongoose.Types.ObjectId();
+    const item=(owner,category="Books",sale=false)=>({product:{_id:new mongoose.Types.ObjectId(),owner,category,price:100,
+        discountPercentage:sale?10:0,discountPrice:sale?90:null}});
+    const items=[item(a),item(a,"Books",true),item(b),item(a,"Home")];
+    const template={code:"BOOK20",seller:a,eligibleCategories:["Books"],active:true,expiresAt:new Date(Date.now()+60000),
+        discountType:"PERCENTAGE",discountValue:20,allowSaleItems:false,perUserLimit:1,usedBy:[],usedCount:0};
+    const quote=overrides=>calculateOrderPricing({items,couponCode:"book20",couponDoc:{...template,...overrides},userId:b});
+    const result=await quote({maximumDiscount:6.55});
+    assert.equal(result.coupon.eligibleSubtotal,100);
+    assert.equal(result.finalTotal,383.45);
+    assert.deepEqual(result.items.map(i=>i.couponDiscount),[6.55,0,0,0]);
+    assert.equal((await quote({allowSaleItems:true})).couponDiscount,38);
+    assert.equal((await quote({discountType:"FIXED",discountValue:500})).couponDiscount,100);
+    assert.match((await quote({minimumOrderValue:100.01})).couponError,/eligible items/);
+    assert.match((await quote({eligibleProducts:[items[2].product._id]})).couponError,/No eligible items/);
+    assert.match((await quote({expiresAt:new Date()})).couponError,/expired/);
+    assert.match((await quote({startsAt:new Date(Date.now()+30000)})).couponError,/not started/);
+    assert.match((await quote({usageLimit:1,usedCount:1})).couponError,/usage limit/);
+    assert.match((await quote({usedBy:[{user:b}]})).couponError,/per-buyer/);
+    assert.match((await quote({active:false})).couponError,/inactive/);
+});

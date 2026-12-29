@@ -1,18 +1,52 @@
+<link rel="stylesheet" href="/css/offers.css">
+<% if(admin){ %>
 <%- include("../partials/title",{title:c._id?"Edit coupon":"New coupon",subtitle:"Dates and times use India Standard Time (UTC+05:30)."}) %>
-<form method="post" class="panel editor" id="coupon-form" action="/api/admin/coupons<%= c._id?'/'+c._id+'?_method=PUT':'' %>">
+<% } %>
+<form method="post" class="<%= admin?'panel editor':'surface panel work-form' %>" id="coupon-form" action="<%= base %><%= c._id?'/'+c._id+'?_method=PUT':'' %>">
   <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+  <input type="hidden" name="scopeForm" value="1">
+  <% if(c._id){ %><input type="hidden" name="revision" value="<%= c.updatedAt?.toISOString() || '' %>"><% } %>
+  <% if(problem){ %><p role="alert" class="alert warning"><%= problem %></p><% } %>
   <h2>Offer details</h2>
-  <div class="fields">
+  <p class="work-caption"><%= !admin||c.seller?'This code applies only to the issuing seller’s products.':'This code can apply to products from multiple sellers.' %> Only one coupon can be used per order.</p>
+  <div class="fields field-grid">
     <label>Code<input name="code" required minlength="2" maxlength="30" placeholder="SUMMER20" value="<%= c.code || '' %>" <%= c.usedCount?'readonly':'' %>></label>
     <label>Availability<select name="active"><option value="true" <%= c.active?"selected":"" %>>Enabled</option><option value="false" <%= !c.active?"selected":"" %>>Paused</option></select></label>
     <label>Discount type<select name="discountType"><option value="PERCENTAGE">Percentage (%)</option><option value="FIXED" <%= c.discountType==="FIXED"?"selected":"" %>>Fixed amount (₹)</option></select></label>
     <label>Discount value<input type="number" name="discountValue" required step=".01" min=".01" value="<%= c.discountValue ?? '' %>"></label>
-    <label>Minimum order (₹)<input type="number" name="minimumOrderValue" step=".01" min="0" value="<%= c.minimumOrderValue ?? 0 %>"></label>
+    <label>Minimum eligible spend (₹)<input type="number" name="minimumOrderValue" step=".01" min="0" value="<%= c.minimumOrderValue ?? 0 %>"></label>
     <label>Maximum discount (₹)<input type="number" name="maximumDiscount" step=".01" min=".01" placeholder="No cap" value="<%= c.maximumDiscount ?? '' %>"></label>
-    <label>Start time<input type="datetime-local" name="startsAt" value="<%= ui.localTime(c.startsAt) %>"><small>Leave blank to start immediately.</small></label>
-    <label>Expiry time<input type="datetime-local" name="expiresAt" required value="<%= ui.localTime(c.expiresAt) %>"></label>
+    <label>Start time<input type="datetime-local" name="startsAt" value="<%= dates.startsAt ?? ui.localTime(c.startsAt) %>"><small>Leave blank to start immediately.</small></label>
+    <label>Expiry time<input type="datetime-local" name="expiresAt" required value="<%= dates.expiresAt ?? ui.localTime(c.expiresAt) %>"></label>
     <label>Total uses<input type="number" name="usageLimit" min="<%= Math.max(c.usedCount||0,1) %>" placeholder="Unlimited" value="<%= c.usageLimit ?? '' %>"></label>
     <label>Uses per buyer<input type="number" name="perUserLimit" min="1" value="<%= c.perUserLimit ?? 1 %>" required></label>
+    <label>Sale items<select name="allowSaleItems"><option value="true">Include discounted items</option><option value="false" <%= c.allowSaleItems===false?'selected':'' %>>Full price only</option></select></label>
   </div>
-  <%- include("../partials/save",{label:c._id?"Save coupon":"Create coupon"}) %>
+  <div class="offer-eligibility">
+    <h2>Eligible items</h2>
+    <p class="work-caption">Leave both lists empty to include the entire catalog for this offer. When you choose both, products must also belong to a selected category.</p>
+    <fieldset><legend>Categories</legend>
+      <div class="offer-options">
+        <% for(const name of categories){ %><label><input name="eligibleCategories" type="checkbox" value="<%= name %>" <%= c.eligibleCategories?.includes(name)?'checked':'' %>> <%= name %></label><% } %>
+        <% if(!categories.length){ %><small>No categories available.</small><% } %>
+      </div>
+    </fieldset>
+    <fieldset><legend>Products</legend>
+      <label>Find a product by title or SKU<input id="offer-search" type="search" autocomplete="off" maxlength="64" data-source="<%= base %>/products?coupon=<%= c._id || '' %>"></label>
+      <p class="work-caption" id="offer-message" role="status">Up to 30 results per search. Selected products stay checked.</p>
+      <div class="offer-options" id="offer-products">
+        <% const selected=new Set((c.eligibleProducts || []).map(String));
+        for(const p of products){ %>
+          <label><input name="eligibleProducts" type="checkbox" value="<%= p._id %>" <%= selected.has(String(p._id))?'checked':'' %>>
+            <%= p.title %><%= p.sku?' · '+p.sku:'' %><%= p.archivedAt?' (archived)':'' %></label>
+        <% } %>
+      </div>
+    </fieldset>
+  </div>
+  <% if(admin){ %>
+    <%- include("../partials/save",{label:c._id?"Save coupon":"Create coupon"}) %>
+  <% } else { %>
+    <div class="work-actions"><button class="control"><%= c._id?'Save coupon':'Create coupon' %></button><a class="control secondary" href="<%= base %>">Cancel</a></div>
+  <% } %>
+  <script src="/js/coupons.js" defer></script>
 </form>

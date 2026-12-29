@@ -1,0 +1,52 @@
+<% layout("./boilerplate/boilerplate.ejs") %>
+<main class="workspace">
+  <header class="work-heading">
+    <div><h1>Coupons</h1><p>These offers apply only to products from your store.</p></div>
+    <a href="/api/seller/coupons/new" class="control">+ New coupon</a>
+  </header>
+  <form class="work-filters" role="search" method="get">
+    <input type="search" name="search" placeholder="Search codes" aria-label="Search coupon codes" value="<%= searchQuery %>">
+    <select name="status" aria-label="Coupon status"><option value="">All states</option>
+      <% for(const name of ["Active","Scheduled","Exhausted","Expired","Inactive"]){ %>
+        <option value="<%= name.toLowerCase() %>" <%= status===name.toLowerCase()?'selected':'' %>><%= name %></option>
+      <% } %>
+    </select>
+    <button class="control">Apply</button>
+    <% if(searchQuery||status){ %><a class="text-action" href="<%= base %>">Reset</a><% } %>
+  </form>
+  <% if(!coupons.length){ %>
+    <div class="empty-state"><h2><%= searchQuery||status?'No matching offers':'Create your first coupon' %></h2>
+      <p>Offer a percentage or fixed amount off eligible products. Buyers enter the code at checkout.</p>
+    </div>
+  <% } %>
+  <section class="surface inventory-list">
+    <% for(const row of coupons){ %>
+      <article class="inventory-row">
+        <div class="item-name"><div><h2><%= row.code %></h2>
+          <small><%= row.eligibleProducts?.length?row.eligibleProducts.length+' products':row.eligibleCategories?.length?row.eligibleCategories.join(', '):'All your products' %><%= row.allowSaleItems===false?' · Full price only':'' %></small></div>
+        </div>
+        <div><strong><%= row.discountType==="FIXED"?ui.money(row.discountValue):row.discountValue+"%" %> off</strong>
+          <small><%= row.minimumOrderValue?'From '+ui.money(row.minimumOrderValue):'No minimum' %></small>
+          <small><%= row.usedCount %> of <%= row.usageLimit ?? 'unlimited' %> uses</small>
+        </div>
+        <div><span class="state-badge"><%= ui.couponStatus(row) %></span><small>Ends <%= ui.date(row.expiresAt) %></small></div>
+        <div class="work-actions">
+          <% if(row.pausedByAdmin){ %><small>Paused by an administrator</small><% } else { %>
+            <a class="control secondary" href="<%= base %>/<%= row._id %>/edit">Edit</a>
+            <form method="post" action="<%= base %>/<%= row._id %>/toggle?_method=PATCH" data-confirm="<%= row.active?'Pause':'Enable' %> coupon <%= row.code %>?">
+              <input type="hidden" name="_csrf" value="<%= csrfToken %>"><input type="hidden" name="revision" value="<%= row.updatedAt?.toISOString() || '' %>">
+              <button class="control secondary"><%= row.active?'Pause':'Enable' %></button>
+            </form>
+            <% if(!row.usedCount){ %>
+              <form method="post" action="<%= base %>/<%= row._id %>?_method=DELETE" data-confirm="Permanently delete this unused coupon?">
+                <input type="hidden" name="_csrf" value="<%= csrfToken %>"><input type="hidden" name="revision" value="<%= row.updatedAt?.toISOString() || '' %>">
+                <button class="text-action destructive">Delete</button>
+              </form>
+            <% } %>
+          <% } %>
+        </div>
+      </article>
+    <% } %>
+  </section>
+  <%- include("../layouts/pager",pager) %>
+</main>

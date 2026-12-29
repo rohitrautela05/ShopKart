@@ -48,7 +48,7 @@ async function calculateOrderPricing({ items = [], couponCode = null, userId = n
 
         let productDoc = rawProd;
         if (!options.skipDbFetch && (!productDoc || typeof productDoc.price !== "number") && prodId && mongoose.Types.ObjectId.isValid(prodId)) {
-            productDoc = await Product.findById(prodId);
+            productDoc = await Product.findOne({_id:prodId,archivedAt:null}).session(options.session || null);
             if (!productDoc) {
                 return {
                     valid: false,
@@ -58,7 +58,7 @@ async function calculateOrderPricing({ items = [], couponCode = null, userId = n
             }
         }
 
-        if (!productDoc || typeof productDoc !== "object") {
+        if (!productDoc || productDoc.archivedAt || typeof productDoc !== "object" || !Number.isFinite(productDoc.price) || productDoc.price<0) {
             return {
                 valid: false,
                 error: "Invalid product data.",
@@ -94,7 +94,8 @@ async function calculateOrderPricing({ items = [], couponCode = null, userId = n
             originalPrice: basePrice,
             effectivePrice,
             itemOriginalTotal,
-            itemEffectiveTotal
+            itemEffectiveTotal,
+            couponDiscount:0
         });
     }
 
@@ -118,48 +119,14 @@ async function calculateOrderPricing({ items = [], couponCode = null, userId = n
             coupon = await Coupon.findOne({ code: normalizedCode }).session(options.session || null);
         }
 
-        if (!coupon) {
-            couponError = "Invalid coupon code.";
-        } else if (!coupon.active) {
-            couponError = "This coupon is currently inactive.";
-        } else if (coupon.startsAt && Date.now() < new Date(coupon.startsAt).getTime()) {
-            couponError = "This coupon promotion has not started yet.";
-        } else if (coupon.expiresAt && Date.now() > new Date(coupon.expiresAt).getTime()) {
-            couponError = "This coupon has expired.";
-        } else if (coupon.usageLimit !== null && coupon.usedCount >= coupon.usageLimit) {
-            couponError = "This coupon has reached its maximum usage limit.";
-        } else if (coupon.minimumOrderValue > 0 && subtotal < coupon.minimumOrderValue) {
-            couponError = `Minimum order amount of ₹${coupon.minimumOrderValue.toLocaleString('en-IN')} required for coupon "${coupon.code}".`;
-        } else if (userId && coupon.perUserLimit && Array.isArray(coupon.usedBy)) {
-            const userUsageCount = coupon.usedBy.filter(u => u.user && String(u.user) === String(userId)).length;
-            if (userUsageCount >= coupon.perUserLimit) {
-                couponError = "You have already reached the maximum usage limit for this coupon.";
-            }
-        }
-
-        if (!couponError && coupon) {
-            let calculatedDiscount = 0;
-            if (coupon.discountType === "PERCENTAGE") {
-                const rawPctDiscount = subtotal * (coupon.discountValue / 100);
-                calculatedDiscount = (coupon.maximumDiscount && coupon.maximumDiscount > 0)
-                    ? Math.min(rawPctDiscount, coupon.maximumDiscount)
-                    : rawPctDiscount;
-            } else {
-                // FIXED
-                calculatedDiscount = coupon.discountValue;
-            }
-
-            // Cap coupon discount so it never exceeds subtotal
-            couponDiscount = Math.min(subtotal, Math.max(0, Math.round(calculatedDiscount * 100) / 100));
-
+        const evaluation = require("./discountAllocation").evaluate(coupon,processedItems,userId);
+        if (evaluation.error) couponError=evaluation.error;
+        else {
+            couponDiscount = evaluation.discount;
             appliedCoupon = {
-                id: coupon._id,
-                code: coupon.code,
-                discountType: coupon.discountType,
-                discountValue: coupon.discountValue,
-                discountAmount: couponDiscount,
-                maximumDiscount: coupon.maximumDiscount,
-                minimumOrderValue: coupon.minimumOrderValue
+                id:coupon._id, code:coupon.code, discountType:coupon.discountType, discountValue:coupon.discountValue,
+                eligibleSubtotal:evaluation.eligibleSubtotal,discountAmount:couponDiscount,
+                maximumDiscount:coupon.maximumDiscount,minimumOrderValue:coupon.minimumOrderValue
             };
         }
     }

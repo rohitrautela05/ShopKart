@@ -87,6 +87,9 @@ const couponSchema = new Schema({
         default: true
     },
     seller:{type:Schema.Types.ObjectId,ref:"User",default:null},
+    pausedByAdmin:{type:Boolean,default:false},
+    allowSaleItems:{type:Boolean,default:true},
+    eligibleCategories:[{type:String,trim:true,maxlength:80}],
     eligibleProducts: [{ type:Schema.Types.ObjectId, ref:"Product" }],
     createdBy: {
         type: Schema.Types.ObjectId,
@@ -107,6 +110,8 @@ couponSchema.pre("save", function(next) {
 });
 
 // Database indexes
+couponSchema.index({seller:1,createdAt:-1});
+couponSchema.index({eligibleProducts:1});
 couponSchema.index({ active: 1, expiresAt: 1 });
 
 module.exports = model("Coupon", couponSchema);

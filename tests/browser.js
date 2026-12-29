@@ -29,7 +29,8 @@ test("responsive storefront and account workspaces", {timeout: 300000}, async t 
             seller: {
                 seller:"seller/dashboard", inventory:"seller/products", create:"seller/products/add",
                 update:"seller/products/"+item.id+"/edit", discounts:"seller/discount", shipments:"seller/orders",
-                performance:"seller/analytics/products", report:"seller/reports"
+                performance:"seller/analytics/products", report:"seller/reports",
+                "seller-coupons":"seller/coupons", "seller-offer":"seller/coupons/new"
             },
             admin: {
                 admin:"admin/dashboard", "admin-products":"admin/products", "admin-edit":"admin/products/"+item.id+"/edit",
@@ -162,6 +163,22 @@ test("responsive storefront and account workspaces", {timeout: 300000}, async t 
                 assert.equal(placed.paymentStatus,"Paid");
                 assert.equal(placed.shippingAddress.address,"12 Test Lane");
                 assert.equal(placed.totalAmount,4380);
+            }
+            if (role==="seller" && (!checks || checks.includes("seller-offer"))) {
+                await page.setViewportSize({width:375,height:812});
+                await page.goto("/api/seller/coupons/new");
+                await page.fill('#coupon-form [name=code]',"NORTH15");
+                await page.fill('#coupon-form [name=discountValue]',"15");
+                await page.fill('#coupon-form [name=expiresAt]',require("../services/adminView").localTime(Date.now()+86400000));
+                await page.check('input[name=eligibleProducts][value="'+item.id+'"]');
+                await page.fill("#offer-search","headphones");
+                await page.locator("#offer-message",{hasText:"1 match."}).waitFor();
+                assert.ok(await page.isChecked('input[name=eligibleProducts][value="'+item.id+'"]'));
+                await page.getByRole("button",{name:"Create coupon"}).click();
+                await page.waitForURL("**/seller/coupons");
+                await page.getByText("NORTH15",{exact:true}).waitFor();
+                await page.getByRole("link",{name:"Edit",exact:true}).first().click();
+                assert.ok(await page.isChecked('input[name=eligibleProducts][value="'+item.id+'"]'));
             }
             if (!checks && role === "seller") {
                 await page.setViewportSize({width:375,height:812});

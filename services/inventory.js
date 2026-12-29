@@ -20,7 +20,8 @@ async function restore(order, session) {
     if (order.orderStatus === "Cancelled" && !order.isCouponRestored) {
         if (order.coupon?.code) {
             const result = await Coupon.updateOne(
-                { code:order.coupon.code, "usedBy.order":order._id, usedCount:{ $gt:0 } },
+                { ...(order.coupon.couponId ? {_id:order.coupon.couponId} : {code:order.coupon.code}),
+                  usedBy:{$elemMatch:{order:order._id,user:order.buyer}}, usedCount:{$gt:0} },
                 { $inc:{usedCount:-1}, $pull:{usedBy:{order:order._id}} }, {session}
             );
             if (!result.matchedCount) throw Object.assign(new Error("Coupon records could not be reconciled. Contact support with the order number."),{statusCode:409});

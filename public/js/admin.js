@@ -39,20 +39,6 @@
         order.addEventListener("change",sync);
         sync();
     }
-    const coupon = byId("coupon-form");
-    if (coupon) {
-        function validate() {
-            const f = coupon.elements;
-            const percent = f.discountType.value==="PERCENTAGE";
-            f.maximumDiscount.disabled=!percent;
-            if (percent) f.discountValue.max="100";
-            else f.discountValue.removeAttribute("max");
-            f.expiresAt.setCustomValidity(f.startsAt.value && f.expiresAt.value && f.expiresAt.value<=f.startsAt.value
-                ? "Choose an expiry after the start time." : "");
-        }
-        coupon.addEventListener("input",validate);
-        validate();
-    }
     const dialog = byId("confirm");
     document.addEventListener("submit",event=>{
         const form=event.target;

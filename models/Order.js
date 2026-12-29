@@ -16,6 +16,7 @@ const orderSchema = new Schema({
             seller: Schema.Types.ObjectId,
             title: String,
             variantLabel:String,
+            couponDiscount:{type:Number,min:0},
             fulfillment: { type: String, enum: ["Placed", "Packed", "Shipped", "Delivered"] },
             product: {
                 type: Schema.Types.ObjectId,
@@ -57,6 +58,8 @@ const orderSchema = new Schema({
     },
 
     coupon: {
+        couponId:{type:Schema.Types.ObjectId,ref:"Coupon"},
+        eligibleSubtotal:Number,
         code: { type: String, uppercase: true, trim: true },
         discount: { type: Number, default: 0, min: 0 }
     },
@@ -174,6 +177,7 @@ orderSchema.index({ buyer:1, checkoutToken:1 }, { unique:true, partialFilterExpr
 // Database Indexes
 // 1. Accelerates buyer order history: Order.find({ buyer }).sort({ createdAt: -1 })
 orderSchema.index({ buyer: 1, createdAt: -1 });
+orderSchema.index({ "coupon.code":1 },{sparse:true});
 
 // 2. Accelerates seller order queries: Order.find({ "items.product": { $in: sellerProductIds } })
 orderSchema.index({ "items.seller": 1, createdAt: -1, _id:-1 });

@@ -19,8 +19,8 @@ class CheckoutError extends Error {}
 
 function quote(pricing) {
     return JSON.stringify({
-        items: pricing.items.map(i => [String(i.productId), i.quantity, i.effectivePrice]),
-        coupon: pricing.couponCode || null,
+        items: pricing.items.map(i => [String(i.productId), i.quantity, i.effectivePrice, i.couponDiscount || 0,i.product?.variantLabel || null]),
+        coupon: pricing.couponCode ? [pricing.couponCode,String(pricing.coupon?.id),pricing.coupon?.eligibleSubtotal] : null,
         total: pricing.finalTotal
     });
 }
@@ -48,6 +48,7 @@ async function placeOrder({ token, buyerId, isBuyNow, pricing, details, saveAddr
             if (!product) throw new CheckoutError("A product is no longer available.");
             return { product, quantity: i.quantity };
         });
+        if (byId.size!==items.length) throw new CheckoutError("Duplicate product. Review your quantities.");
         const fresh = await calculateOrderPricing({ items, couponCode: pricing.couponCode,
             userId: buyerId, options: { session } });
         if (!fresh.valid || fresh.couponError || quote(fresh) !== attempt.quote) {
@@ -62,15 +63,26 @@ async function placeOrder({ token, buyerId, isBuyNow, pricing, details, saveAddr
         const order = new Order({
             ...details, buyer: buyerId, checkoutToken:token,
             items: fresh.items.map(i => ({ product: i.productId, seller: i.product.owner,
-                title: i.title, variantLabel:i.product.variantLabel, unitCost: i.product.unitCost, price: i.effectivePrice, originalPrice: i.originalPrice, quantity: i.quantity })),
+                title: i.title, variantLabel:i.product.variantLabel, couponDiscount:i.couponDiscount, unitCost: i.product.unitCost, price: i.effectivePrice, originalPrice: i.originalPrice, quantity: i.quantity })),
             originalAmount: fresh.originalTotal, productDiscountAmount: fresh.productDiscountTotal,
             subtotalAmount: fresh.subtotal, totalAmount: fresh.finalTotal,
-            coupon: { code: fresh.couponCode, discount: fresh.couponDiscount }
+            coupon: { couponId:fresh.coupon?.id, code:fresh.couponCode, discount:fresh.couponDiscount, eligibleSubtotal:fresh.coupon?.eligibleSubtotal }
         });
         if (fresh.coupon) {
-            const result = await Coupon.updateOne({ _id: fresh.coupon.id, active: true, expiresAt: { $gt: new Date() } },
-                { $inc: { usedCount: 1 }, $push: { usedBy: { user: buyerId, order: order._id } } }, { session });
-            if (!result.matchedCount) throw new CheckoutError("Coupon expired. Review the updated price.");
+            const now = new Date();
+            const redemption = {
+                _id:fresh.coupon.id, active:true, expiresAt:{$gt:now},
+                $or:[{startsAt:null},{startsAt:{$lte:now}}],
+                "usedBy.order":{$ne:order._id},
+                $expr:{$and:[
+                    {$lt:[{$ifNull:["$usedCount",0]},{$ifNull:["$usageLimit",Number.MAX_SAFE_INTEGER]}]},
+                    {$lt:[{$size:{$filter:{input:{$ifNull:["$usedBy",[]]},as:"entry",cond:{$eq:["$entry.user",buyer._id]}}}},
+                        {$ifNull:["$perUserLimit",1]}]}
+                ]}
+            };
+            const result = await Coupon.updateOne(redemption,
+                {$inc:{usedCount:1},$push:{usedBy:{user:buyer._id,order:order._id,usedAt:now}}},{session});
+            if (!result.matchedCount) throw new CheckoutError("Coupon expired or exhausted. Review your total.");
         }
         const cart = !isBuyNow && await Cart.findById(buyer.cart).session(session);
         for (const { product, quantity } of items) {
