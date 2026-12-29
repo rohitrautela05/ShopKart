@@ -79,7 +79,7 @@ app.use(async (req, res, next) => {
     res.set("Cache-Control","private, no-store");
     if (req.session.user) {
         const current = await User.findById(req.session.user._id)
-            .select("name username email image role approvalPending sessionVersion").lean();
+            .select("name username email image role approvalPending sessionVersion preferences").lean();
         if (!current || current.role!==req.session.user.role ||
             (current.sessionVersion || 0)!==(req.session.user.sessionVersion || 0)) {
             await new Promise((resolve,reject)=>req.session.regenerate(err=>err?reject(err):resolve()));
@@ -105,7 +105,8 @@ app.use(async (req, res, next) => {
 
     // Performance optimization: Only lookup badge counts for GET requests rendering pages
     // Mutating requests (POST, PUT, DELETE) immediately redirect, so fetching counts is wasted overhead
-    if (req.method === "GET" && res.locals.currUser) {
+    const renderBadges=req.method==="GET" && req.path!=="/api/notifications/unread-count" && !req.xhr && !req.get("accept")?.includes("application/json");
+    if (renderBadges && res.locals.currUser) {
         try {
             const notifService = require("./utility/notifications");
             res.locals.unreadNotificationCount = await notifService.getUnreadCount(res.locals.currUser._id);
@@ -113,7 +114,7 @@ app.use(async (req, res, next) => {
             res.locals.unreadNotificationCount = 0;
         }
     }
-    if (req.method === "GET" && res.locals.currUser && res.locals.currUser.role === "buyer") {
+    if (renderBadges && res.locals.currUser?.role === "buyer") {
         try {
             const buyer = await Buyer.findById(req.session.user._id)
                 .select("cart wishlist")

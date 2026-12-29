@@ -27,13 +27,13 @@ test("responsive storefront and account workspaces", {timeout: 300000}, async t 
                 orders:"user/orders", addresses:"addresses", inbox:"notifications"
             },
             seller: {
-                seller:"seller/dashboard", inventory:"seller/products", create:"seller/products/add",
+                seller:"seller/dashboard", "seller-inbox":"notifications", inventory:"seller/products", create:"seller/products/add",
                 update:"seller/products/"+item.id+"/edit", discounts:"seller/discount", shipments:"seller/orders",
                 performance:"seller/analytics/products", report:"seller/reports",
                 "seller-coupons":"seller/coupons", "seller-offer":"seller/coupons/new"
             },
             admin: {
-                admin:"admin/dashboard", "admin-products":"admin/products", "admin-edit":"admin/products/"+item.id+"/edit",
+                admin:"admin/dashboard", "admin-inbox":"notifications", "admin-products":"admin/products", "admin-edit":"admin/products/"+item.id+"/edit",
                 "admin-orders":"admin/orders", "admin-order":"admin/orders/"+order.id, "admin-sales":"admin/sales-report",
                 users:"admin/users", "admin-user":"admin/users/"+buyer.id+"/edit", sellers:"admin/sellers",
                 "admin-seller":"admin/sellers/"+seller.id, coupons:"admin/coupons", coupon:"admin/coupons/"+coupon.id+"/edit",
@@ -132,6 +132,21 @@ test("responsive storefront and account workspaces", {timeout: 300000}, async t 
                 await page.keyboard.press("Enter");
                 await page.waitForURL(/q=headphones/);
                 assert.equal(await page.locator(".product-grid .product-tile").count(),1);
+            }
+            if (role==="buyer" && (!checks || checks.includes("inbox"))) {
+                await page.setViewportSize({width:320,height:740});
+                await page.goto("/api/notifications");
+                await page.click(".inbox details summary");
+                await page.selectOption("#alerts","false");
+                await page.getByRole("button",{name:"Save settings"}).click();
+                await page.getByText("Notification settings saved.").waitFor();
+                assert.equal(await page.inputValue("#alerts"),"false");
+                await page.locator(".inbox-list button[value=open]").first().click();
+                await page.waitForURL("**/api/payment/confirmation/*");
+                await page.click(".quick-notifications");
+                assert.equal(await page.locator(".inbox-list .unread").count(),0);
+                await page.locator(".work-tabs a",{hasText:"Unread"}).click();
+                await page.getByText("No unread notifications").waitFor();
             }
             if (role === "buyer" && (!checks || checks.includes("checkout"))) {
                 await page.setViewportSize({width:375,height:812});

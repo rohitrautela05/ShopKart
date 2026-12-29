@@ -4,7 +4,8 @@
     <span class="crumb">Admin <i class="fa-solid fa-chevron-right"></i></span><strong><%= section[1] %></strong>
   </div>
   <div class="inline">
-    <a class="icon" aria-label="Notifications" href="/api/notifications"><i class="fa-regular fa-bell"></i><% if(typeof unreadNotificationCount!=="undefined" && unreadNotificationCount){ %><b></b><% } %></a>
+    <% const unread=typeof unreadNotificationCount==="number"?unreadNotificationCount:0; %>
+    <a class="icon" aria-label="Notifications, <%= unread %> unread" href="/api/notifications"><i class="fa-regular fa-bell" aria-hidden="true"></i><% if(unread){ %><b><%= unread>99?'99+':unread %></b><% } %></a>
     <a class="profile" href="/api/user/profile" aria-label="My profile"><span class="avatar"><%= ui.name(currUser)[0].toUpperCase() %></span>
       <span><%= ui.name(currUser) %><small>Administrator</small></span></a>
   </div>

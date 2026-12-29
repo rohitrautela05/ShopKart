@@ -143,12 +143,14 @@ async function performReturnRejection(original, {adminComment = "Return declined
         if (adminId) await require("../models/Activity").create([{actor:adminId,summary:"Declined return "+order._id}],{session});
         order.returnStatus = "Return Rejected";
         order.returnAdminComment = String(adminComment).trim();
-        await Notification.create([{
-            recipient:order.buyer, type:"RETURN_REJECTED",
-            title:"Return declined #" + String(order._id).slice(-8),
+        const event={type:"RETURN_REJECTED",title:"Return declined #"+String(order._id).slice(-8),relatedOrder:order._id};
+        const sellers=[...new Set(order.items.filter(i=>i.seller).map(i=>String(i.seller)))];
+        await Notification.insertMany([{
+            ...event,recipient:order.buyer,
             message:order.returnAdminComment.slice(0,450) || "Your return request was declined.",
-            link:"/api/payment/confirmation/"+order._id, relatedOrder:order._id
-        }], {session});
+            link:"/api/payment/confirmation/"+order._id
+        },...sellers.map(recipient=>({...event,recipient,message:"The return request for your shipment was declined.",
+            link:"/api/seller/orders?q="+order._id}))],{session});
     });
 }
 
@@ -189,10 +191,10 @@ async function updateShipment(original, {stage, sellerId, payment, adminId}) {
         const selected = order.items.filter(i=>!sellerId || sellerOf(i)===String(sellerId));
         if (!selected.length) conflict("This shipment is unavailable.");
         const changed = stage && selected.some(i=>(i.fulfillment || previous)!==stage);
-        if (stage && (stage!==previous || sellerId)) {
+        if (changed && (stage!==previous || sellerId)) {
             if (!advance(order,stage,sellerId && String(sellerId))) conflict("Shipments cannot move backwards. Review the latest status.");
         } else if (payment===oldPayment || !payment) {
-            conflict("Choose a new shipment or payment status.");
+            conflict("This status is already recorded. Choose a new shipment or payment status.");
         }
         const cod = ["Cash on Delivery","COD"].includes(order.paymentMethod);
         if (order.orderStatus==="Delivered" && previous!=="Delivered" && cod && ["Pending","Processing"].includes(order.paymentStatus)) {

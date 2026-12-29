@@ -12,6 +12,8 @@ router.get("/", controllers.renderNotificationsPage);
 // API endpoint for real-time unread badge count
 router.get("/unread-count", controllers.getUnreadNotificationCount);
 
+router.post("/preferences", controllers.updatePreferences);
+
 // Mark all user notifications as read
 router.post("/read-all", controllers.markAllNotificationsAsRead);
 

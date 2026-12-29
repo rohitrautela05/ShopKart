@@ -6,7 +6,7 @@ const Wishlist = require("../models/Wishlist");
 const Cart = require("../models/Cart");
 const { Seller, User } = require("../models/User");
 
-const { invalidateCategories } = require("./catalog");
+const { invalidateCategories,notifyChange } = require("./catalog");
 const Activity = require("../models/Activity");
 const Notification = require("../models/Notification");
 const Coupon = require("../models/Coupon");
@@ -39,6 +39,7 @@ async function setArchived(id, actor, archive) {
         product.archivedAt = archive ? new Date() : null;
         product.archivedByAdmin = archive && actor.role === "admin";
         await product.save({session});
+        if (!archive && product.stock>0) await notifyChange(product,{stock:0},session);
         await Activity.create([{actor:actor._id, summary:(archive ? "Archived " : "Restored ") + product.title + " (" + id + ")"}], {session});
         return product;
     });

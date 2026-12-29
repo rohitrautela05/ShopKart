@@ -1,5 +1,7 @@
 const Notification = require("../models/Notification");
 const { Admin } = require("../models/User");
+const { notifyChange } = require("./catalog");
+const { paise } = require("../utility/discountAllocation");
 
 // The in-app inbox lives in MongoDB. Insert its rows in the order transaction
 // instead of starting a second, fallible request after the order commits.
@@ -11,22 +13,21 @@ async function recordPlacement(order, items, session) {
         message: "Your order for INR " + total + " has been placed.", link:"/api/payment/confirmation/"+order._id
     }];
     const sellers = new Map();
-    for (const {product, quantity} of items) {
-        const seller = String(product.owner);
-        const row = sellers.get(seller) || {count:0, subtotal:0};
-        row.count += quantity;
-        row.subtotal += (product.discountPrice ?? product.price) * quantity;
-        sellers.set(seller, row);
-        const remaining = product.stock - quantity;
-        if (remaining <= 5 && product.stock > 5) entries.push({
-            recipient:product.owner, type:"LOW_STOCK", relatedProduct:product._id,
-            title:"Low stock", message:product.title.slice(0,150) + " has " + remaining + " units left.",
-            link:"/api/seller/products"
-        });
+    for (const [index,{product,quantity}] of items.entries()) {
+        const line=order.items[index];
+        const seller=String(line.seller);
+        const row=sellers.get(seller) || {count:0,subtotal:0};
+        row.count+=quantity;
+        row.subtotal+=paise(line.price*quantity)-paise(line.couponDiscount || 0);
+        sellers.set(seller,row);
+        const price=product.discountPrice ?? product.price;
+        await notifyChange({
+            _id:product._id,title:product.title,owner:product.owner,stock:product.stock-quantity,price
+        },{stock:product.stock,price},session);
     }
     for (const [recipient, row] of sellers) entries.push({
         recipient, type:"NEW_SELLER_ORDER", title:"New order #" + number,
-        message:row.count + " units ordered for INR " + row.subtotal.toLocaleString("en-IN") + " before coupons.",
+        message:row.count + (row.count===1?" unit":" units")+" ordered for ₹"+(row.subtotal/100).toLocaleString("en-IN")+" after discounts.",
         link:"/api/seller/orders?q="+order._id
     });
     const admins = await Admin.find().select("_id").session(session).lean();

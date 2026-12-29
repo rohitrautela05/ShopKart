@@ -69,7 +69,7 @@ async function notifyChange(product, before, session) {
     const out = product.stock===0 && before.stock>0;
     if ((low || out) && await Seller.exists({_id:product.owner,"preferences.inventory":{$ne:false}}).session(session)) {
         entries.push({recipient:product.owner,type:out?"OUT_OF_STOCK":"LOW_STOCK",
-            title:out?"Sold out":"Low stock",message:name+" has "+product.stock+" units left.",
+            title:out?"Sold out":"Low stock",message:out?name+" is out of stock.":name+" has "+product.stock+(product.stock===1?" unit":" units")+" left.",
             relatedProduct:product._id,link:"/api/seller/products/"+product._id+"/edit"});
     }
     const price = product.discountPrice ?? product.price;

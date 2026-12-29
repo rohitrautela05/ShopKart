@@ -44,7 +44,7 @@ const search = shopping && !(typeof catalogPage !== "undefined" && catalogPage);
     <% if (search) { %><%- include("search") %><% } %>
     <div class="mast-actions">
       <% for(const [url,label,icon,count] of shortcuts) { %>
-        <a class="quick-link quick-<%= url %>" href="/api/<%= url %>" aria-label="<%= label %><%= count ? ', '+count : '' %>" title="<%= label %>">
+        <a class="quick-link quick-<%= url %>" href="/api/<%= url %>" aria-label="<%= label %><%= count ? ', '+count+(url==='notifications'?' unread':'') : '' %>" title="<%= label %>">
           <i class="fa-solid fa-<%= icon %>" aria-hidden="true"></i><% if(count){ %><b><%= count>99?'99+':count %></b><% } %>
         </a>
       <% } %>

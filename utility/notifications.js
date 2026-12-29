@@ -23,12 +23,12 @@ async function createNotification({
     }
     try {
         if (!recipient || !mongoose.Types.ObjectId.isValid(recipient)) {
-            console.warn("[NOTIFICATION] Invalid recipient ObjectId skipped:", recipient);
+            console.warn("[NOTIFICATION] Invalid recipient skipped.");
             return null;
         }
 
         if (!Notification.notificationTypes.includes(type)) {
-            console.warn("[NOTIFICATION] Unsupported notification type skipped:", type);
+            console.warn("[NOTIFICATION] Unsupported notification type skipped.");
             return null;
         }
 
@@ -53,7 +53,7 @@ async function createNotification({
 
         return await notification.save();
     } catch (err) {
-        console.error("[NOTIFICATION FAILURE] Failed to create notification:", err.message);
+        console.error("[NOTIFICATION FAILURE] Failed to create notification.");
         return null; // Do not disrupt primary business operations
     }
 }
@@ -92,7 +92,7 @@ async function createNotifications(items) {
         if (validDocs.length === 0) return [];
         return await Notification.insertMany(validDocs, { ordered: false });
     } catch (err) {
-        console.error("[NOTIFICATION FAILURE] Bulk notification creation failed:", err.message);
+        console.error("[NOTIFICATION FAILURE] Bulk notification creation failed.");
         return [];
     }
 }
@@ -122,7 +122,7 @@ async function notifyAdmins({ type = "ADMIN_ALERT", title, message, link = "", r
         await createNotifications(adminNotifications);
         return admins.length;
     } catch (err) {
-        console.error("[NOTIFICATION FAILURE] Failed to notify admins:", err.message);
+        console.error("[NOTIFICATION FAILURE] Failed to notify admins.");
         return 0;
     }
 }
@@ -142,12 +142,7 @@ async function markAsRead(notificationId, userId) {
         return false;
     }
 
-    const result = await Notification.updateOne(
-        { _id: new mongoose.Types.ObjectId(notificationId), recipient: new mongoose.Types.ObjectId(userId) },
-        { $set: { isRead: true } }
-    );
-
-    return result.modifiedCount > 0 || result.matchedCount > 0;
+    return Boolean(await readOne(notificationId,userId));
 }
 
 /**
@@ -195,44 +190,55 @@ async function getUnreadCount(userId) {
  * @param {Object} options 
  * @returns {Promise<Object>}
  */
-async function getUserNotifications(userId, { page = 1, limit = 15, unreadOnly = false } = {}) {
-    if (mongoose.connection.readyState !== 1) {
-        return { notifications: [], totalCount: 0, unreadCount: 0, totalPages: 0, currentPage: 1, limit: 15 };
+async function getUserNotifications(userId, {page=1,limit=15,unreadOnly=false,types,unreadCount}={}) {
+    if (!mongoose.isObjectIdOrHexString(userId) || mongoose.connection.readyState!==1) {
+        return {notifications:[],totalCount:0,unreadCount:0,totalPages:1,currentPage:1,limit:15};
     }
-    if (!userId || !mongoose.Types.ObjectId.isValid(userId)) {
-        return { notifications: [], totalCount: 0, unreadCount: 0, totalPages: 0, currentPage: 1 };
+    const filter={recipient:userId};
+    if (unreadOnly) filter.isRead=false;
+    if (types?.length) filter.type={$in:types};
+    const safeLimit=Math.min(50,Math.max(1,Number.parseInt(limit,10)||15));
+    const unread=unreadCount ?? await getUnreadCount(userId);
+    const totalCount=unreadOnly && !types?.length ? unread : await Notification.countDocuments(filter);
+    const totalPages=Math.max(1,Math.ceil(totalCount/safeLimit));
+    const currentPage=Math.min(totalPages,Math.max(1,Number.parseInt(page,10)||1));
+    const notifications=await Notification.find(filter).select("-recipient")
+        .sort({createdAt:-1,_id:-1}).skip((currentPage-1)*safeLimit).limit(safeLimit).lean();
+    return {notifications,totalCount,unreadCount:unread,totalPages,currentPage,limit:safeLimit};
+}
+
+const topics={
+    orders:["NEW_SELLER_ORDER","ORDER_PLACED","ORDER_PACKED","ORDER_SHIPPED","ORDER_DELIVERED","ORDER_CANCELLED"],
+    returns:["RETURN_REQUESTED","RETURN_APPROVED","RETURN_REJECTED","REFUND_PROCESSED"],
+    stock:["PRICE_DROP","BACK_IN_STOCK","LOW_STOCK","OUT_OF_STOCK"],
+    account:["SELLER_APPROVED","ADMIN_ALERT"]
+};
+
+// Never follow arbitrary stored URLs, Referer or form targets. Destination routes also check ownership.
+function destination(row,role) {
+    const order=row.relatedOrder,product=row.relatedProduct;
+    if (mongoose.isObjectIdOrHexString(product) && topics.stock.includes(row.type)) {
+        if (role==="buyer") return "/api/products/"+product;
+        if (role==="seller") return "/api/seller/products/"+product+"/edit";
     }
-
-    const userObjId = new mongoose.Types.ObjectId(userId);
-    const filter = { recipient: userObjId };
-    if (unreadOnly) {
-        filter.isRead = false;
+    if (mongoose.isObjectIdOrHexString(order)) {
+        if (role==="buyer") return "/api/payment/confirmation/"+order;
+        if (role==="seller") return "/api/seller/orders?q="+order;
+        if (role==="admin") return "/api/admin/orders/"+order;
     }
-
-    const safePage = Math.max(1, parseInt(page, 10) || 1);
-    const safeLimit = Math.min(50, Math.max(1, parseInt(limit, 10) || 15));
-    const skip = (safePage - 1) * safeLimit;
-
-    const [totalCount, unreadCount, notifications] = await Promise.all([
-        Notification.countDocuments(filter),
-        Notification.countDocuments({ recipient: userObjId, isRead: false }),
-        Notification.find(filter)
-            .sort({ createdAt: -1 })
-            .skip(skip)
-            .limit(safeLimit)
-            .lean()
-    ]);
-
-    const totalPages = Math.ceil(totalCount / safeLimit) || 1;
-
-    return {
-        notifications,
-        totalCount,
-        unreadCount,
-        totalPages,
-        currentPage: safePage,
-        limit: safeLimit
+    // Older alerts may have only a link. Only known in-app pages can be opened.
+    const allowed={
+        buyer:["/api/user/orders","/api/wishlist","/api/products","/api/user/profile"],
+        seller:["/api/seller/products","/api/seller/orders","/api/seller/dashboard"],
+        admin:["/api/admin/orders","/api/admin/dashboard","/api/admin/sellers","/api/admin/products"]
     };
+    return allowed[role]?.includes(row.link) ? row.link : null;
+}
+
+async function readOne(id,recipient) {
+    if (![id,recipient].every(mongoose.isObjectIdOrHexString)) return null;
+    return Notification.findOneAndUpdate({_id:id,recipient},{$set:{isRead:true}},{new:true})
+        .select("type relatedOrder relatedProduct link").lean();
 }
 
 /**
@@ -252,7 +258,7 @@ async function cleanupOldNotifications({ daysToKeep = 90 } = {}) {
         });
         return result.deletedCount || 0;
     } catch (err) {
-        console.error("[NOTIFICATION CLEANUP] Failed:", err.message);
+        console.error("[NOTIFICATION CLEANUP] Failed.");
         return 0;
     }
 }
@@ -261,7 +267,7 @@ module.exports = {
     createNotification,
     createNotifications,
     notifyAdmins,
-    markAsRead,
+    markAsRead, readOne, topics, destination,
     markAllAsRead,
     getUnreadCount,
     getUserNotifications,

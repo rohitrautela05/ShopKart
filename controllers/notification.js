@@ -1,81 +1,94 @@
-const mongoose = require("mongoose");
-const notificationService = require("../utility/notifications");
-const { asyncWrapper } = require("../utility/wrapAsync");
+const {isObjectIdOrHexString}=require("mongoose");
+const {User}=require("../models/User");
+const inbox=require("../utility/notifications");
+const pagination=require("../utility/pagination");
+const base="/api/notifications";
+const json=req=>req.xhr || req.get("accept")?.includes("json");
+const preferenceFor={buyer:"wishlist",seller:"inventory"};
+const icons={orders:"box",returns:"rotate-left",stock:"tags",account:"bell"};
 
-// 1. Render Notifications Page (Buyer, Seller, Admin Activity Center)
-module.exports.renderNotificationsPage = asyncWrapper(async (req, res) => {
-    const userId = req.session.user && req.session.user._id;
-    if (!userId) {
-        req.flash("error", "Please sign in to view your notifications.");
-        return res.redirect("/api/auth/login");
-    }
+function selection(query) {
+    const filter=query.filter==="unread" ? "unread" : "all";
+    const topic=typeof query.topic==="string" && Object.hasOwn(inbox.topics,query.topic) ? query.topic : "";
+    const page=Math.min(1000000,Math.max(1,Number.parseInt(query.page,10)||1));
+    return {filter,topic,page};
+}
 
-    const page = Math.max(1, parseInt(req.query.page, 10) || 1);
-    const filter = (req.query.filter === "unread") ? "unread" : "all";
+function goBack(req) {
+    const {filter,topic,page}=selection(req.query);
+    const params=new URLSearchParams();
+    if (filter==="unread") params.set("filter",filter);
+    if (topic) params.set("topic",topic);
+    if (page>1) params.set("page",page);
+    return base+(params.size?"?"+params:"");
+}
 
-    const data = await notificationService.getUserNotifications(userId, {
-        page,
-        limit: 15,
-        unreadOnly: filter === "unread"
+function problem(req,res,status,message) {
+    if (json(req)) return res.status(status).json({success:false,message});
+    req.flash("error",message);
+    return res.redirect(goBack(req));
+}
+
+module.exports.renderNotificationsPage=async(req,res)=>{
+    const user=req.session.user;
+    const {filter,topic,page}=selection(req.query);
+    const data=await inbox.getUserNotifications(user._id,{
+        page,unreadOnly:filter==="unread",types:inbox.topics[topic],
+        unreadCount:req.get("accept")?.includes("json") || req.xhr ? undefined : res.locals.unreadNotificationCount
     });
-
-    res.render("notifications/index.ejs", {
-        notifications: data.notifications || [],
-        currentPage: data.currentPage,
-        totalPages: data.totalPages,
-        totalCount: data.totalCount,
-        unreadCount: data.unreadCount,
-        currentFilter: filter,
-        currUser: req.session.user
+    const notifications=data.notifications.map(row=>{
+        const group=Object.keys(inbox.topics).find(key=>inbox.topics[key].includes(row.type));
+        return {...row,icon:icons[group] || "bell",target:inbox.destination(row,user.role)};
     });
-});
+    const pager=pagination({filter,topic,page},data.totalCount,data.limit);
+    const preference=preferenceFor[user.role];
+    const subscribed=req.verifiedAccount?.preferences?.[preference]!==false;
+    res.render("notifications/index",{
+        ...data,notifications,filter,topic,pager,preference,subscribed,currUser:user,
+        unreadNotificationCount:data.unreadCount,context:pager.url(pager.page)
+    });
+};
 
-// 2. Mark Single Notification As Read
-module.exports.markNotificationAsRead = asyncWrapper(async (req, res) => {
-    const { id } = req.params;
-    const userId = req.session.user && req.session.user._id;
-    const isJson = req.xhr || (req.headers.accept && req.headers.accept.includes("json"));
-
-    if (!id || !mongoose.Types.ObjectId.isValid(id)) {
-        if (isJson) return res.status(400).json({ success: false, message: "Invalid notification ID." });
-        req.flash("error", "Invalid notification ID.");
-        return res.redirect("/api/notifications");
+module.exports.markNotificationAsRead=async(req,res)=>{
+    const {id}=req.params;
+    const user=req.session.user;
+    if (!isObjectIdOrHexString(id)) return problem(req,res,400,"Choose a valid notification.");
+    const row=await inbox.readOne(id,user._id);
+    if (!row) return problem(req,res,404,"Notification unavailable.");
+    const target=req.body?.action==="open" ? inbox.destination(row,user.role) : null;
+    if (json(req)) {
+        const count=await inbox.getUnreadCount(user._id);
+        return res.json({success:true,message:"Notification marked as read.",count,unreadCount:count,target});
     }
+    return res.redirect(target || goBack(req));
+};
 
-    const success = await notificationService.markAsRead(id, userId);
-    const unreadCount = await notificationService.getUnreadCount(userId);
-
-    if (isJson) {
-        return res.status(200).json({ success, message: success ? "Notification marked as read." : "Notification not found or access denied.", count: unreadCount, unreadCount });
+module.exports.markAllNotificationsAsRead=async(req,res)=>{
+    const userId=req.session.user._id;
+    const modified=await inbox.markAllAsRead(userId);
+    if (json(req)) {
+        const count=await inbox.getUnreadCount(userId);
+        return res.json({success:true,modified,count,unreadCount:count});
     }
+    req.flash("success",modified ? "All notifications marked as read." : "You're up to date.");
+    return res.redirect(base);
+};
 
-    const backUrl = req.headers.referer || "/api/notifications";
-    return res.redirect(backUrl);
-});
+module.exports.getUnreadNotificationCount=async(req,res)=>{
+    const count=await inbox.getUnreadCount(req.session.user._id);
+    res.json({count,unreadCount:count});
+};
 
-// 3. Mark All Notifications As Read
-module.exports.markAllNotificationsAsRead = asyncWrapper(async (req, res) => {
-    const userId = req.session.user && req.session.user._id;
-    const isJson = req.xhr || (req.headers.accept && req.headers.accept.includes("json"));
-
-    const modifiedCount = await notificationService.markAllAsRead(userId);
-
-    if (isJson) {
-        return res.status(200).json({ success: true, message: `Marked ${modifiedCount} notification(s) as read.`, count: 0, unreadCount: 0 });
-    }
-
-    req.flash("success", "All notifications marked as read.");
-    const backUrl = req.headers.referer || "/api/notifications";
-    return res.redirect(backUrl);
-});
-
-// 4. Get Unread Count API
-module.exports.getUnreadNotificationCount = asyncWrapper(async (req, res) => {
-    const userId = req.session.user && req.session.user._id;
-    if (!userId) {
-        return res.status(200).json({ count: 0, unreadCount: 0 });
-    }
-
-    const count = await notificationService.getUnreadCount(userId);
-    return res.status(200).json({ count, unreadCount: count });
-});
+module.exports.updatePreferences=async(req,res)=>{
+    const user=req.session.user;
+    const field=preferenceFor[user.role];
+    if (!field) return problem(req,res,403,"These alerts are unavailable for this account.");
+    const {enabled,preference}=req.body || {};
+    if (field!==preference || !["true","false"].includes(enabled)) return problem(req,res,400,"Choose an alert preference.");
+    const result=await User.updateOne({_id:user._id,role:user.role},
+        {$set:{["preferences."+field]:enabled==="true"}},{runValidators:true});
+    if (!result.matchedCount) return problem(req,res,403,"Your account has changed. Sign in again.");
+    if (json(req)) return res.json({success:true,preference:field,enabled:enabled==="true"});
+    req.flash("success","Notification settings saved.");
+    res.redirect(goBack(req));
+};

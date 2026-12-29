@@ -1,5 +1,6 @@
 const Product = require("../models/Product");
 const Coupon = require("../models/Coupon");
+const {notifyChange} = require("./catalog");
 
 async function restore(order, session) {
     const sellers = new Set();
@@ -10,10 +11,11 @@ async function restore(order, session) {
                 { _id:item.product, sold:{ $gte:item.quantity } },
                 { $inc:{ stock:item.quantity, sold:-item.quantity },
                   $push:{ movements:{ $each:[{at:new Date(),reason,change:item.quantity}], $slice:-50 } } },
-                {session, projection:{owner:1}}
+                {session,new:true,projection:{owner:1,stock:1,archivedAt:1,title:1,price:1,discountPrice:1}}
             );
             if (!product) throw Object.assign(new Error("Inventory could not be reconciled. Contact support with the order number."),{statusCode:409});
-            sellers.add(String(product.owner));
+            sellers.add(String(item.seller || product.owner));
+            if (product.stock===item.quantity) await notifyChange(product,{stock:0},session);
         }
         order.isInventoryRestored = true;
     }

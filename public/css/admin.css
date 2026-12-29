@@ -11,7 +11,7 @@ button:hover,.btn:hover,.icon:hover{background:#f3f5fb;border-color:#bdc5d9;text
 .primary{background:var(--accent);color:white;border-color:var(--accent);box-shadow:0 2px 3px #3f38aa1c}
 .primary:hover{background:#0c4538;border-color:#0c4538}
 .icon{width:39px;padding:0;border-color:transparent;background:transparent;font-size:16px;position:relative}
-.icon b{position:absolute;top:6px;right:7px;width:8px;height:8px;border-radius:50%;background:#f25e58;border:1px solid white}
+.icon b{position:absolute;top:0;right:-2px;min-width:18px;padding:2px 4px;font-size:10px;line-height:1.15;border-radius:16px;color:white;background:#a32e36;border:1px solid white}
 .remove{color:#ae384c;font-size:14px}
 .remove:hover{background:#ffebef;border-color:transparent}
 .danger,.danger:hover{background:#b82b46;border-color:#b82b46;color:white}

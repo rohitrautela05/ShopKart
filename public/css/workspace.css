@@ -278,3 +278,31 @@
  .report .seller-row,.report section {padding:7px;font-size:12px}
  .report .seller-metrics strong {font-size:16px}
 }
+
+/* In-app notifications */
+.inbox {max-width:820px;overflow-wrap:anywhere}
+.inbox-tools {display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-block:16px}
+.inbox-tools :is(.work-tabs,.work-filters) {margin:0}
+.inbox-tools .work-filters {flex-wrap:nowrap}
+.inbox .import-panel summary i {margin-inline:5px}
+.inbox .import-panel label {font-size:14px;font-weight:550;flex:1 1 230px}
+.inbox .import-panel select {flex-basis:96px}
+.inbox-list {overflow:hidden}
+.inbox-list li {display:grid;grid-template-columns:42px minmax(0,1fr);gap:18px;padding:20px 24px 12px}
+.inbox-list li + li {border-top:1px solid var(--rule)}
+.inbox-list li>i {width:42px;line-height:42px;text-align:center;color:var(--brand);border-radius:50%;background:var(--mint);align-self:start}
+.inbox-list li.unread {background:#f4fbef}
+.inbox-list li.unread>i {background:var(--lime);color:var(--ink)}
+.inbox-list small {margin:0}
+.inbox-list small strong {color:var(--brand)}
+.inbox-list h2 {margin-block:6px;font-size:17px}
+.inbox-list p {color:var(--muted);font-size:15px;margin-bottom:6px}
+.inbox-list .work-actions {gap:5px 22px}
+@media(max-width:520px){
+ .inbox-list li {padding:16px 14px 8px;grid-template-columns:32px minmax(0,1fr);gap:10px}
+ .inbox-list li>i {width:32px;line-height:32px;font-size:14px}
+ .inbox-list .work-actions {column-gap:16px}
+ .inbox-list small {font-size:12px}
+ .inbox-tools .work-filters {width:100%}
+ .inbox-tools .work-filters select {flex:1}
+}
