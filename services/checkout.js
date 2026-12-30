@@ -13,6 +13,7 @@ const Attempt = mongoose.model("CheckoutAttempt", new mongoose.Schema({
     buyer: mongoose.Schema.Types.ObjectId,
     buyNow: Boolean,
     quote: String,
+    addressVersions:[String],
     expiresAt: { type: Date, expires: 0 }
 }));
 
@@ -20,14 +21,16 @@ class CheckoutError extends Error {}
 
 function quote(pricing) {
     return JSON.stringify({
-        items: pricing.items.map(i => [String(i.productId), i.quantity, i.effectivePrice, i.couponDiscount || 0,i.product?.variantLabel || null]),
+        items: pricing.items.map(i => [String(i.productId), i.quantity, i.effectivePrice, i.couponDiscount || 0,i.product?.variantLabel || null,i.title]),
         coupon: pricing.couponCode ? [pricing.couponCode,String(pricing.coupon?.id),pricing.coupon?.eligibleSubtotal] : null,
         total: pricing.finalTotal
     });
 }
 
-async function startAttempt(token, buyer, buyNow, pricing) {
-    await Attempt.create({ _id: token, buyer, buyNow, quote: quote(pricing),
+const version = row => String(row._id)+"."+(row.revision || "");
+
+async function startAttempt(token, buyer, buyNow, pricing, addresses=[]) {
+    await Attempt.create({ _id: token, buyer, buyNow, quote: quote(pricing),addressVersions:addresses.map(version),
         expiresAt: new Date(Date.now() + 30 * 60000) });
 }
 
@@ -45,7 +48,7 @@ function redemptionFilter(couponId,buyerId,orderId,now=new Date()) {
 }
 
 // A consumed attempt and its order commit together. There is no persistent buyer lock.
-async function placeOrder({ token, buyerId, isBuyNow, pricing, details, saveAddress }) {
+async function placeOrder({ token, buyerId, isBuyNow, pricing, details, saveAddress, addressId }) {
     return transact(async session => {
         const attempt = await Attempt.findOneAndDelete({
             _id: token, buyer: buyerId, buyNow: isBuyNow, expiresAt: { $gt: new Date() }
@@ -55,6 +58,15 @@ async function placeOrder({ token, buyerId, isBuyNow, pricing, details, saveAddr
         }
         const buyer = await Buyer.findById(buyerId).session(session);
         if (!buyer) throw new CheckoutError("Buyer account no longer available.");
+        let shippingAddress=details.shippingAddress;
+        if (addressId) {
+            const address=buyer.addresses.find(row=>String(row._id)===addressId);
+            if (!address || !attempt.addressVersions.includes(version(address))) {
+                throw new CheckoutError("Your saved address changed. Review the delivery address before placing your order.");
+            }
+            shippingAddress=require("../utility/address").normalize(address).value;
+            if (!shippingAddress) throw new CheckoutError("Update your saved address before placing your order.");
+        }
         const products = await Product.find({ archivedAt:null, _id: { $in: pricing.items.map(i => i.productId) } }).select("+unitCost").session(session);
         const byId = new Map(products.map(p => [String(p._id), p]));
         const items = pricing.items.map(i => {
@@ -75,7 +87,7 @@ async function placeOrder({ token, buyerId, isBuyNow, pricing, details, saveAddr
             throw new CheckoutError("Order totals or quantities are invalid.");
         }
         const order = new Order({
-            ...details, buyer: buyerId, checkoutToken:token,
+            ...details, shippingAddress, buyer: buyerId, checkoutToken:token,
             items: fresh.items.map(i => ({ product: i.productId, seller: i.product.owner,
                 title: i.title, variantLabel:i.product.variantLabel, couponDiscount:i.couponDiscount, unitCost: i.product.unitCost, price: i.effectivePrice, originalPrice: i.originalPrice, quantity: i.quantity })),
             originalAmount: fresh.originalTotal, productDiscountAmount: fresh.productDiscountTotal,
@@ -103,7 +115,7 @@ async function placeOrder({ token, buyerId, isBuyNow, pricing, details, saveAddr
             cart.items = cart.items.filter(i => i.quantity > 0);
             await cart.save({ session });
         }
-        if (saveAddress) buyer.addresses.push(details.shippingAddress);
+        if (saveAddress && !addressId) buyer.addresses.push(shippingAddress);
         buyer.orders.push(order._id);
         await order.save({ session });
         await buyer.save({ session });

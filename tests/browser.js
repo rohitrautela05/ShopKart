@@ -47,14 +47,25 @@ test("responsive storefront and account workspaces", {timeout: 600000}, async t 
             chromiumSandbox:true, headless:true
         });
         const failures = [], issues = [], accessibility=[];
-        let count = 0, links = 0, forms = 0;
+        let count = 0, links = 0, forms = 0, placedId;
+        const sessions={},audits={};
+        async function stateCheck(page,key,width) {
+            const spills=await page.evaluate(()=>document.documentElement.scrollWidth-innerWidth);
+            if (spills>1) failures.push(key+" spills "+spills+"px");
+            accessibility.push(await scan(page,key,width));
+            fs.writeFileSync(output+"/accessibility.json",JSON.stringify(accessibility,null,2));
+            await page.screenshot({path:output+"/"+key+"-"+width+".png"});
+        }
         for (const [role, routes] of Object.entries(pages)) {
             const selected = Object.entries(routes).filter(([key]) => !checks || checks.includes(key));
             if (!selected.length) continue;
-            const page = await browser.newPage({baseURL:origin, reducedMotion:"reduce"});
-            page.setDefaultTimeout(8000);
+            const context = await browser.newContext({baseURL:origin, reducedMotion:"reduce"});
+            context.setDefaultTimeout(8000);
+            const page=await context.newPage();
             const audit=require("./renderedRoutes")(page,role,origin,failures);
-            await page.route("**/*", route => {
+            sessions[role]=page;
+            audits[role]=audit;
+            await page.context().route("**/*", route => {
                 const url = new URL(route.request().url());
                 return url.origin === origin ? route.continue() : route.abort();
             });
@@ -170,8 +181,9 @@ test("responsive storefront and account workspaces", {timeout: 600000}, async t 
             }
             if (role === "buyer" && (!checks || checks.includes("checkout"))) {
                 await page.setViewportSize({width:375,height:812});
-                // Exercise the declined preset before the successful purchase.
+                // Exercise two tabs and the declined preset before the successful purchase.
                 await page.goto("/api/payment");
+                await require("./orderJourney").staleAddress(page,buyer);
                 const beforeCount=await require("../models/Order").countDocuments();
                 await page.check('[value=Card]');
                 await page.selectOption('[name=demoCard]',"declined");
@@ -214,6 +226,7 @@ test("responsive storefront and account workspaces", {timeout: 600000}, async t 
                 await page.click("#place-order");
                 await page.waitForURL("**/api/payment/confirmation/*");
                 const placed = await require("../models/Order").findById(page.url().split("/").pop());
+                placedId=placed.id;
                 assert.equal(placed.paymentStatus,"Paid");
                 assert.equal(placed.shippingAddress.address,"12 Test Lane");
                 assert.equal(placed.totalAmount,4380);
@@ -292,10 +305,15 @@ test("responsive storefront and account workspaces", {timeout: 600000}, async t 
                 await page.keyboard.press("Escape");
                 assert.equal(await page.evaluate(()=>document.activeElement.id),"open-nav");
             }
+        }
+        if (placedId && sessions.seller && sessions.admin) {
+            await require("./orderJourney").returnJourney(sessions,placedId,item,output,stateCheck);
+        }
+        for (const [role,audit] of Object.entries(audits)) {
             const results=await audit.verify();
             links+=results.links;
             forms+=results.forms;
-            await page.close();
+            await sessions[role].context().close();
         }
         fs.writeFileSync(output+"/layout.json", JSON.stringify({count,links,forms,failures,issues},null,2));
         console.log(count+" layouts, "+links+" local links, "+forms+" form targets, "+issues.length+" with control labels or duplicate IDs to inspect.");

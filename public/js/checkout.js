@@ -66,6 +66,17 @@
             const next = doc.querySelector(".checkout-summary");
             const token = doc.querySelector("[name=orderToken]")?.value;
             if (!next || !token) throw new Error();
+            if (summary.dataset.context!==next.dataset.context) {
+                feedback.classList.add("warning");
+                feedback.textContent="Your items, prices or addresses changed. ";
+                const review=document.createElement("a");
+                review.href="/api/payment";
+                review.className="text-action";
+                review.textContent="Review checkout";
+                feedback.append(review);
+                review.focus();
+                return;
+            }
             const notice = next.querySelector("#coupon-feedback");
             notice.textContent = doc.querySelector(".feedback p")?.textContent || "Review your updated total.";
             if (doc.querySelector(".feedback.error")) notice.classList.add("warning");

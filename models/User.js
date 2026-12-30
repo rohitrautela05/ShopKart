@@ -53,6 +53,7 @@ const buyerSchema = new Schema({
     },
     addresses: [
         {
+            revision: String,
             name: {
                 type: String,
                 required: true,

@@ -67,7 +67,17 @@ test("buyer journeys",async t=>{
             await shopper(base+"/"+foreign+"?_method=PUT",form);
             await shopper(base+"/"+foreign+"?_method=DELETE",{});
             assert.equal((await Buyer.findById(buyer.id)).addresses.length,1);
-            await shopper(route+"?_method=PUT",{...form,"address[address]":"8 West Lane"});
+            await shopper("/api/payment/buy/"+item.id,{quantity:"1"});
+            const checkout=(await shopper("/api/payment")).html;
+            const token=checkout.match(/name="orderToken" value="([^"]+)"/)[1];
+            await shopper(route+"?_method=PUT",{...form,revision:"","address[address]":"8 West Lane"});
+            // A stale edit, delete or checkout from a different tab cannot silently change the delivery destination.
+            await shopper(route+"?_method=PUT",{...form,revision:"","address[address]":"Unconfirmed edit"});
+            await shopper(route+"?_method=DELETE",{revision:""});
+            const stale=await shopper("/api/payment/process",{orderToken:token,addressId:id,paymentMethod:"COD"});
+            assert.equal(stale.location,"/api/payment");
+            assert.match((await shopper(stale.location)).html,/saved address changed/);
+            assert.equal(await require("../models/Order").countDocuments({checkoutToken:token}),0);
             assert.equal((await Buyer.findById(buyer.id)).addresses.id(id).address,"8 West Lane");
             assert.equal((await require("../models/Order").findById(db.order.id)).shippingAddress.address,db.address.address);
             await shopper(base,form);

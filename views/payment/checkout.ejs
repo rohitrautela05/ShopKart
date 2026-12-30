@@ -1,6 +1,8 @@
 <% layout("./boilerplate/boilerplate.ejs")
 const money = n => "₹"+n.toLocaleString("en-IN",{maximumFractionDigits:2});
 const selected = savedAddresses.length>0;
+const context=JSON.stringify([isBuyNow,items.map(i=>[i.productId,i.quantity,i.effectivePrice,i.title,i.product.variantLabel]),
+    savedAddresses.map(a=>[a._id,a.revision])]);
 %>
 <main class="workspace checkout">
   <header class="work-heading">
@@ -63,7 +65,7 @@ const selected = savedAddresses.length>0;
         <noscript>With JavaScript disabled, use cash on delivery and your preselected address. You can also manage addresses in your profile.</noscript>
       </section>
     </form>
-    <aside class="surface receipt-summary checkout-summary" aria-label="Your order" data-total="<%= finalTotal %>">
+    <aside class="surface receipt-summary checkout-summary" aria-label="Your order" data-context="<%= context %>" data-total="<%= finalTotal %>">
       <h2>Order summary</h2>
       <ul class="mini-list">
         <% for(const row of items){ %>
@@ -82,7 +84,7 @@ const selected = savedAddresses.length>0;
           <small>Eligible subtotal · <%= money(appliedCoupon.eligibleSubtotal) %></small>
         <% } else { %>
           <label for="coupon-code">Coupon code</label>
-          <div class="coupon-input"><input id="coupon-code" name="couponCode" autocomplete="off" placeholder="Enter a code" required maxlength="64"><button class="control secondary">Apply</button></div>
+          <div class="coupon-input"><input id="coupon-code" name="couponCode" autocomplete="off" placeholder="Enter a code" required maxlength="30"><button class="control secondary">Apply</button></div>
         <% } %>
         <p role="status" id="coupon-feedback" tabindex="-1"></p>
       </form>

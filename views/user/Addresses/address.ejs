@@ -11,6 +11,7 @@
           <div class="work-actions">
             <a class="control secondary" href="/api/addresses/<%= row._id %>/edit#address-editor">Edit</a>
             <form action="/api/addresses/<%= row._id %>?_method=DELETE" method="post" data-confirm="Remove this saved address? Your past orders will keep their delivery details.">
+              <input type="hidden" name="revision" value="<%= row.revision || '' %>">
               <input type="hidden" name="_csrf" value="<%= csrfToken %>"><button class="text-action destructive">Remove</button>
             </form>
           </div>
@@ -19,6 +20,7 @@
     </section>
     <form action="<%= editId?'/api/addresses/'+editId+'?_method=PUT':'/api/addresses' %>" method="post" class="surface panel work-form" id="address-editor">
       <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+      <% if(editId){ %><input type="hidden" name="revision" value="<%= addresses.find(a=>String(a._id)===editId)?.revision || '' %>"><% } %>
       <h2><%= editId?'Edit address':'Add an address' %></h2>
       <% if(Object.keys(errors).length){ %><p class="warning" role="alert">Check the highlighted fields.</p><% } %>
       <%- include("../../layouts/addressFields",{checkout:false,values,errors}) %>

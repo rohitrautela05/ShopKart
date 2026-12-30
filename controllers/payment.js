@@ -92,7 +92,7 @@ module.exports.renderCheckoutPage = asyncWrapper(async (req, res) => {
     }
     // Generate single-use idempotency orderToken
     const orderToken = crypto.randomBytes(16).toString("hex");
-    await startAttempt(orderToken, buyerId, isBuyNow, pricing);
+    await startAttempt(orderToken, buyerId, isBuyNow, pricing, buyer.addresses);
 
     res.render("payment/checkout.ejs", {
         items: pricing.items,
@@ -231,8 +231,8 @@ module.exports.removeCoupon = asyncWrapper(async (req, res) => {
 module.exports.processPayment = asyncWrapper(async (req, res) => {
     const buyerId = req.session.user._id;
 
-    const token = req.body.orderToken;
-    if (typeof token !== "string" || !token) return res.redirect("/api/payment");
+    const token = req.body?.orderToken;
+    if (typeof token !== "string" || !token || token.length>128) return res.redirect("/api/payment");
     // A previous response may have been lost after commit, even when the cart is now empty.
     const receipt = () => Order.findOne({ buyer: buyerId, checkoutToken:token }).select("_id").lean();
     const prior = await receipt();
@@ -409,7 +409,7 @@ module.exports.processPayment = asyncWrapper(async (req, res) => {
 
     let order;
     try {
-        order = await placeOrder({ token, buyerId, pricing, isBuyNow,
+        order = await placeOrder({ token, buyerId, pricing, isBuyNow, addressId:req.body.addressId,
             saveAddress: req.body.saveAddress === "on" && !req.body.addressId,
             details: { shippingAddress, paymentMethod, paymentStatus, transactionId,
                 maskedCard, emiDuration, emiMonthlyAmount }
