@@ -16,9 +16,11 @@ test("checkout on an isolated replica set", async t => {
     t.mock.method(require("dotenv"),"config",()=>({}));
     await Promise.all(Object.values(mongoose.models).map(m => m.init()));
     const owner = new mongoose.Types.ObjectId();
-    const a = await Product.create({owner,title:"A",unitCost:300,price:999,discountPercentage:150/999*100,stock:3});
+    const StockMovement = require("../models/StockMovement");
+    const movements=Array.from({length:50},(_,i)=>({at:new Date(2025,0,1+i),reason:"Legacy "+i,change:i%2?1:-1}));
+    const a = await Product.create({owner,movements,title:"A",unitCost:300,price:999,discountPercentage:150/999*100,stock:3});
     assert.equal(a.discountPrice,849);
-    const b = await Product.create({owner,title:"B",price:20,stock:0});
+    const b = await Product.create({owner,movements,title:"B",price:20,stock:0});
     const cart = await Cart.create({ items:[{product:a._id,quantity:2},{product:b._id,quantity:1}] });
     const buyer = await Buyer.create({ username:"buyer",name:"Buyer",email:"test@example.org",password:"fixture",cart:cart._id });
     const buyerId = buyer._id;
@@ -31,6 +33,7 @@ test("checkout on an isolated replica set", async t => {
     await t.test("stock failure rolls back earlier deductions, coupon and token", async () => {
         await assert.rejects(placeOrder(args),/insufficient stock/);
         assert.equal((await Product.findById(a)).stock,3);
+        assert.equal(await StockMovement.countDocuments(),0);
         assert.equal((await Coupon.findById(coupon)).usedCount,0);
         assert.equal(await Attempt.countDocuments(),2);
         assert.equal(await Order.countDocuments(),0);
@@ -68,6 +71,8 @@ test("checkout on an isolated replica set", async t => {
         const results = await Promise.allSettled([placeOrder(args),placeOrder({...args,token:"two"})]);
         assert.equal(results.filter(r=>r.status==="fulfilled").length,1, String(results[0].reason));
         const order = await Order.findOne();
+        assert.equal(await StockMovement.countDocuments(),2);
+        assert.equal((await StockMovement.findOne({product:a._id})).reason,"Legacy 0");
         assert.equal(order.items[0].unitCost,300);
         assert.equal((await Cart.findById(cart)).items[0].quantity,1);
         assert.equal((await Product.findById(b)).stock,0);
@@ -76,6 +81,7 @@ test("checkout on an isolated replica set", async t => {
         const stale = await Order.findById(order);
         await Product.updateOne({_id:b._id},{sold:0});
         await assert.rejects(performOrderCancellation(order),/reconciled/);
+        assert.equal(await StockMovement.countDocuments(),2);
         assert.equal((await Product.findById(a)).stock,2);
         assert.equal((await Order.findById(order)).orderStatus,"Placed");
         await Product.updateOne({_id:b._id},{sold:1});
@@ -97,6 +103,19 @@ test("checkout on an isolated replica set", async t => {
         await performReturnApproval(order);
         assert.equal((await Product.findById(b)).stock,1);
         assert.equal((await Cart.findById(cart)).items[0].quantity,1);
+    });
+    await t.test("purchases, cancellations and returns retain each displaced stock change once",async()=>{
+        const {historyPage} = require("../services/stockHistory");
+        for (const [product,events] of [[a,["Purchase","Cancellation"]],[b,["Purchase","Cancellation","Purchase","Return"]]]) {
+            const loaded=await Product.findById(product.id).select("+movements").lean();
+            assert.equal(loaded.movements.length,50);
+            assert.deepEqual(loaded.movements.slice(-events.length).map(m=>m.reason),events);
+            const last=await historyPage(loaded,9999);
+            assert.equal(last.pager.page,6);
+            assert.equal(last.total,50+events.length);
+            assert.deepEqual(last.rows.map(m=>m.reason),events.map((_,index)=>"Legacy "+index).reverse());
+            assert.ok(last.rows.at(-1).originalId.equals(product.movements[0]._id));
+        }
     });
     await t.test("storefront routes render and submit a checkout with a PDF invoice", async t => {
         const express = require("express");

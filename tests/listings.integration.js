@@ -97,6 +97,12 @@ test("deleting a listing with order history returns to management with recovery 
             const legacy = await Product.create({owner:seller.id,title:"Legacy cart",price:10,stock:2});
             await require("../models/Cart").collection.insertOne({items:[legacy._id]});
             await assert.rejects(removeListing(legacy.id,seller),/Other records/);
+            const archived = await Product.create({owner:seller.id,title:"Earlier changes",price:10,stock:0,archivedAt:new Date()});
+            await require("../models/StockMovement").create({product:archived.id,reason:"Archived adjustment",change:1});
+            await assert.rejects(removeListing(archived.id,seller),/Other records/);
+            const rows = [legacy,record,archived].map(row=>({_id:row._id}));
+            await require("../services/listings").markUnused(rows);
+            assert.deepEqual(rows.map(row=>row.unused),[false,false,false]);
         });
         await t.test("concurrent archive and checkout serialize without orphan orders",async()=>{
             const outcomes = await Promise.allSettled([

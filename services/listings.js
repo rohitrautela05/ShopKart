@@ -4,6 +4,7 @@ const Order = require("../models/Order");
 const Review = require("../models/Reviews");
 const Wishlist = require("../models/Wishlist");
 const Cart = require("../models/Cart");
+const StockMovement = require("../models/StockMovement");
 const { Seller, User } = require("../models/User");
 
 const { invalidateCategories,notifyChange } = require("./catalog");
@@ -52,9 +53,11 @@ async function markUnused(rows) {
     if (!rows.length) return;
     const ids = rows.map(row=>row._id);
     const linked = await Promise.all([
+        StockMovement.distinct("product",{product:{$in:ids}}),
         Order.distinct("items.product",{"items.product":{$in:ids}}),
         Product.distinct("_id",{_id:{$in:ids}, $or:[{sold:{$gt:0}},{"movements.0":{$exists:true}},{"reviews.0":{$exists:true}}]}),
         Cart.distinct("items.product",{"items.product":{$in:ids}}),
+        Cart.collection.distinct("items",{items:{$in:ids}}),
         Wishlist.distinct("items",{items:{$in:ids}}),
         Notification.distinct("relatedProduct",{relatedProduct:{$in:ids}}),
         Coupon.distinct("eligibleProducts",{eligibleProducts:{$in:ids}})
@@ -78,6 +81,7 @@ async function deleteRecords(id, session, actor) {
         throw new ListingConflict("This listing has order history. Archive it to stop sales and keep invoices and returns available.");
     }
     if (item.sold || item.movements?.length || item.reviews?.length ||
+        await StockMovement.exists({product:item._id}).session(session) ||
         await Cart.collection.findOne({$or:[{"items.product":item._id},{items:item._id}]},{session,projection:{_id:1}}) ||
         await Wishlist.exists({items:id}).session(session) ||
         await Notification.exists({relatedProduct:id}).session(session) ||

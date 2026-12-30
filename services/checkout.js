@@ -1,4 +1,5 @@
 const { transact } = require("./database");
+const { adjustSale } = require("./inventory");
 const mongoose = require("mongoose");
 const Product = require("../models/Product");
 const Cart = require("../models/Cart");
@@ -90,10 +91,8 @@ async function placeOrder({ token, buyerId, isBuyNow, pricing, details, saveAddr
         }
         const cart = !isBuyNow && await Cart.findById(buyer.cart).session(session);
         for (const { product, quantity } of items) {
-            const result = await Product.updateOne({ _id: product._id, archivedAt:null, stock: { $gte: quantity } },
-                { $inc: { stock: -quantity, sold: quantity },
-                  $push: { movements: { $each:[{at:new Date(), reason:"Purchase", change:-quantity}], $slice:-50 } } }, { session });
-            if (!result.matchedCount) throw new CheckoutError(product.title + " has insufficient stock.");
+            const updated = await adjustSale(product._id,quantity,"Purchase",session);
+            if (!updated) throw new CheckoutError(product.title + " has insufficient stock.");
             if (!isBuyNow) {
                 const line = cart?.items.find(i => String(i.product) === String(product._id));
                 if (!line || line.quantity < quantity) throw new CheckoutError("Your cart changed. Review checkout.");

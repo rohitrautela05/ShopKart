@@ -227,3 +227,9 @@ dialog::backdrop,#shade{background:#101a3466;backdrop-filter:blur(3px)}
 #photo-previews>div {display:flex;flex-direction:column;align-items:center;gap:5px;font-size:13px;min-width:0}
 #photo-previews img,.existing-photos img {width:88px;height:88px;border-radius:12px;object-fit:contain}
 #photo-previews button {font-size:13px;min-height:42px;padding:5px 8px}
+
+.movements{margin-top:20px;padding:var(--pad);scroll-margin-top:90px}
+.movements p{color:var(--sub);font-size:14px;margin:8px 0 18px}
+.movements>div{border-top:1px solid var(--line);display:flex;justify-content:space-between;align-items:center;gap:10px;padding:12px 0}
+.movements .pager{padding:14px 0 0}
+.movements .btn{min-height:44px}

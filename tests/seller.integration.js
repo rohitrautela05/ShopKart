@@ -61,6 +61,21 @@ test("seller catalog editing, imports and discounts",async t=>{
             assert.equal((await Product.findById(cap.id)).stock,3);
             assert.equal(await Notification.countDocuments({recipient:seller.id,type:"LOW_STOCK",relatedProduct:cap.id}),1);
         });
+        await t.test("older stock history remains visible only to the seller and admin",async()=>{
+            const movements=Array.from({length:50},(_,i)=>({reason:"Batch "+i,at:new Date(2024,0,i+1),change:1}));
+            const old=await Product.create({owner:seller.id,title:"Original cap",description:"Plain cap",price:125,category:"Clothing",stock:50,movements});
+            const path=base+"/"+old.id;
+            const update=fields({title:old.title,description:old.description,category:old.category,price:old.price,stock:48});
+            assert.equal((await request(path+"?_method=PUT",{...versions(old),...update})).status,302);
+            await request(path+"/archive",{});
+            const history=path+"/edit?page=6";
+            assert.match((await request(history)).html,/Batch 0/);
+            assert.match((await manager(history.replace("seller","admin"))).html,/Batch 0/);
+            assert.equal((await rival(history)).status,302);
+            assert.doesNotMatch((await request(path+"/edit")).html,/Batch 0/);
+            await request(path+"/restore",{});
+            assert.match((await request(history)).html,/Batch 0/);
+        });
         await t.test("imports reject conflicting options and SKUs across the batch, archives and parallel submissions",async()=>{
             const {importRows} = require("../services/catalogEdits");
             const csv = "title,description,price,stock,category,sku,variantGroup,variantLabel\n";

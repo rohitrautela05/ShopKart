@@ -18,14 +18,16 @@ async function editor(req,res,problem) {
     let product;
     if (id && isObjectIdOrHexString(id)) {
         const query = Product.findOne({_id:id,...(!admin && {owner:actor._id})});
+        query.select("+movements");
         if (admin) query.populate("owner","name username");
-        else query.select("+unitCost +movements");
+        else query.select("+unitCost");
         product = await query.lean();
     }
     if (id && (!product || !admin && product.archivedByAdmin)) {
         req.flash("error","This listing is unavailable for editing.");
         return res.redirect(base);
     }
+    const history = product ? await require("../services/stockHistory").historyPage(product,req.query.page) : null;
     const values = {...product};
     if (problem && !(problem.statusCode===409 && problem.field==="form")) {
         for (const [key,value] of Object.entries(req.body?.product || {})) {
@@ -35,7 +37,7 @@ async function editor(req,res,problem) {
     }
     const errors = problem?.errors || (problem ? {[problem.field || "image"]:problem.message} : {});
     return res.status(problem?.statusCode || 200).render(admin?"admin/products/edit":id?"seller/product/edit":"seller/product/new",{
-        currentTab:"products",product,values,errors,availableCategories:[...await listCategories()].filter(Boolean).sort()
+        currentTab:"products",product,history,values,errors,availableCategories:[...await listCategories()].filter(Boolean).sort()
     });
 }
 

@@ -329,3 +329,7 @@
  .help-topics section>i {width:38px;line-height:38px;margin:0}
  .help-topics :is(a,p) {grid-column:1/-1;justify-self:start}
 }
+
+.movements {scroll-margin-top:90px}
+.movements small {display:block}
+.movements .pager {margin:12px 0 0;flex-wrap:wrap}

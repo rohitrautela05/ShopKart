@@ -62,14 +62,6 @@ const base="/api/seller/products";
     </div>
   </form>
   <% if(edit){ %>
-    <section class="surface panel movements">
-      <h2>Stock history</h2>
-      <p class="work-caption">Last 50 recorded changes · <%= product.stock %> units now</p>
-      <% for(const movement of [...(product.movements || [])].reverse()){ %>
-        <div><span><%= movement.reason %><small><%= movement.at?.toLocaleString('en-IN',{dateStyle:'medium',timeStyle:'short',timeZone:'Asia/Kolkata'}) %> IST</small></span>
-          <strong><%= movement.change>0?'+':'' %><%= movement.change %></strong></div>
-      <% } %>
-      <% if(!product.movements?.length){ %><small>No stock changes recorded yet.</small><% } %>
-    </section>
+    <%- include("../../layouts/stockHistory") %>
   <% } %>
 </main>

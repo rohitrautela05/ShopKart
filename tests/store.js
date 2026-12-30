@@ -102,6 +102,9 @@ async function populate(store) {
         "Sand canvas weekender","Wireless listening set","Vintage crew neck","Travel flask"];
     const categories = ["Travel","Audio","Clothing","Home & living"];
     item.image = [sampleImage(0),sampleImage(3)];
+    item.movements=Array.from({length:12},(_,i)=>({
+        at:new Date(Date.now()-(12-i)*86400000),reason:i===11?"Purchase":"Seller edit",change:i%2?-1:1
+    }));
     await item.save();
     const products = [item];
     for (let i=1; i<names.length; i++) products.push(await Product.create({

@@ -4,6 +4,7 @@ const Activity = require("../models/Activity");
 const {transact} = require("./database");
 const {CatalogError,listing,parseListings,notifyChange,invalidateCategories} = require("./catalog");
 const {withImages} = require("../cloudConfig");
+const {preserveOlder,recentLimit} = require("./stockHistory");
 
 const key = s=>s?.normalize("NFC").toLowerCase();
 const pair = row=>row.variantGroup && row.variantLabel ? JSON.stringify([key(row.variantGroup),key(row.variantLabel)]) : null;
@@ -119,9 +120,12 @@ async function change(actor,id,body,files,pricingOnly=false) {
             } else if (row.discountPercentage!=null) product.discountPercentage=row.discountPercentage;
             for (const name of ["title","price","stock","category","description"]) product[name]=row[name];
             if (images.length) product.image=images;
-            if (before.stock!==product.stock) product.movements=[...(product.movements || []),{
-                at:new Date(),change:product.stock-before.stock,reason:admin?"Admin edit":"Seller edit"
-            }].slice(-50);
+            if (before.stock!==product.stock) {
+                await preserveOlder(product,session);
+                product.movements=[...(product.movements || []),{
+                    at:new Date(),change:product.stock-before.stock,reason:admin?"Admin edit":"Seller edit"
+                }].slice(-recentLimit);
+            }
         }
         await product.save({session});
         if (admin) await Activity.create([{actor:actor._id,summary:"Updated product "+product.title+" ("+id+")"}],{session});

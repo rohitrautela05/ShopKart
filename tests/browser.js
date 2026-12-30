@@ -81,6 +81,10 @@ test("responsive storefront and account workspaces", {timeout: 600000}, async t 
                 }
                 await page.evaluate(() => document.fonts.ready);
                 await audit.collect(key);
+                if (key==="update" || key==="admin-edit") {
+                    assert.equal(await page.locator("#stock-history > div").count(),10);
+                    assert.ok((await page.textContent("#stock-history")).includes("Purchase"));
+                }
                 if (key==="shipments") {
                     assert.ok((await page.textContent(".order-card:last-of-type .mini-list")).includes(item.title));
                 }
@@ -213,6 +217,16 @@ test("responsive storefront and account workspaces", {timeout: 600000}, async t 
                 assert.equal(placed.paymentStatus,"Paid");
                 assert.equal(placed.shippingAddress.address,"12 Test Lane");
                 assert.equal(placed.totalAmount,4380);
+            }
+            if (["seller","admin"].includes(role) && (!checks || checks.includes(role==="seller"?"update":"admin-edit"))) {
+                await page.setViewportSize({width:320,height:812});
+                await page.goto("/api/"+role+"/products/"+item.id+"/edit#stock-history");
+                await page.locator("#stock-history [rel=next]").click();
+                await page.waitForURL("**/edit?page=2#stock-history");
+                assert.ok((await page.locator("#stock-history > div").count())>=2);
+                await page.screenshot({path:output+"/"+role+"-history-320.png"});
+                await page.locator("#stock-history [rel=prev]").click();
+                await page.waitForURL("**/edit?page=1#stock-history");
             }
             if (role==="seller" && (!checks || checks.includes("seller-offer"))) {
                 await page.setViewportSize({width:375,height:812});
