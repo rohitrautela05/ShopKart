@@ -4,7 +4,7 @@
     <div><h1>My orders</h1><p>Track shipments, get invoices and manage returns.</p></div>
     <a class="text-action" href="/api/products">Continue shopping →</a>
   </header>
-  <form method="get" action="/api/user/orders" class="work-filters" role="search">
+  <form method="get" action="/api/user/orders" class="work-filters" role="search" aria-label="My orders">
     <input type="search" name="q" aria-label="Search orders" placeholder="Product or order number" maxlength="80" value="<%= term %>">
     <select name="status" aria-label="Order status"><option value="">All orders</option>
       <% for(const name of filters){ %><option <%= name===status?'selected':'' %>><%= name %></option><% } %>

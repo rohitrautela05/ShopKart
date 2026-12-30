@@ -13,7 +13,7 @@
         <td>@<%= row.username %></td>
         <td><%- include("../partials/badge",{value:row.role}) %></td>
         <td><%= ui.date(row.createdAt) %></td>
-        <td><div class="actions"><a class="btn" href="/api/admin/users/<%= row._id %>/edit">Edit</a><% if(String(row._id)!==String(currUser._id)){ %><%- include("../partials/delete",{url:"/api/admin/users/"+row._id,promptText:"Delete "+row.username+" and their associated records?"}) %><% } %></div></td>
+        <td><div class="actions"><a class="btn" href="/api/admin/users/<%= row._id %>/edit">Edit</a></div></td>
       </tr>
     <% } %>
     </tbody>

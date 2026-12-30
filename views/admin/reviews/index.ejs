@@ -9,7 +9,7 @@
     <tbody>
     <% for(const row of reviews){ %>
       <tr>
-        <td><% if(row.product){ %><a href="/api/products/<%= row.product._id %>"><%= row.product.title %></a><% }else{ %>Product unavailable<% } %></td>
+        <td><% if(row.product){ %><a href="<%= row.product.archivedAt?'/api/admin/products/'+row.product._id+'/edit':'/api/products/'+row.product._id %>"><%= row.product.title %></a><% }else{ %>Product unavailable<% } %></td>
         <td><%= ui.name(row.user) %></td>
         <td><strong class="rating">★ <%= row.rating %></strong></td>
         <td><div class="comment"><%= row.comment %></div></td>

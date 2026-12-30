@@ -8,7 +8,8 @@
     <input name="to" placeholder="New name" aria-label="New category" required maxlength="80">
     <button>Rename or merge</button>
   </form>
-  <% for(const event of recentActivity){ %><p><%= ui.date(event.at) %> · <%= event.actor?.username || "Admin" %> · <%= event.summary %></p><% } %>
+  <% for(const event of recentActivity){ %><p><%= ui.date(event.at) %> · <%= event.actor?.username || "Unavailable" %> · <%= event.summary %></p><% } %>
+  <a class="btn" href="/api/admin/activity">View all activity →</a>
 </details>
 <section class="panel list">
   <%- include("../partials/filters",{placeholder:"Search products",filters:[["status","Active listings",[["archived","Archived"]]],["category","All categories",availableCategories],["stockStatus","All stock levels",[["inStock","More than 5"],["lowStock","Low stock"],["outOfStock","Out of stock"],["needsStock","5 or fewer"]]],["sort","Newest first",[["price_asc","Price ↑"],["price_desc","Price ↓"],["sold","Most sold"],["stock_asc","Stock ↑"],["stock_desc","Stock ↓"]]]]}) %>

@@ -4,12 +4,14 @@ const sections = {
         ["dashboard","Overview","chart-line"],["orders","Orders and returns","box"],
         ["products","Products","tags"],["sellers","Sellers","store"],
         ["users","Users","users"],["reviews","Reviews","star"],
-        ["coupons","Coupons","ticket"],["sales-report","Sales report","chart-column"]
+        ["coupons","Coupons","ticket"],["sales-report","Sales report","chart-column"],
+        ["activity","Activity history","clock-rotate-left"]
     ]],
     seller: ["My store", [
         ["dashboard","Sales overview","chart-line"],["products","My products","tags"],
         ["orders","Store orders","box"],["products/add","Add product","plus"],
-        ["discount","Product discounts","percent"],["analytics/products","Product performance","chart-column"]
+        ["discount","Product discounts","percent"],["coupons","Coupons","ticket"],
+        ["analytics/products","Product performance","chart-column"],["reports","Sales report","file-lines"]
     ]],
     buyer: ["My shopping", [
         ["user/orders","My orders","box"],["wishlist","Wishlist","heart"],
@@ -19,7 +21,7 @@ const sections = {
 const [heading,links] = sections[user.role] || ["Account",[]];
 const base = user.role === "buyer" ? "/api/" : "/api/"+user.role+"/";
 %>
-<div class="account-home">
+<main class="account-home">
     <section class="account-identity">
         <% if(user.image?.url){ %><img src="<%= user.image.url %>" alt=""><% } %>
         <div><small><%= user.role %></small><h1><%= user.name || user.username %></h1><p><%= user.email %></p></div>
@@ -42,4 +44,4 @@ const base = user.role === "buyer" ? "/api/" : "/api/"+user.role+"/";
                 <i aria-hidden="true" class="fa-solid fa-chevron-right"></i></a>
         <% } %>
     </nav>
-</div>
+</main>

@@ -38,12 +38,12 @@ router.get("/profile/edit", isLoggedIn, async (req, res, next) => {
 // PUT /api/user/profile - Update profile (Strictly whitelisted fields only, no role changes)
 router.put("/profile", isLoggedIn, avatar, async (req, res, next) => {
     try {
-        const user = await require("../services/accounts").edit(req.session.user,req.session.user._id,req.body?.user,req.file);
+        const user = await require("../services/accounts").edit(req.session.user,req.session.user._id,req.body?.user,req.file,false,req.body?.revision);
         Object.assign(req.session.user,{name:user.name,email:user.email,...(user.image && {image:user.image})});
         req.flash("success", "Profile updated successfully");
         res.redirect(`/api/user/profile`);
     } catch (err) {
-        req.flash("error",err.code===11000?"That email is already registered.":"Check your details and photo, then try again.");
+        req.flash("error",err.code===11000?"That email is already registered.":err instanceof require("../services/accounts").AccountError?err.message:"Check your details and photo, then try again.");
         res.redirect("/api/user/profile/edit");
     }
 });

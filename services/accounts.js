@@ -26,7 +26,13 @@ async function lockAdmin(actor,session) {
     if (!result.matchedCount) throw new AccountError("Sign in as an administrator to continue.");
 }
 
-async function edit(actor,id,input,file,admin=false) {
+function checkRevision(user,revision) {
+    if (revision!=null && revision!==(user.updatedAt?.toISOString() || "")) {
+        throw new AccountError("This account changed. Check the latest details and try again.");
+    }
+}
+
+async function edit(actor,id,input,file,admin=false,revision) {
     if (!admin && String(actor._id)!==String(id)) throw new AccountError("Choose your own profile.");
     const {value,error} = identity.validate(input);
     if (error) throw new AccountError("Check your name and email address"+(admin?", username and account type":"")+".");
@@ -35,6 +41,7 @@ async function edit(actor,id,input,file,admin=false) {
         if (admin) await lockAdmin(actor._id,session);
         const user = await User.findById(id).session(session);
         if (!user) throw new AccountError("Account unavailable.");
+        checkRevision(user,revision);
         const fields = {name:value.name,email:value.email,updatedAt:new Date()};
         if (admin && value.username) fields.username=value.username;
         if (images.length) fields.image=images[0];
@@ -61,4 +68,4 @@ async function edit(actor,id,input,file,admin=false) {
     }));
 }
 
-module.exports = {AccountError,lockAdmin,edit};
+module.exports = {AccountError,lockAdmin,checkRevision,edit};

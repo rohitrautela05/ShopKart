@@ -63,7 +63,7 @@ test("HTTP errors, forms, authentication and privileges",async t=>{
         });
 
         await t.test("every admin section rejects buyers, sellers and non-admin writes",async()=>{
-            const sections=["dashboard","users","sellers","products","coupons","orders","reviews","sales-report"];
+            const sections=["dashboard","users","sellers","products","coupons","orders","reviews","sales-report","activity"];
             for (const actor of [shopper,merchant]) {
                 for (const url of sections) {
                     const result=await actor("/api/admin/"+url,undefined,api);
@@ -124,6 +124,39 @@ test("HTTP errors, forms, authentication and privileges",async t=>{
                 "user[email]":"newuser@example.com","user[password]":veryLong,"user[role]":"buyer"});
             assert.equal(register.location,"/api/auth/register");
             assert.equal(await User.exists({username:"newuser"}),null);
+        });
+
+        await t.test("admin history, stale edits and unused-account removal preserve dependencies",async()=>{
+            const manage=await client(admin);
+            const {Buyer}=require("../models/User");
+            const Review=require("../models/Reviews");
+            const Activity=require("../models/Activity");
+            const user=await Buyer.create({name:"Member",email:"member@example.test",username:"member",password:db.password});
+            const base="/api/admin/users/"+user.id;
+            const fields={"user[name]":"Revised","user[email]":user.email,revision:user.updatedAt.toISOString()};
+            assert.match((await manage(base+"/edit")).html,/Delete unused account/);
+            await manage(base+"?_method=PUT",fields);
+            const conflict=await manage(base+"?_method=PUT",{...fields,"user[name]":"Stale"});
+            assert.equal(conflict.location,base+"/edit");
+            assert.match((await manage(conflict.location)).html,/account changed/);
+            assert.equal((await User.findById(user.id)).name,"Revised");
+            await manage(base+"?_method=DELETE",{revision:fields.revision});
+            assert.ok(await User.exists({_id:user.id}));
+            const archivedReview=await Review.create({rating:4,comment:"Legacy entry",user:user._id});
+            assert.doesNotMatch((await manage(base+"/edit")).html,/Delete unused account/);
+            await manage(base+"?_method=DELETE",{});
+            assert.ok(await Review.exists({_id:archivedReview._id}));
+            assert.ok(await User.exists({_id:user.id}));
+            const history="/api/admin/activity";
+            await Activity.create({actor:admin._id,summary:"Historic listing adjustment",at:new Date(Date.now()-95*86400000)});
+            assert.match((await manage(history+"?search=Historic")).html,/Historic listing adjustment/);
+            assert.doesNotMatch((await manage(history+"?period=90")).html,/Historic listing adjustment/);
+            assert.match((await manage(history+"?limit=1&page=999&search="+admin.username)).html,/Historic listing adjustment/);
+            assert.match((await manage(history+"?search="+user.id)).html,/Updated account/);
+            assert.equal((await manage("/api/admin/orders?page="+"9".repeat(340))).location,"/api/admin/orders?page=1");
+            assert.match((await manage("/api/admin/orders?returns=approved")).html,/No orders found/);
+            assert.match((await manage("/api/admin/orders?search=%23"+db.order.id)).html,new RegExp(db.order.id));
+            assert.equal((await manage("/api/admin/sellers?approval=approved")).status,200);
         });
 
         await t.test("invalid requests are throttled and cannot choose where to redirect",async()=>{

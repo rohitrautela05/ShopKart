@@ -2,7 +2,7 @@
 <%- include("../partials/title",{title:"Sellers",subtitle:totalSellers+" matching records"}) %>
 
 <section class="panel list">
-  <%- include("../partials/filters",{placeholder:"Name, username or email",filters:[["approval","All sellers",[["pending","Awaiting approval"]]]]}) %>
+  <%- include("../partials/filters",{placeholder:"Name, username or email",filters:[["approval","All sellers",[["pending","Awaiting approval"],["approved","Approved"]]]]}) %>
   <% if(sellers.length){ %>
   <table>
     <thead><tr><th scope="col">Seller</th><th scope="col">Active listings</th><th scope="col">Paid units</th><th scope="col">Inventory value</th><th scope="col">Status</th><th scope="col">Actions</th></tr></thead>

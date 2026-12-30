@@ -52,7 +52,7 @@ const rows = [
             <% if(currUser?.role==="buyer" && p.stock){ %>
               <form action="/api/cart/<%= p._id %>" method="post">
                 <input type="hidden" name="_csrf" value="<%= csrfToken %>"><input type="hidden" name="quantity" value="1">
-                <button class="control" aria-label="Add <%= p.title %> to cart">Add to cart</button>
+                <button class="control" aria-label="Add to cart, <%= p.title %>">Add to cart</button>
               </form>
             <% } %>
           </div>

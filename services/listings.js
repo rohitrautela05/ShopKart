@@ -97,39 +97,44 @@ async function removeListing(id, actor) {
     return product;
 }
 
-async function removeAccount(id,actor) {
+// The same check controls the UI and is repeated inside the deletion transaction.
+async function accountUsage(user,session=null) {
+    const id=user._id;
+    if (user.orders?.length || await Order.exists({buyer:id}).session(session)) {
+        return "Keep this account for its orders, invoices and returns.";
+    }
+    if (user.products?.length || await Product.exists({owner:id}).session(session) ||
+        await Order.exists({"items.seller":id}).session(session)) {
+        return "Keep this seller account for its listings and sales history.";
+    }
+    if (user.addresses?.length || await Review.exists({user:id}).session(session)) {
+        return "This account has saved addresses or reviews.";
+    }
+    if (await Coupon.exists({$or:[{seller:id},{createdBy:id},{"usedBy.user":id}]}).session(session) ||
+        await Activity.exists({actor:id}).session(session)) {
+        return "This account is linked to coupons or audit history.";
+    }
+    if (await Cart.exists({user:id,"items.0":{$exists:true}}).session(session) ||
+        await Wishlist.exists({user:id,"items.0":{$exists:true}}).session(session) ||
+        await Notification.exists({recipient:id}).session(session)) {
+        return "This account has saved items or notifications.";
+    }
+    return null;
+}
+
+async function removeAccount(id,actor,revision) {
     if (!actor || String(actor)===String(id)) throw new ListingConflict("You cannot delete your own administrator account.");
     const files = await transact(async session => {
-        await require("./accounts").lockAdmin(actor,session);
-        const user = await User.findById(id).session(session);
+        const {lockAdmin,checkRevision}=require("./accounts");
+        await lockAdmin(actor,session);
+        const user = await User.findById(id).select("-password -googleId").session(session);
         if (!user) throw new ListingConflict("This account is no longer available.");
-        if (await Order.exists({buyer:id}).session(session)) {
-            throw new ListingConflict("Keep accounts with orders so invoices and returns stay available.");
-        }
+        checkRevision(user,revision);
+        const usage=await accountUsage(user,session);
+        if (usage) throw new ListingConflict(usage);
         const images = [user.image?.filename];
-        if (await Product.exists({owner:id}).session(session) ||
-            await Order.exists({"items.seller":id}).session(session)) {
-            throw new ListingConflict("Keep this seller account for its listings and sales history.");
-        }
-        if (await Coupon.exists({$or:[{seller:id},{"usedBy.user":id}]}).session(session) ||
-            await Activity.exists({actor:id}).session(session)) {
-            throw new ListingConflict("This account is linked to coupons or audit history. Keep it for your records.");
-        }
-        const reviews = await Review.distinct("_id",{user:id}).session(session);
-        if (reviews.length) {
-            const affected = await Product.find({reviews:{$in:reviews}}).session(session);
-            await Review.deleteMany({user:id},{session});
-            for (const product of affected) {
-                const kept = await Review.find({_id:{$in:product.reviews}}).select("rating").session(session);
-                product.reviews = kept.map(r=>r._id);
-                product.reviewCount = kept.length;
-                product.averageRating = kept.length ? +(kept.reduce((sum,r)=>sum+r.rating,0)/kept.length).toFixed(1) : 0;
-                await product.save({session});
-            }
-        }
-        if (user.cart) await Cart.deleteOne({_id:user.cart},{session});
-        if (user.wishlist) await Wishlist.deleteOne({_id:user.wishlist},{session});
-        await Notification.deleteMany({recipient:id},{session});
+        await Cart.deleteMany({user:user._id,"items.0":{$exists:false}},{session});
+        await Wishlist.deleteMany({user:user._id,"items.0":{$exists:false}},{session});
         await User.deleteOne({_id:id},{session});
         await Activity.create([{actor,summary:"Deleted unused "+user.role+" account "+id}],{session});
         return images.filter(Boolean);
@@ -137,4 +142,4 @@ async function removeAccount(id,actor) {
     await require("../cloudConfig").discardImages(files.map(filename=>({filename})));
 }
 
-module.exports = { markUnused, removeListing, removeAccount, setArchived, retainActive, ListingConflict };
+module.exports = { markUnused, removeListing, accountUsage, removeAccount, setArchived, retainActive, ListingConflict };

@@ -43,8 +43,9 @@ strong{font-weight:640}
 .top{background:white;border-bottom:1px solid var(--line);padding:0 clamp(18px,3vw,46px);position:sticky;top:0;z-index:10}
 .crumb{color:var(--sub);font-size:13px}
 .crumb i{font-size:9px;color:#93a1b6;margin:0 4px 0 12px}
+.sr-only{position:absolute;width:1px;height:1px;clip-path:inset(50%);overflow:hidden;white-space:nowrap}
 .profile{color:var(--ink);font-size:13px;border-left:1px solid var(--line);padding-left:18px;margin-left:4px}
-.profile>span+span{max-width:160px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.profile-name{max-width:160px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .avatar,.person img{width:36px;height:36px;border-radius:50%;background:var(--tint);display:inline-grid;place-items:center;flex:none;color:var(--accent);font-weight:680;object-fit:contain}
 .person img,.person i.avatar{border-radius:9px;border:1px solid var(--line);background:#f6f8fc}
 .person>div{min-width:0}
@@ -138,7 +139,7 @@ summary{cursor:pointer;font-weight:620}
 [data-dismiss]{font-size:20px;background:none;border:none;color:inherit}
 .empty{text-align:center;padding:54px 16px;color:var(--sub)}
 .empty i{font-size:27px;margin-bottom:12px}
-.empty h3{margin-bottom:8px}
+.empty h2{margin-bottom:8px}
 dialog{width:min(420px,90vw);border:none;border-radius:18px;padding:26px;color:var(--ink)}
 dialog p{margin:12px 0 24px}
 dialog .actions{justify-content:flex-end}
@@ -176,7 +177,7 @@ dialog::backdrop,#shade{background:#101a3466;backdrop-filter:blur(3px)}
  td .icon{width:40px}
  .comment{max-width:none}
  .filters .search{flex-basis:100%}
- .profile>span+span{display:none}
+ .profile-name{display:none}
  .profile{padding-left:10px}
  .stat strong{font-size:24px}
 }

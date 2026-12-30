@@ -214,8 +214,8 @@ test("checkout on an isolated replica set", async t => {
                 assert.ok(detail.includes("/api/admin/products/"+a._id+"/edit"));
                 assert.doesNotMatch(detail,/Add to comparison|>Recently Viewed<|> Add to Cart|Be the first/);
             });
-            await t.test("render all 14 admin screens", async () => {
-                const screens = ["dashboard","sales-report","products","products/"+a._id+"/edit",
+            await t.test("render all 15 admin screens", async () => {
+                const screens = ["dashboard","activity","sales-report","products","products/"+a._id+"/edit",
                     "orders","orders/"+placed._id,"reviews","coupons","coupons/new","coupons/"+coupon._id+"/edit",
                     "sellers","sellers/"+owner,"users","users/"+buyerId+"/edit"];
                 for (const screen of screens) assert.match(await request("admin/"+screen),/id="workspace"/,screen);

@@ -6,8 +6,8 @@ const src=product.image?.[0]?.url;
 %>
 <article class="product-tile">
   <div class="tile-media">
+    <span class="tile-fallback" aria-hidden="true"><i class="fa-solid fa-box-open"></i>Image unavailable</span>
     <a href="<%= link %>" aria-label="View <%= product.title %>">
-      <span class="tile-fallback" aria-hidden="true"><i class="fa-solid fa-box-open"></i>Image unavailable</span>
       <% if(src){ %><img src="<%= src %>" loading="<%= eager?'eager':'lazy' %>" decoding="async" alt="<%= product.title %>" onerror="this.hidden=true"><% } %>
     </a>
     <% if (!product.stock){ %><span class="sold-out">Sold out</span>
@@ -21,7 +21,7 @@ const src=product.image?.[0]?.url;
   </div>
   <div class="tile-info">
     <div class="tile-meta"><span><%= product.category %></span>
-      <% if(product.averageRating>0){ %><span aria-label="<%= product.averageRating %> out of 5"><b>★</b> <%= product.averageRating.toFixed(1) %></span><% } %>
+      <% if(product.averageRating>0){ %><span><b aria-hidden="true">★</b> <%= product.averageRating.toFixed(1) %><span class="sr-only"> out of 5</span></span><% } %>
     </div>
     <h2><a href="<%= link %>"><%= product.title %></a></h2>
     <div class="tile-price">₹<%= price.toLocaleString('en-IN') %> <% if(sale){ %><del>₹<%= product.price.toLocaleString('en-IN') %></del><% } %></div>

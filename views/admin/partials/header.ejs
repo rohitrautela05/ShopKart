@@ -6,7 +6,8 @@
   <div class="inline">
     <% const unread=typeof unreadNotificationCount==="number"?unreadNotificationCount:0; %>
     <a class="icon" aria-label="Notifications, <%= unread %> unread" href="/api/notifications"><i class="fa-regular fa-bell" aria-hidden="true"></i><% if(unread){ %><b><%= unread>99?'99+':unread %></b><% } %></a>
-    <a class="profile" href="/api/user/profile" aria-label="My profile"><span class="avatar"><%= ui.name(currUser)[0].toUpperCase() %></span>
-      <span><%= ui.name(currUser) %><small>Administrator</small></span></a>
+    <a class="profile" href="/api/user/profile" title="My profile"><span class="avatar" aria-hidden="true"><%= ui.name(currUser)[0].toUpperCase() %></span>
+      <span class="profile-name"><%= ui.name(currUser) %> <small>Administrator</small></span>
+      <span class="sr-only">My profile</span></a>
   </div>
 </header>

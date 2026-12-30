@@ -10,11 +10,23 @@ const { asyncWrapper } = require("../utility/wrapAsync");
 // Helper: Escape special regex characters to prevent ReDoS
 const {sellerUnits, report} = require("../services/adminSales");
 const {couponFilter} = require("../services/coupons");
+const Activity = require("../models/Activity");
+const {paymentLabel}=require("../services/fulfillment");
 
 function escapeRegex(text) {
     if (!text || typeof text !== "string") return "";
     return text.replace(/[-[\]{}()*+?.,\\^$|#\s]/g, "\\$&");
 }
+
+// Reject ambiguous repeated filters and keep skip values within MongoDB's supported range.
+function listWindow(query) {
+    const number=(value,fallback)=>typeof value==="string" && /^\d+$/.test(value) ? Number(value) : fallback;
+    const limit=Math.max(1,Math.min(50,number(query.limit,10)));
+    const page=Math.max(1,Math.min(Math.floor(2147483647/limit),number(query.page,1)));
+    return {page,limit,skip:(page-1)*limit};
+}
+
+const term=value=>typeof value==="string"?value.trim().slice(0,100):"";
 
 // Helper: Build query string while omitting page
 function buildQueryString(queryParams) {
@@ -22,8 +34,8 @@ function buildQueryString(queryParams) {
     delete params.page;
     const searchParams = new URLSearchParams();
     for (const [key, val] of Object.entries(params)) {
-        if (val !== undefined && val !== null && val !== "") {
-            searchParams.set(key, val);
+        if (typeof val==="string" && val && !["_csrf","csrfToken","state","code","password"].includes(key)) {
+            searchParams.set(key,val.slice(0,100));
         }
     }
     const str = searchParams.toString();
@@ -44,13 +56,14 @@ module.exports.renderDashboard = asyncWrapper(async (req, res) => {
         recentOrders,statuses,lowStock,returns,approvals,stock,leaders] = await Promise.all([
         report({rankings:false}), User.countDocuments(), Seller.countDocuments(), Buyer.countDocuments(), Product.countDocuments({archivedAt:null}),
         Coupon.countDocuments(),Coupon.countDocuments(couponFilter("active")),
-        Order.find().sort({createdAt:-1,_id:-1}).limit(6).populate("buyer","name username").lean(),
+        Order.find().select("createdAt buyer orderStatus paymentStatus paymentMethod totalAmount refundTransactionId refundedAt").sort({createdAt:-1,_id:-1}).limit(6).populate("buyer","name username").lean(),
         Order.aggregate([{ $group:{_id:"$orderStatus",count:{$sum:1}} }]),
         Product.countDocuments({archivedAt:null,stock:{$lte:5}}),Order.countDocuments({returnStatus:"Return Requested"}),
         Seller.countDocuments({approvalPending:true}),
         Product.aggregate([{$match:{archivedAt:null}},{$group:{_id:null,total:{$sum:"$stock"}}}]),
         sellerUnits()
     ]);
+    for (const o of recentOrders) o.paymentStatus=paymentLabel(o);
     res.render("admin/dashboard", {currentTab:"dashboard",...sales,totalUsers,totalSellers,totalBuyers,
         totalProducts,totalCoupons,activeCoupons,recentOrders,lowStock,returns,approvals,leaders,
         stocks:stock[0]?.total||0,counts:Object.fromEntries(statuses.map(x=>[x._id,x.count]))});
@@ -61,9 +74,7 @@ module.exports.renderDashboard = asyncWrapper(async (req, res) => {
 // ==========================================
 
 module.exports.renderProducts = asyncWrapper(async (req, res) => {
-    const page = Math.max(1, parseInt(req.query.page, 10) || 1);
-    const limit = Math.min(50, Math.max(1, parseInt(req.query.limit, 10) || 10));
-    const skip = (page - 1) * limit;
+    const {page,limit,skip}=listWindow(req.query);
 
     const filter = {archivedAt:req.query.status==="archived" ? {$ne:null} : null};
     const { search, category, stockStatus, sort } = req.query;
@@ -119,14 +130,14 @@ module.exports.renderProducts = asyncWrapper(async (req, res) => {
     const paginationBase = `/api/admin/products${buildQueryString(req.query)}`;
 
     res.render("admin/products/index.ejs", {
-        recentActivity: await require("../models/Activity").find().sort({at:-1}).limit(20).populate("actor","username").lean(),
+        recentActivity: await Activity.find().sort({at:-1,_id:-1}).limit(6).populate("actor","username").lean(),
         currentTab: "products",
         products: products || [],
         currentPage: page,
         totalPages,
         totalProducts,
         limit,
-        searchQuery: search || "",
+        searchQuery: term(search),
         selectedCategory: category || "all",
         selectedStockStatus: stockStatus || "all",
         selectedSort: sort || "newest",
@@ -140,28 +151,23 @@ module.exports.renderProducts = asyncWrapper(async (req, res) => {
 // ==========================================
 
 module.exports.renderOrders = asyncWrapper(async (req, res) => {
-    const page = Math.max(1, parseInt(req.query.page, 10) || 1);
-    const limit = Math.min(50, Math.max(1, parseInt(req.query.limit, 10) || 10));
-    const skip = (page - 1) * limit;
+    const {page,limit,skip}=listWindow(req.query);
 
     const filter = {};
     const { search, orderStatus, paymentStatus, paymentMethod } = req.query;
 
     // Status Filters
-    if (req.query.returns === "requested") filter.returnStatus = "Return Requested";
-    if (orderStatus && orderStatus !== "all") {
-        filter.orderStatus = orderStatus;
-    }
-    if (paymentStatus && paymentStatus !== "all") {
-        filter.paymentStatus = paymentStatus;
-    }
-    if (paymentMethod && paymentMethod !== "all") {
+    const returns=new Map([["requested","Return Requested"],["approved","Return Approved"],["rejected","Return Rejected"]]);
+    if (returns.has(req.query.returns)) filter.returnStatus=returns.get(req.query.returns);
+    if ([...require("../services/fulfillment").stages,"Cancelled"].includes(orderStatus)) filter.orderStatus=orderStatus;
+    if (Order.schema.path("paymentStatus").enumValues.includes(paymentStatus)) filter.paymentStatus=paymentStatus;
+    if (Order.schema.path("paymentMethod").enumValues.includes(paymentMethod)) {
         filter.paymentMethod = paymentMethod === "COD" ? {$in:["COD","Cash on Delivery"]} : paymentMethod;
     }
 
     // Search by Order ID or buyer details
     if (search && typeof search === "string" && search.trim()) {
-        const trimmed = search.trim();
+        const trimmed = term(search).replace(/^#/,"");
         if (mongoose.Types.ObjectId.isValid(trimmed)) {
             filter._id = trimmed;
         } else {
@@ -185,8 +191,8 @@ module.exports.renderOrders = asyncWrapper(async (req, res) => {
     const [totalOrders, orders] = await Promise.all([
         Order.countDocuments(filter),
         Order.find(filter)
-            .populate("buyer", "name username email")
-            .populate("items.product", "title price image category")
+            .select("buyer shippingAddress.name createdAt orderStatus paymentStatus paymentMethod totalAmount returnStatus refundTransactionId refundedAt")
+            .populate("buyer","name")
             .sort({ createdAt: -1, _id:-1 })
             .skip(skip)
             .limit(limit)
@@ -197,6 +203,7 @@ module.exports.renderOrders = asyncWrapper(async (req, res) => {
     if (page > totalPages) return res.redirect(req.baseUrl + req.path + buildQueryString(req.query) + "page=" + totalPages);
     const paginationBase = `/api/admin/orders${buildQueryString(req.query)}`;
 
+    for (const o of orders) o.paymentStatus=paymentLabel(o);
     res.render("admin/orders/index.ejs", {
         currentTab: "orders",
         orders: orders || [],
@@ -204,7 +211,7 @@ module.exports.renderOrders = asyncWrapper(async (req, res) => {
         totalPages,
         totalOrders,
         limit,
-        searchQuery: search || "",
+        searchQuery: term(search),
         selectedOrderStatus: orderStatus || "all",
         selectedPaymentStatus: paymentStatus || "all",
         selectedPaymentMethod: paymentMethod || "all",
@@ -229,6 +236,7 @@ module.exports.renderOrderDetail = asyncWrapper(async (req, res) => {
         return res.redirect("/api/admin/orders");
     }
 
+    order.paymentStatus=paymentLabel(order);
     res.render("admin/orders/show.ejs", {
         paymentOptions:require("../utility/orderLifecycle").paymentOptions(order),
         currentTab: "orders",
@@ -244,9 +252,7 @@ module.exports.reviewOrderReturn = require("./shipments").decideReturn;
 // ==========================================
 
 module.exports.renderUsers = asyncWrapper(async (req, res) => {
-    const page = Math.max(1, parseInt(req.query.page, 10) || 1);
-    const limit = Math.min(50, Math.max(1, parseInt(req.query.limit, 10) || 10));
-    const skip = (page - 1) * limit;
+    const {page,limit,skip}=listWindow(req.query);
 
     const filter = {};
     const { search, role } = req.query;
@@ -267,8 +273,8 @@ module.exports.renderUsers = asyncWrapper(async (req, res) => {
     const [totalUsers, users] = await Promise.all([
         User.countDocuments(filter),
         User.find(filter)
-            .select("-password")
-            .sort({ createdAt: -1 })
+            .select("name username email createdAt role")
+            .sort({ createdAt: -1, _id:-1 })
             .skip(skip)
             .limit(limit)
             .lean()
@@ -285,7 +291,7 @@ module.exports.renderUsers = asyncWrapper(async (req, res) => {
         totalPages,
         totalUsers,
         limit,
-        searchQuery: search || "",
+        searchQuery: term(search),
         selectedRole: role || "all",
         paginationBase
     });
@@ -298,7 +304,7 @@ module.exports.renderEditUserForm = asyncWrapper(async (req, res) => {
         return res.redirect("/api/admin/users");
     }
 
-    const user = await User.findById(id).select("-password");
+    const user = await User.findById(id).select("-password -googleId");
     if (!user) {
         req.flash("error", "User not found.");
         return res.redirect("/api/admin/users");
@@ -306,6 +312,7 @@ module.exports.renderEditUserForm = asyncWrapper(async (req, res) => {
 
     res.render("admin/users/edit.ejs", {
         currentTab: "users",
+        usage:String(user._id)===String(req.session.user._id)?null:await require("../services/listings").accountUsage(user),
         user
     });
 });
@@ -319,7 +326,7 @@ module.exports.updateUser = asyncWrapper(async (req, res) => {
 
     const {edit,AccountError} = require("../services/accounts");
     try {
-        await edit(req.session.user,id,req.body?.user,req.file,true);
+        await edit(req.session.user,id,req.body?.user,req.file,true,req.body?.revision);
         req.flash("success","Account updated.");
         return res.redirect("/api/admin/users");
     } catch(error) {
@@ -338,13 +345,13 @@ module.exports.deleteUser = asyncWrapper(async (req, res) => {
 
     // Prevent admin from deleting their own currently authenticated account
     if (String(req.session.user._id) === String(id)) {
-        req.flash("error", "Security action blocked: You cannot delete your own active admin account.");
+        req.flash("error", "You cannot delete your own administrator account.");
         return res.redirect("/api/admin/users");
     }
 
     const {removeAccount,ListingConflict} = require("../services/listings");
     try {
-        await removeAccount(id,req.session.user._id);
+        await removeAccount(id,req.session.user._id,req.body?.revision);
         req.flash("success","Unused account removed.");
     } catch (error) {
         if (!(error instanceof ListingConflict) && !(error instanceof require("../services/accounts").AccountError)) throw error;
@@ -358,12 +365,11 @@ module.exports.deleteUser = asyncWrapper(async (req, res) => {
 // ==========================================
 
 module.exports.renderSellers = asyncWrapper(async (req, res) => {
-    const page = Math.max(1, parseInt(req.query.page, 10) || 1);
-    const limit = Math.min(50, Math.max(1, parseInt(req.query.limit, 10) || 10));
-    const skip = (page - 1) * limit;
+    const {page,limit,skip}=listWindow(req.query);
 
     const filter = { role: "seller" };
     if (req.query.approval === "pending") filter.approvalPending = true;
+    if (req.query.approval === "approved") filter.approvalPending = {$ne:true};
     const { search } = req.query;
 
     if (search && typeof search === "string" && search.trim()) {
@@ -422,7 +428,7 @@ module.exports.renderSellers = asyncWrapper(async (req, res) => {
         totalPages,
         totalSellers,
         limit,
-        searchQuery: search || "",
+        searchQuery: term(search),
         paginationBase
     });
 });
@@ -470,9 +476,7 @@ module.exports.renderSellerDetail = asyncWrapper(async (req, res) => {
 // ==========================================
 
 module.exports.renderReviews = asyncWrapper(async (req, res) => {
-    const page = Math.max(1, parseInt(req.query.page, 10) || 1);
-    const limit = Math.min(50, Math.max(1, parseInt(req.query.limit, 10) || 10));
-    const skip = (page - 1) * limit;
+    const {page,limit,skip}=listWindow(req.query);
 
     const filter = {};
     const { search, rating } = req.query;
@@ -499,7 +503,7 @@ module.exports.renderReviews = asyncWrapper(async (req, res) => {
     // Find products containing these reviews to show associated product
     const reviewIds = reviews.map(r => r._id);
     const productsWithReviews = await Product.find({ reviews: { $in: reviewIds } })
-        .select("_id title image price reviews")
+        .select("_id title archivedAt reviews")
         .lean();
 
     const productMap = new Map();
@@ -527,7 +531,7 @@ module.exports.renderReviews = asyncWrapper(async (req, res) => {
         totalPages,
         totalReviews,
         limit,
-        searchQuery: search || "",
+        searchQuery: term(search),
         selectedRating: rating || "all",
         paginationBase
     });
@@ -551,4 +555,26 @@ module.exports.deleteReview = asyncWrapper(async (req, res) => {
 
 module.exports.renderSalesReport = asyncWrapper(async (req,res) => {
     res.render("admin/salesReport", { currentTab:"sales", ...await report() });
+});
+
+module.exports.renderActivity=asyncWrapper(async(req,res)=>{
+    const searchQuery=term(req.query.search);
+    const filter={};
+    if (searchQuery) {
+        const pattern=new RegExp(escapeRegex(searchQuery),"i");
+        const ids=await User.distinct("_id",{$or:[{name:pattern},{username:pattern}]});
+        filter.$or=[{summary:pattern},{actor:{$in:ids}}];
+    }
+    if (["7","30","90"].includes(req.query.period)) {
+        filter.at={$gte:new Date(Date.now()-Number(req.query.period)*86400000)};
+    }
+    const {limit}=listWindow(req.query);
+    const total=await Activity.countDocuments(filter);
+    const {page,pages}=require("../utility/pagination")(req.query,total,limit);
+    const events=await Activity.find(filter).populate("actor","username name").sort({at:-1,_id:-1})
+        .skip((page-1)*limit).limit(limit).lean();
+    return res.render("admin/activity",{
+        currentTab:"activity",searchQuery,limit,currentPage:page,totalPages:pages,events,total,
+        paginationBase:"/api/admin/activity"+buildQueryString(req.query)
+    });
 });

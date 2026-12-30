@@ -3,18 +3,19 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const { chromium } = require("playwright-core");
 const { store, populate } = require("./store");
+const scan=require("./accessibility");
 
 const widths = [320, 375, 430, 768, 1024, 1440];
 const output = "test-results";
 const checks = process.env.SHOPKART_PAGES?.split(",").filter(Boolean);
-const capture = new Set(["store","detail","login","cart","checkout","orders","profile","inventory","seller","admin","admin-products","inbox","missing","support","report","performance","shipments","admin-seller","admin-order","receipt","compare","wishlist"]);
+const capture = new Set(["store","detail","login","cart","checkout","orders","profile","inventory","seller","admin","admin-products","inbox","missing","support","report","performance","shipments","admin-seller","activity","admin-order","receipt","compare","wishlist"]);
 
-test("responsive storefront and account workspaces", {timeout: 300000}, async t => {
+test("responsive storefront and account workspaces", {timeout: 600000}, async t => {
     const db = await store(t);
     let browser;
     try {
         const { item, order, seller, buyer, admin, origin } = db;
-        const { products, coupon } = await populate(db);
+        const { products, coupon, pending } = await populate(db);
         const pages = {
             guest: {
                 store:"products", login:"auth/login", register:"auth/register", categories:"products/categories",
@@ -37,7 +38,7 @@ test("responsive storefront and account workspaces", {timeout: 300000}, async t 
                 "admin-orders":"admin/orders", "admin-order":"admin/orders/"+order.id, "admin-sales":"admin/sales-report",
                 users:"admin/users", "admin-user":"admin/users/"+buyer.id+"/edit", sellers:"admin/sellers",
                 "admin-seller":"admin/sellers/"+seller.id, coupons:"admin/coupons", coupon:"admin/coupons/"+coupon.id+"/edit",
-                "new-coupon":"admin/coupons/new", reviews:"admin/reviews"
+                "new-coupon":"admin/coupons/new", reviews:"admin/reviews", activity:"admin/activity"
             }
         };
         fs.mkdirSync(output, {recursive:true});
@@ -45,7 +46,7 @@ test("responsive storefront and account workspaces", {timeout: 300000}, async t 
             channel:process.env.BROWSER_CHANNEL || (process.platform === "win32" ? "msedge" : "chrome"),
             chromiumSandbox:true, headless:true
         });
-        const failures = [], issues = [];
+        const failures = [], issues = [], accessibility=[];
         let count = 0, links = 0, forms = 0;
         for (const [role, routes] of Object.entries(pages)) {
             const selected = Object.entries(routes).filter(([key]) => !checks || checks.includes(key));
@@ -104,6 +105,10 @@ test("responsive storefront and account workspaces", {timeout: 300000}, async t 
                         const duplicateIds = [...document.querySelectorAll("[id]")].filter(e=>e.id && e!==document.getElementById(e.id)).map(e=>e.id);
                         return {overflow, outside, unlabeled, duplicateIds, missingTokens};
                     });
+                    if (width===320 || width===1440) {
+                        accessibility.push(await scan(page,key,width));
+                        fs.writeFileSync(output+"/accessibility.json",JSON.stringify(accessibility,null,2));
+                    }
                     count++;
                     if (result.overflow>1) failures.push(key+" "+width+"px spills "+result.overflow+"px "+result.outside.join(", "));
                     if (result.unlabeled.length || result.duplicateIds.length || result.missingTokens.length) issues.push({key,width,...result});
@@ -134,6 +139,15 @@ test("responsive storefront and account workspaces", {timeout: 300000}, async t 
                 await page.keyboard.press("Enter");
                 await page.waitForURL(/q=headphones/);
                 assert.equal(await page.locator(".product-grid .product-tile").count(),1);
+            }
+            if (role==="buyer" && (!checks || checks.includes("edit"))) {
+                await page.setViewportSize({width:375,height:812});
+                await page.goto("/api/user/profile/edit");
+                await page.getByLabel("Full name").fill("Mira Sharma");
+                await page.getByRole("button",{name:"Save changes"}).click();
+                await page.waitForURL("**/api/user/profile");
+                assert.equal(await page.textContent(".account-identity h1"),"Mira Sharma");
+                await page.getByText("Profile updated successfully").waitFor();
             }
             if (role==="buyer" && (!checks || checks.includes("inbox"))) {
                 await page.setViewportSize({width:320,height:740});
@@ -234,6 +248,29 @@ test("responsive storefront and account workspaces", {timeout: 300000}, async t 
                 await confirm.click();
                 await action("archive").waitFor();
             }
+            if (role==="admin" && (!checks || checks.includes("activity"))) {
+                await page.setViewportSize({width:375,height:812});
+                await page.goto("/api/admin/orders/"+pending.id);
+                await page.selectOption('[name=orderStatus]',"Packed");
+                const submit=page.getByRole("button",{name:"Update order"});
+                await submit.click();
+                await page.locator("#confirm button[value=cancel]").click();
+                const Order=require("../models/Order");
+                assert.equal((await Order.findById(pending.id)).orderStatus,"Placed");
+                await submit.click();
+                await page.locator("#confirm button[value=confirm]").click();
+                await page.getByText("Order updated.",{exact:false}).waitFor();
+                assert.equal((await Order.findById(pending.id)).orderStatus,"Packed");
+                await page.goto("/api/admin/activity");
+                await page.fill('input[name=search]',pending.id);
+                await page.selectOption('[name=period]',"7");
+                await page.getByRole("button",{name:"Apply"}).click();
+                await page.waitForURL(/period=7/);
+                await page.locator("tbody tr",{hasText:"updated to Packed"}).waitFor();
+                assert.equal(await page.locator("tbody tr").count(),1);
+                await audit.collect("filtered activity");
+                await page.screenshot({path:output+"/activity-375.png"});
+            }
             if (!checks && role === "admin") {
                 await page.setViewportSize({width:375,height:750});
                 await page.click("#open-nav");
@@ -248,9 +285,12 @@ test("responsive storefront and account workspaces", {timeout: 300000}, async t 
         }
         fs.writeFileSync(output+"/layout.json", JSON.stringify({count,links,forms,failures,issues},null,2));
         console.log(count+" layouts, "+links+" local links, "+forms+" form targets, "+issues.length+" with control labels or duplicate IDs to inspect.");
+        const violations=accessibility.flatMap(r=>r.violations.map(v=>r.key+" "+r.width+" "+v.id));
+        console.log(accessibility.length+" accessibility scans, "+violations.length+" violations. See test-results/accessibility.json for manual review.");
         assert.ok(count>0);
         assert.equal(failures.length,0,failures.join("\n"));
         assert.equal(issues.length,0,JSON.stringify(issues.slice(0,2)));
+        assert.equal(violations.length,0,violations.slice(0,12).join("\n"));
     } finally {
         await browser?.close();
         await db.stop();

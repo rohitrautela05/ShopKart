@@ -1,10 +1,10 @@
 <% layout("admin/partials/shell") %>
 <%- include("partials/title",{title:"Store overview",subtitle:"All-time performance and today’s priorities",target:"/api/admin/sales-report",symbol:"chart-line",actionLabel:"Sales report"}) %>
 <%- include("partials/metrics",{cards:[
-    ["Paid sales",ui.money(totalRevenue),"indian-rupee-sign",paidOrders+" paid orders"],
+    ["Paid sales",ui.money(totalRevenue),"indian-rupee-sign",paidOrders+(paidOrders===1?" paid order":" paid orders")],
     ["Orders",totalOrders,"bag-shopping",(counts.Placed || 0)+" awaiting packing"],
     ["Products",totalProducts,"cube",stocks+" units in stock"],
-    ["Users",totalUsers,"user-group",totalBuyers+" buyers · "+totalSellers+" sellers"]
+    ["Users",totalUsers,"user-group",totalBuyers+(totalBuyers===1?" buyer":" buyers")+" · "+totalSellers+(totalSellers===1?" seller":" sellers")]
 ]}) %>
 <div class="split">
   <%- include("partials/chart") %>

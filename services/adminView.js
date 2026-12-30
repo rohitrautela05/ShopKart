@@ -6,7 +6,8 @@ const sections = [
     ["coupons","Coupons","ticket","coupons"],
     ["users","Users","user-group","users"],
     ["sellers","Sellers","store","sellers"],
-    ["reviews","Reviews","star","reviews"]
+    ["reviews","Reviews","star","reviews"],
+    ["activity","Activity","clock-rotate-left","activity"]
 ];
 const money = new Intl.NumberFormat("en-IN",{style:"currency",currency:"INR",minimumFractionDigits:0,maximumFractionDigits:2});
 const date = new Intl.DateTimeFormat("en-GB",{day:"numeric",month:"short",year:"numeric",timeZone:"Asia/Kolkata"});

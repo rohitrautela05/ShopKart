@@ -1,0 +1,22 @@
+<% layout("admin/partials/shell")
+const clock=new Intl.DateTimeFormat("en-IN",{hour:"numeric",minute:"numeric",timeZone:"Asia/Kolkata"});
+%>
+<%- include("partials/title",{title:"Store activity",subtitle:total+" matching "+(total===1?"event":"events")+" · Times in IST"}) %>
+<section class="panel list">
+  <%- include("partials/filters",{placeholder:"Action, account or record ID",filters:[["period","All dates",["7","30","90"].map(days=>[days,"Last "+days+" days"])]]}) %>
+  <% if(events.length){ %>
+    <table>
+      <thead><tr><th scope="col">Date</th><th scope="col">Account</th><th scope="col">Action</th></tr></thead>
+      <tbody>
+        <% for(const e of events){ %>
+          <tr>
+            <td><%= ui.date(e.at) %><small><%= e.at?clock.format(e.at):"" %></small></td>
+            <td><% if(e.actor){ %><a href="/api/admin/users/<%= e.actor._id %>/edit">@<%= e.actor.username %></a><% }else{ %>Unavailable<% } %></td>
+            <td><%= e.summary %></td>
+          </tr>
+        <% } %>
+      </tbody>
+    </table>
+  <% }else{ %><%- include("partials/empty") %><% } %>
+  <%- include("partials/pagination",{total}) %>
+</section>

@@ -42,7 +42,7 @@ router.post("/sellers/:id/approve", async (req,res) => {
 router.post("/categories/rename", async (req,res) => {
     const name = value=>typeof value==="string" ? value.trim() : "";
     const from=name(req.body?.from),to=name(req.body?.to);
-    if (!from || !to || from===to || to.toLowerCase()==="all" || to.length>80) {
+    if (!from || from.length>80 || !to || from===to || to.toLowerCase()==="all" || to.length>80) {
         req.flash("error","Enter two different, specific category names of up to 80 characters.");
         return res.redirect("/api/admin/products");
     }
@@ -76,6 +76,7 @@ router.post("/categories/rename", async (req,res) => {
 // recentOrders
 router.get("/", controllers.redirectToDashboard);
 router.get("/dashboard", controllers.renderDashboard);
+router.get("/activity",controllers.renderActivity);
 
 // --- 2. Product Management Routes ---
 router.get("/products", controllers.renderProducts);

@@ -2,6 +2,7 @@
 <%- include("../partials/title",{title:"Edit user",subtitle:"Joined "+ui.date(user.createdAt)}) %>
 <form data-confirm="Save these account details and permissions?" method="post" enctype="multipart/form-data" class="panel editor" action="/api/admin/users/<%= user._id %>?_method=PUT">
   <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+  <input type="hidden" name="revision" value="<%= user.updatedAt?.toISOString() || '' %>">
   <%- include("../partials/person",{person:user}) %>
   <div class="fields">
     <label>Full name<input name="user[name]" required value="<%= user.name %>"></label>
@@ -12,3 +13,17 @@
   </div>
   <%- include("../partials/save",{label:"Save account"}) %>
 </form>
+<% if (String(user._id)!==String(currUser._id)) { %>
+<section class="panel editor">
+  <h2>Account removal</h2>
+  <% if(usage){ %><p><%= usage %> Removal is unavailable.</p>
+  <% }else{ %>
+    <p>This account has no linked store history. Deletion also removes its profile photo.</p>
+    <form method="post" action="/api/admin/users/<%= user._id %>?_method=DELETE" data-confirm="Permanently delete the unused account @<%= user.username %>? This cannot be undone.">
+      <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+      <input type="hidden" name="revision" value="<%= user.updatedAt?.toISOString() || '' %>">
+      <button class="danger">Delete unused account</button>
+    </form>
+  <% } %>
+</section>
+<% } %>
