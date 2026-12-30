@@ -4,7 +4,7 @@
   },
   "name": "shopkart",
   "version": "1.0.0",
-  "description": "This is  a e-commerce website we will be building",
+  "description": "Multi-seller storefront with buyer, seller and administrator workspaces and simulated checkout",
   "main": "app.js",
   "scripts": {
     "start": "node server.js",

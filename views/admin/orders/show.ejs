@@ -1,4 +1,4 @@
-<% layout("admin/partials/shell")
+<% layout("admin/partials/shell"); block("pageTitle","Order "+ui.id(order._id))
 const address=order.shippingAddress||{};
 const stages=["Placed","Packed","Shipped","Delivered"];
 const furthest=Math.max(stages.indexOf(order.orderStatus),...order.items.map(i=>stages.indexOf(i.fulfillment)));

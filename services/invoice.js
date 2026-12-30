@@ -6,7 +6,7 @@ module.exports = function invoice(order) {
     doc.fontSize(22).fillColor("#103e35").text("ShopKart");
     doc.fontSize(16).fillColor("#111827").text("Order invoice  /  Demo store");
     doc.moveDown().fontSize(10).text("Order " + order._id)
-        .text(new Date(order.createdAt).toLocaleDateString("en-IN") + "   |   " + require("./fulfillment").paymentLabel(order) + "   |   " + order.orderStatus);
+        .text(new Date(order.createdAt).toLocaleDateString("en-IN",{timeZone:"Asia/Kolkata"}) + "   |   " + require("./fulfillment").paymentLabel(order) + "   |   " + order.orderStatus);
     doc.text("Payment method    "+order.paymentMethod);
     if (order.returnStatus && order.returnStatus!=="None") doc.text(order.returnStatus);
     const address = order.shippingAddress || {};

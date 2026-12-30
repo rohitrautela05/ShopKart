@@ -1,4 +1,4 @@
-<% layout("./boilerplate/boilerplate.ejs")
+<% layout("./boilerplate/boilerplate.ejs"); block("pageTitle","Checkout")
 const money = n => "₹"+n.toLocaleString("en-IN",{maximumFractionDigits:2});
 const selected = savedAddresses.length>0;
 const context=JSON.stringify([isBuyNow,items.map(i=>[i.productId,i.quantity,i.effectivePrice,i.title,i.product.variantLabel]),

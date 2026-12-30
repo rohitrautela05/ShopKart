@@ -1,4 +1,4 @@
-<% layout("./boilerplate/boilerplate.ejs")
+<% layout("./boilerplate/boilerplate.ejs"); block("pageTitle","Shopping cart")
 const lines = buyer.cart?.items || [];
 const blocked = lines.some(i => !i.product || i.product.archivedAt || i.quantity > Math.min(10,i.product.stock));
 const money = amount => "₹" + amount.toLocaleString("en-IN", {maximumFractionDigits:2});

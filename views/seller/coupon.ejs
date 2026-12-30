@@ -1,4 +1,4 @@
-<% layout("./boilerplate/boilerplate.ejs") %>
+<% layout("./boilerplate/boilerplate.ejs"); block("pageTitle",c._id?"Edit coupon":"New coupon") %>
 <main class="workspace orders">
   <header class="work-heading"><div><h1><%= c._id?"Edit coupon":"New coupon" %></h1><p>Dates and times use India Standard Time (UTC+05:30).</p></div>
     <a class="text-action" href="/api/seller/coupons">← Coupons</a></header>

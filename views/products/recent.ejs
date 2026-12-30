@@ -1,4 +1,4 @@
-<% layout("./boilerplate/boilerplate.ejs") %>
+<% layout("./boilerplate/boilerplate.ejs"); block("pageTitle","Recently viewed") %>
 <main class="catalog">
   <header class="work-heading"><h1>Recently viewed</h1><a href="/api/products" class="text-action">Browse products →</a></header>
   <% if(!products.length){ %>

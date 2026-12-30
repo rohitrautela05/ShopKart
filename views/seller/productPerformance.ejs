@@ -1,4 +1,4 @@
-<% layout("./boilerplate/boilerplate.ejs")
+<% layout("./boilerplate/boilerplate.ejs"); block("pageTitle","Product performance")
 const money=n=>n==null?"Unavailable":"₹"+n.toLocaleString("en-IN",{maximumFractionDigits:2});
 %>
 <main class="seller-overview">

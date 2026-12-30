@@ -1,4 +1,4 @@
-<% layout("./boilerplate/boilerplate.ejs")
+<% layout("./boilerplate/boilerplate.ejs"); block("pageTitle",product.title)
 const buyer = currUser?.role==="buyer", admin = currUser?.role==="admin";
 const owner = currUser?.role==="seller" && String(product.owner?._id)===String(currUser._id);
 const shopping = !currUser || buyer;
@@ -119,9 +119,9 @@ const login = "/api/auth/login?product="+product._id;
       <article>
         <div class="work-heading">
           <p><strong><%= review.user?.name || review.user?.username || "Shopper" %></strong>
-            <small><%= review.createdAt?.toLocaleDateString("en-IN",{day:"numeric",month:"short",year:"numeric"}) %></small>
+            <small><%= review.createdAt?.toLocaleDateString("en-IN",{day:"numeric",month:"short",year:"numeric",timeZone:"Asia/Kolkata"}) %></small>
           </p>
-          <span class="product-rating" aria-label="<%= review.rating %> out of 5"><span>★</span> <%= review.rating %>/5</span>
+          <span class="product-rating"><span aria-hidden="true">★</span> <%= review.rating %>/5</span>
         </div>
         <p><%= review.comment %></p>
         <% if(admin || owner || (buyer && String(currUser._id)===String(review.user?._id))){ %>

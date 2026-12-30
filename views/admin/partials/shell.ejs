@@ -5,7 +5,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="csrf-token" content="<%= csrfToken %>">
-  <title><%= section[1] %> · ShopKart Admin</title>
+  <title><%= block("pageTitle").toString() || section[1] %> · ShopKart Admin</title>
   <link rel="stylesheet" href="/icons/css/all.min.css">
   <link rel="stylesheet" href="/css/admin.css">
   <script defer src="/js/admin.js"></script>

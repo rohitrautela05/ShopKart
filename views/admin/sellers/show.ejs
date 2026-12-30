@@ -1,4 +1,4 @@
-<% layout("admin/partials/shell") %>
+<% layout("admin/partials/shell"); block("pageTitle","Seller details") %>
 <%- include("../partials/title",{title:seller.name,subtitle:seller.email+" · Joined "+ui.date(seller.createdAt),target:"/api/admin/users/"+seller._id+"/edit",symbol:"pen",actionLabel:"Edit account"}) %>
 <% if(seller.approvalPending){ %>
 <form class="notice" data-confirm="Approve this seller to publish listings?" method="post" action="/api/admin/sellers/<%= seller._id %>/approve">

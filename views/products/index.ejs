@@ -1,4 +1,4 @@
-<% layout("./boilerplate/boilerplate.ejs") -%>
+<% layout("./boilerplate/boilerplate.ejs"); block("pageTitle",currentFilters.q ? "Results for “"+currentFilters.q+"”" : currentFilters.category && currentFilters.category!=="all" ? currentFilters.category : "All products") -%>
 <%
 const f = currentFilters;
 const buyer = currUser?.role === "buyer";

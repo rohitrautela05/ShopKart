@@ -1,4 +1,4 @@
-<% layout("./boilerplate/boilerplate.ejs")
+<% layout("./boilerplate/boilerplate.ejs"); block("pageTitle","Notifications")
 const link=changes=>"?"+new URLSearchParams({filter,topic,...changes});
 const time=new Intl.DateTimeFormat("en-IN",{day:"numeric",month:"short",year:"numeric",hour:"numeric",minute:"2-digit",timeZone:"Asia/Kolkata"});
 const stockName=currUser.role==="buyer"?"Wishlist":"Inventory";

@@ -90,6 +90,9 @@ test("responsive storefront and account workspaces", {timeout: 600000}, async t 
                     failures.push(key+" unexpected response: "+response.status()+" "+new URL(page.url()).pathname);
                     continue;
                 }
+                assert.match(await page.title(),/\S+.* · ShopKart(?: Admin)?$/,key+" needs a page title");
+                if (key==="detail") assert.equal(await page.title(),item.title+" · ShopKart");
+                if (key==="login") assert.equal(await page.title(),"Sign in · ShopKart");
                 await page.evaluate(() => document.fonts.ready);
                 await audit.collect(key);
                 if (key==="update" || key==="admin-edit") {
@@ -154,6 +157,20 @@ test("responsive storefront and account workspaces", {timeout: 600000}, async t 
                 await page.keyboard.press("Enter");
                 await page.waitForURL(/q=headphones/);
                 assert.equal(await page.locator(".product-grid .product-tile").count(),1);
+            }
+            if (role==="guest" && (!checks || checks.includes("login"))) {
+                await require("./googleBrowser")(t,page,origin,stateCheck);
+            }
+            if (role==="buyer" && (!checks || checks.includes("product"))) {
+                await page.setViewportSize({width:375,height:812});
+                await page.goto("/api/products/"+item.id+"#reviews");
+                await page.selectOption('[name="review[rating]"]',"5");
+                await page.fill('[name="review[comment]"]',"The inside pocket keeps my keys in reach.");
+                await page.getByRole("button",{name:"Post review"}).click();
+                await page.getByText("Thanks for reviewing this product.").waitFor();
+                await page.locator("#reviews article",{hasText:"inside pocket"}).waitFor();
+                await audit.collect("product review");
+                await stateCheck(page,"posted-review",375);
             }
             if (role==="buyer" && (!checks || checks.includes("edit"))) {
                 await page.setViewportSize({width:375,height:812});

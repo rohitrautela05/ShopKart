@@ -1,4 +1,4 @@
-<% layout("./boilerplate/boilerplate.ejs")
+<% layout("./boilerplate/boilerplate.ejs"); block("pageTitle","Help and support")
 const role=currUser?.role;
 const staff=role==="seller" || role==="admin";
 const account=currUser?"/api/user/profile":"/api/auth/login";

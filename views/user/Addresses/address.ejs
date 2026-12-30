@@ -1,4 +1,4 @@
-<% layout("./boilerplate/boilerplate.ejs") %>
+<% layout("./boilerplate/boilerplate.ejs"); block("pageTitle",editId?"Edit address":"Delivery addresses") %>
 <main class="workspace">
   <header class="work-heading"><h1>Delivery addresses</h1><a class="text-action" href="/api/user/profile">Back to profile</a></header>
   <div class="address-layout">
