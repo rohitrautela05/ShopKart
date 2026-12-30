@@ -2,16 +2,20 @@
 
 Workspace `D:\Codes\ShopKart-main` · branch `shopkart-polish` · base `31c3ec0c717c2a56a1d8a37f247b626d21aa1472` (verified local HEAD and remote main). Use `git rev-parse HEAD` for the latest checkpoint and `git diff --name-only 31c3ec0..HEAD` for its full tracked file list. Main stays untouched.
 
+## Review handoff
+
+The ten requested phases are complete for local review. The last code commit is `d374bea98e314f34b3f60b2c3e6b214dbf694ea1`. Only setup guidance, architecture notes, this log, safe environment placeholders and synthetic captures follow it. The [setup guide](README.md) covers the isolated preview, [gallery](docs/SCREENSHOTS.md) and [system design](SYSTEM_DESIGN.md). Older “Next” notes below record the state at that checkpoint. The final entry supersedes them.
+
+- **Local verification** passed 15 unit and 66 integration checks, plus the Edge browser suite on 51 pages at 320, 375, 430, 768, 1024 and 1440 pixels. The suite checked 186 local links, 131 form destinations and 112 automated accessibility scans, including additional interaction states.
+- **Manual verification** remains for live Google OAuth and Cloudinary with authorized test credentials, and physical devices and assistive technology. All payments and refunds are simulations. No store data, main-branch changes, deployment, external messages or scheduled keep-alive were involved.
+- **Confirm the release** with `git rev-parse HEAD`, `git ls-remote origin refs/heads/shopkart-polish refs/heads/main`, `git status -sb` and the branch’s ShopKart checks in GitHub Actions.
+
 ## 2026-12-24 UTC · baseline
 
 - Read project documentation, application, routes, controllers, data models, middleware, services, views, styles, scripts and tests. No project AGENTS.md. Existing CI runs checks only.
 - Node 22.18.0, npm 10.9.3, MongoDB 8.2 in the local Server bin directory. Prepended it to PATH in test shells. Ran `npm test` (9/9) and `npm run test:integration` (20/20) before changes. Temporary replica sets only. No store database access.
 - Verified headless Edge 159 launches with a temporary profile outside the restricted shell. Added Playwright Core for development checks. Local OAuth credentials unavailable. Keep Google exchange mocked, and all payments simulated.
 - Next: capture the listing conflict and responsive baseline, then improve the shared UI and buyer, seller and admin flows. Add archive/restore, coupon eligibility, notification and validation coverage. Rerun regression suites, document and push only this branch.
-
-## Continuation
-
-Continue in the same ShopKart workspace and chat. Read this log, the attached task and the current branch status. Resume the outstanding work below the latest checkpoint without redoing verified changes. Use only isolated synthetic fixtures. Do not push to main, deploy, or touch the store database.
 
 
 ## 2026-12-24 22:21 UTC · test harness
@@ -127,3 +131,9 @@ Continue in the same ShopKart workspace and chat. Read this log, the attached ta
 
 - Verified remote GitHub checks at `fa7f71c0075642d3d34afad86f9bd118d2e6b6e0`. Reviewed controllers/product.js against the original 409 report and extended tests/listings.integration.js. Both seller and admin product actions now distinguish JSON requests from form posts. A JSON conflict includes an explanation and a management link. Browser forms continue to return to management with a one-time message. Added invalid ID, unauthorized, missing record, conflict and successful restore cases.
 - Targeted listing and security integration passed (18/18). Rebuilt Tailwind with no generated change. Unit checks passed (15/15) and full integration passed (66/66 with zero skipped). Checked the full diff against the main base for whitespace and sensitive file paths. Next: complete the repeat browser run and publish the documentation checkpoint.
+
+## 2026-12-30 13:54 UTC · documentation and review package
+
+- Verified the final code at `d374bea98e314f34b3f60b2c3e6b214dbf694ea1`. Edge completed the full run again (306/306 layouts, 186 local links, 131 form targets, zero browser failures or missing labels, zero violations in 112 scans). Tested phone menus and focus, mock and password sign-in, posting a review, profile and inbox actions, stale checkout in two tabs, declined and approved payments, coupon preview, seller offers, archive and restore, history pagination, admin confirmation and audit lookup, delivery, return, refund and PDF download.
+- Updated README.md, .env.example and this work log. Added SYSTEM_DESIGN.md with request, checkout and order diagrams, docs/SCREENSHOTS.md and 12 synthetic PNGs in docs/screenshots. Checked relative links, npm commands and Markdown fences. No service credentials were used. A live sign-in and upload, real device review and non-Latin invoice typography are outside the automated evidence. Previously discarded stock changes cannot be recovered.
+- **Continuation if interrupted** — Continue this same ShopKart chat at `D:\Codes\ShopKart-main` on `shopkart-polish`. Compare local HEAD to the remote branch and verify the final documentation commit and its GitHub checks. Resolve any outstanding failure using the isolated tests, preserve the verified code, push only this branch and give the user the final commit, commands, evidence and pending manual checks. If those checks are complete, no implementation work remains. Keep main, the live database and external services untouched.

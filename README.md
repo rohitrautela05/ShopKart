@@ -1,90 +1,104 @@
 # ShopKart
 
-ShopKart is a full-stack e-commerce web application built with Node.js, Express, MongoDB (Mongoose), and EJS.
+ShopKart is a multi-seller store built with Node.js, Express, EJS, Tailwind CSS and MongoDB. Guests can browse without an account. Buyers can use a password or Google, check out with simulated payments, track shipments and manage returns. Sellers manage their own catalog and reports. Administrators review store activity, approvals and returns.
 
-## Google sign-in
+![ShopKart storefront with search, category filters and product cards](docs/screenshots/store-1440.png)
 
-Username and password sign-in remains available with or without Google.
+[Screen gallery](docs/SCREENSHOTS.md) · [System design](SYSTEM_DESIGN.md) · [Work and verification log](PROGRESS.md)
 
-1. Create a Web application OAuth client in [Google Cloud](https://console.cloud.google.com/auth/clients). Configure the consent screen and add test users if required.
-2. Register `http://localhost:8080/api/auth/google/callback` for development. For production, register the exact public HTTPS address ending in `/api/auth/google/callback`.
-3. Set `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` and `GOOGLE_REDIRECT_URI` in the server environment or local ignored `.env`. Match the redirect URI to the environment. Restart ShopKart. Keep secrets out of Git.
+## Try a temporary store
 
-New Google users get buyer accounts. For a seller account, register with a password first. Existing users sign in with their password, open Profile and choose **Link Google** with the same verified email. Future sign-ins use Google's stable account ID. Accounts are never merged by email alone.
+For a local walkthrough, install Node.js 22 with npm and MongoDB Community Server 8.x. The `mongod` executable must be on your PATH. You do not need to start a database service, supply credentials, or create an `.env` for the preview.
 
-The Google button stays disabled when configuration is missing. Integration tests use temporary MongoDB instances and simulate the Google token exchange.
-
-## Features
-
-- **Product Catalog**: Multi-parameter search, category filtering, price range, stock, discount, and sorting.
-- **Authentication**: Direct account registration and password-based login for Buyers and Sellers. Passwords hashed securely using bcrypt with salt rounds of 12.
-- **Security**: Strict session-bound CSRF protection, input validation via Joi, IDOR protections, and authentication rate limiting (`authLimiter`).
-- **Shopping Cart & Wishlist**: Server-validated cart quantities, atomic inventory decrements, and live total calculations.
-- **Checkout & Orders**: Simulated payment flows (Card, UPI, EMI, Cash on Delivery) with immutable address snapshots and single-use checkout attempts.
-- **Role-Based Access Control**: Strict boundaries between Buyer, Seller, and Admin roles.
-
-## Authentication Architecture
-
-- **Registration**: Direct account creation with immediate login availability. Account creation does **not** require email verification, and no OTPs are issued.
-- **Login**: Username and password, or Google when configured.
-- **Password Management**: Authenticated users can change their password from their profile (`/api/user/profile/change-password`) by providing their existing password. Unauthenticated "Forgot Password" / email-based password recovery is intentionally not supported.
-- **Email Services**: Zero external email dependencies. No SMTP, Brevo, Resend, or Nodemailer services are used.
-
-## Getting Started
-
-### Prerequisites
-- Node.js (v20+ or v22+)
-- MongoDB Atlas or a replica set. Standalone MongoDB cannot run the multi-document transactions used by checkout, returns, cancellation, save for later and CSV import.
-
-### Installation
-1. Clone the repository and install dependencies:
-   ```bash
-   npm ci --legacy-peer-deps
-   ```
-
-2. Configure environment variables in `.env` based on `.env.example`:
-   ```env
-   PORT=8080
-   NODE_ENV=development
-   SESSION_SECRET=your_session_secret
-   MONGODB_ATLAS_URI=mongodb+srv://...
-   CLOUDINARY_CLOUD_NAME=...
-   CLOUDINARY_KEY=...
-   CLOUDINARY_SECRET=...
-   PIXABAY_API_KEY=...
-   ```
-
-3. Run the development server:
-   ```bash
-   npm start
-   ```
-
-
-## Store operations
-
-- Run `npm test` for fast checks and `npm run test:integration` with `mongod` on PATH. Integration tests start a temporary replica set on loopback and use generated fixtures. They do not use the configured store database. The original database connectivity check is available via `npm run db:check`.
-- Payment methods remain simulated. Each checkout quote lasts 30 minutes. Price, coupon and item changes require review. A stale quote cannot silently change an order total.
-- Each seller advances their shipment independently. Buyers see the slowest shipment as the overall stage. Only the buyer or admin can cancel a mixed order, and only before any shipment has shipped. Returns cover the entire order. Older deliveries use the last available update time if no delivery timestamp exists.
-- Order history offers demo PDF invoices. The built-in PDF font supports Latin text. These are not tax invoices.
-- Set `DELIVERY_DAYS` to a comma-separated map of six-digit PIN codes and calendar days using the format `PIN:days,PIN:days`. Unconfigured areas have no delivery promise.
-- Set `REQUIRE_SELLER_APPROVAL=true` to require approval for new sellers before listing. Existing sellers retain their listing status. Admins can approve sellers from Sellers and rename or merge categories from Products.
-- In Seller Products, paste up to 100 CSV rows with the header below. Add images through Edit after import. Give separate listings a common variant group and individual labels. Each SKU is unique per seller. Use plain decimal numbers without currency symbols.
-
-```csv
-title,description,price,stock,category,sku,variantGroup,variantLabel
-Trail Tee,Blue cotton tee,499,6,Clothing,TEE-BL-L,Trail Tee,Blue L
-Trail Tee,Red cotton tee,499,4,Clothing,TEE-RD-M,Trail Tee,Red M
+```sh
+git clone --branch shopkart-polish https://github.com/rohitrautela05/ShopKart.git
+cd ShopKart
+npm ci
+npm run build:css
+npm run preview
 ```
 
-- Seller product totals use delivered items before coupons and exclude refunds. Return rates count returned units against delivered units. Sales reports allocate coupons proportionally. Gross profit uses cost at purchase and remains unavailable when historical costs are missing. Inventory history retains the latest 50 movements per product. Restocking via a seller or admin edit notifies buyers who saved the item.
-- The category filter caches names for up to 30 seconds. Admin activity lists the last 20 category changes, seller approvals and order status edits.
+If you already have a checkout, switch to `shopkart-polish` and run the three npm commands there. In Windows PowerShell, if MongoDB is installed in its default location but `mongod` is missing from PATH, run this in the same terminal before the preview or tests.
 
-## Storefront styling
+```powershell
+$mongo = Get-ChildItem 'C:\Program Files\MongoDB\Server\*\bin\mongod.exe' | Sort-Object FullName -Descending | Select-Object -First 1
+if ($mongo) { $env:Path = $mongo.DirectoryName + ';' + $env:Path }
+```
 
-Run `npm run build:css` after changing Tailwind classes in templates. Commit the generated `public/css/store.min.css` so the storefront can serve styles immediately. Catalog-specific rules live in `public/css/catalog.css`. Font Awesome comes from the installed npm package.
+Choose a temporary password when prompted. Typing is hidden. Use the printed loopback URL and that password with any of these sample accounts. To switch roles, sign out or use separate browser profiles.
 
-## Admin panel
+| Role | Username | Walkthrough |
+| --- | --- | --- |
+| Buyer | `mira` | Open the cart, apply `WEEKEND` for 10% off, place a demo order and download its invoice. |
+| Seller | `studio` | Advance the buyer’s shipment through Packed, Shipped and Delivered. Open Inventory to archive and restore a listing. |
+| Admin | `manager` | After the buyer requests a return, open Orders, review the reason, approve the return and check Activity. |
 
-Sign in as an administrator and open `/api/admin/dashboard`. The overview links to outstanding orders, return requests, seller approvals and products with five or fewer units. Sales reports exclude cancelled orders and approved returns. The six-month chart uses Indian Standard Time. Payment and refund flows are simulated for the college demo.
+Press **Enter** in the terminal to stop and discard the temporary store. This mode uses a new loopback replica set, sample artwork and synthetic orders. It ignores the configured store database. Google is disabled and uploaded images use a local placeholder. Never use a real password, address, card or banking details in the demo.
 
-All admin pages share `views/admin/partials/shell.ejs`, `public/css/admin.css` and `public/js/admin.js`. The integration suite renders all 14 screens against temporary data. To check the layout manually, try a narrow phone viewport, open the navigation drawer, search for an order by its last eight characters and open its details.
+## Run with a development database
+
+1. Install dependencies and build CSS as above. Copy [`.env.example`](.env.example) to a new ignored `.env` if you do not already have one. Keep existing local configuration private.
+2. Set `MONGODB_ATLAS_URI` to a dedicated, writable **replica set or sharded cluster**. Use an initialized replica set or a development database in Atlas. A standalone server cannot perform the multi-document transactions. The example URI assumes a local replica set named `rs0`. A fresh database starts empty.
+3. Set a private, random `SESSION_SECRET`. In development the app generates one for the current process if omitted. A restart then invalidates existing sessions.
+4. Run `npm start` and open [the store](http://localhost:8080/api/products). The app checks database topology and creates missing collections and indexes before listening. Use [readiness](http://localhost:8080/health/ready) to confirm it can reach the database.
+5. Register a buyer or seller through **Join**. The public form cannot create an admin. Use the isolated preview to explore admin tools without modifying any real accounts.
+
+The local example binds to `127.0.0.1` on port `8080`. Without `HOST`, the server binds to `0.0.0.0`. Production requires `NODE_ENV=production`, a private session secret, the database URI and HTTPS. The current setup trusts one proxy hop and sets secure cookies in production. Review the hosting network and indexes before deploying.
+
+### Password and Google sign-in
+
+Password sign-in uses the existing username. Change the password from **My profile** with the current password. Registration does not send an OTP and there is no email password-reset service.
+
+1. Configure a Web OAuth client in [Google Cloud](https://console.cloud.google.com/auth/clients). Use the [Google OpenID Connect guide](https://developers.google.com/identity/openid-connect/openid-connect) to review consent, test users and callback registration.
+2. Register `http://localhost:8080/api/auth/google/callback` for development, or the exact public HTTPS callback for a reviewed deployment. Use the same hostname for browsing and the callback so the browser returns the original session cookie.
+3. Supply `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` and `GOOGLE_REDIRECT_URI` on the server. Restart. **Continue with Google** stays disabled when the settings are missing or the callback is invalid. Password sign-in remains available.
+4. New Google identities create buyers. For an existing account, including a seller, sign in with the password first, choose **My profile → Link Google**, and select the Google account with the matching verified email. Future logins use the saved Google account ID. Matching email alone never links accounts.
+
+Tests simulate Google’s responses. For a live check, use an authorized test client, verify both ways into the same account and confirm that selecting a different Google identity fails.
+
+### Optional configuration
+
+| Settings | Effect |
+| --- | --- |
+| `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_KEY`, `CLOUDINARY_SECRET` | Enable photo uploads. Existing `CLOUD_NAME`, `CLOUD_API_KEY` and `CLOUD_API_SECRET` settings take precedence. |
+| `REQUIRE_SELLER_APPROVAL=true` | Newly registered sellers need admin approval before listing. Existing seller status stays unchanged. |
+| `DELIVERY_DAYS=110001:3,400001:5` | Example PIN-to-calendar-day estimates. Other areas have no promised date. |
+| `SUPPORT_EMAIL`, `SUPPORT_PHONE` | Show valid contact links on Help. Omit to use only in-app guidance. The app sends no emails or texts. |
+
+## Store guide
+
+- **Shopping.** Search, filter and sort products, compare two options, revisit recent items, save favorites and review delivered purchases. A line is limited to available stock or 10 units, whichever is lower. Archived items stay visible in existing carts and orders with appropriate guidance.
+- **Checkout.** Confirm the delivery address and total. One coupon can apply per order. Quotes last 30 minutes. Changed prices, quantities, eligible items or a changed saved destination require review. The card, UPI, EMI and cash-on-delivery choices are simulations. Use the provided approved or declined presets.
+- **Orders.** Each seller advances only their shipment. A mixed order can be cancelled by the buyer or admin before any shipment ships. A single seller can cancel an eligible order containing only that seller’s products. Returns cover the whole order within 14 days of delivery. A cancellation releases the coupon use. An approved return keeps that use consumed. Demo PDF invoices use a Latin font and are unsuitable as tax invoices.
+- **Inventory.** Archive listings to stop new sales while keeping historical orders, invoices, returns and reports. Administrators must restore their own holds. Permanent removal is offered only for unused archives and checks dependencies again when submitted. Edit a product to see its stock history, including older recorded changes retained after this upgrade.
+- **Coupons and reports.** Sellers create offers for their own items. Admins manage platform offers. Choose fixed or percentage discounts, caps, qualifying spend, dates, sale-item eligibility and usage limits. Product and category restrictions both apply when specified. Reports allocate discounts to qualifying lines, exclude cancellations and approved returns from sales, and mark unavailable historic costs or allocations as unknown. Date controls use India Standard Time.
+- **Notifications.** Open the bell to filter or mark updates read and manage optional wishlist or inventory alerts. Order, shipment, return and refund messages stay in the recipient’s inbox. Admin activity history is separate.
+- **Administration.** Open `/api/admin/dashboard` for pending actions. Products includes category rename and merge. Orders includes return filters. Users protects accounts linked to store history. Activity can filter by period, account and record ID.
+
+### Import products
+
+In **Inventory → Import products from CSV**, paste a header and 1–100 rows. The first five columns below are required. Enter decimal values without currency symbols. Add photos separately through Edit. A directly created listing needs a photo. Upload up to five JPEG, PNG or WebP files, each at most 5 MB. New photos replace the current set.
+
+```csv
+title,description,price,stock,category,sku,unitCost,variantGroup,variantLabel
+Trail Tee,Blue cotton tee,499,6,Clothing,TEE-BL-L,230,Trail Tee,Blue L
+Trail Tee,Red cotton tee,499,4,Clothing,TEE-RD-M,230,Trail Tee,Red M
+```
+
+A SKU is unique per seller, including archived listings. Use both a variant group and an option, or leave both blank. If a row fails validation, the batch stays uncommitted.
+
+## Development and verification
+
+```sh
+npm run build:css
+npm test
+npm run test:integration
+npm run test:browser
+```
+
+- Commit the generated `public/css/store.min.css` after Tailwind changes. The shared storefront styles live under `public/css`. Admin pages share `views/admin/partials/shell.ejs`, `admin.css` and `admin.js`.
+- Integration and browser tests launch isolated MongoDB processes with temporary data. They require `mongod` on PATH. The old `npm run db:check` command uses a configured database and is unnecessary for these suites.
+- Browser tests use Playwright Core with installed Edge on Windows or Chrome elsewhere. Set `BROWSER_CHANNEL` to `msedge` or `chrome` to override. The browser blocks external traffic. Inspect screenshots, `layout.json` and `accessibility.json` under ignored `test-results/`. Optional `SHOPKART_PAGES` selects a comma-separated subset such as `login,checkout,shipments,activity`. Clear it for a full run.
+- GitHub checks install from the lockfile, build CSS and run unit and integration tests. Browser checks run locally. Automated accessibility checks supplement manual keyboard, screen-reader and device testing.
+
+See [SYSTEM_DESIGN.md](SYSTEM_DESIGN.md) for data flow and safety rules and [PROGRESS.md](PROGRESS.md) for the verified results on this branch.
