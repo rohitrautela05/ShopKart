@@ -2,6 +2,7 @@ const Product = require("../models/Product");
 const Order = require("../models/Order");
 const { asyncWrapper } = require("../utility/wrapAsync.js");
 const recommendations = require("../utility/recommendations");
+const { json,problem } = require("../utility/httpFeedback");
 
 // Helper to escape regex special characters to prevent ReDoS and query injection
 function escapeRegex(text) {
@@ -226,10 +227,16 @@ module.exports.listingAction = action => asyncWrapper(async (req, res) => {
     const actor = req.session.user;
     const target = "/api/" + actor.role + "/products";
     const { removeListing, setArchived, ListingConflict } = require("../services/listings");
-    if (!Product.base.isObjectIdOrHexString(req.params.id)) {
-        req.flash("error","Invalid listing reference.");
+    function reply(status,message) {
+        const success=status===200;
+        if (json(req)) {
+            if (!success) return problem(req,res,status,message,{href:target});
+            return res.json({success,message,href:target});
+        }
+        req.flash(success?"success":"error",message);
         return res.redirect(target);
     }
+    if (!Product.base.isObjectIdOrHexString(req.params.id)) return reply(400,"Invalid listing reference.");
     try {
         const product = action === "delete" ? await removeListing(req.params.id, actor)
             : await setArchived(req.params.id, actor, action === "archive");
@@ -238,12 +245,11 @@ module.exports.listingAction = action => asyncWrapper(async (req, res) => {
             restore:"Listing restored. Customers can buy it when it is in stock.",
             delete:"Unused listing deleted."
         };
-        req.flash(product ? "success" : "error", product ? message[action] : "Listing unavailable.");
+        return product ? reply(200,message[action]) : reply(404,"Listing unavailable.");
     } catch (err) {
         if (!(err instanceof ListingConflict)) throw err;
-        req.flash("error", err.message);
+        return reply(409,err.message);
     }
-    return res.redirect(target);
 });
 
 // 5. Product Comparison Controllers

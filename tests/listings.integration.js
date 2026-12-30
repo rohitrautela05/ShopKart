@@ -32,6 +32,23 @@ test("deleting a listing with order history returns to management with recovery 
         const pricing = await calculateOrderPricing({items:[{product:item}]});
         const checkout = {buyerId:buyer.id, token:"archive", pricing, isBuyNow:true, details:{shippingAddress:address}};
         await startAttempt(checkout.token,buyer.id,true,pricing);
+        await t.test("listing API returns actionable conflicts and hides other sellers' resources",async()=>{
+            const api={accept:"application/json"};
+            for(const [request,base,home] of [[merchant,publicPath,sellerPath],[manager,adminPath,adminPath]]) {
+                const response=await request(base+"?_method=DELETE",{},api);
+                assert.equal(response.status,409);
+                const result=JSON.parse(response.html);
+                assert.equal(result.success,false);
+                assert.equal(result.href,home.slice(0,home.lastIndexOf("/")));
+                assert.match(result.message,/order history.*archive/i);
+            }
+            assert.equal((await manager("/api/admin/products/bad-id/archive",{},api)).status,400);
+            assert.equal((await manager("/api/admin/products/"+new Product.base.Types.ObjectId()+"/restore",{},api)).status,404);
+            assert.equal((await outsider(sellerPath+"/archive",{},api)).status,404);
+            assert.equal((await shopper(adminPath+"/archive",{},api)).status,403);
+            assert.ok(await Product.exists({_id:item.id,archivedAt:null}));
+            assert.ok(await Order.exists({_id:order.id,"items.product":item.id}));
+        });
         await t.test("one seller cannot archive, restore or access another seller's edit form",async () => {
             assert.equal((await outsider(sellerPath+"/edit")).status,302);
             await outsider(sellerPath+"/archive",{});
@@ -87,7 +104,9 @@ test("deleting a listing with order history returns to management with recovery 
             assert.match((await manager("/api/admin/products?status=archived")).html,/Forest canvas/);
             await merchant(sellerPath+"/restore",{});
             assert.ok((await Product.findById(item.id)).archivedAt);
-            await manager(adminPath+"/restore",{});
+            const restored=await manager(adminPath+"/restore",{},{accept:"application/json"});
+            assert.equal(restored.status,200);
+            assert.equal(JSON.parse(restored.html).success,true);
             assert.equal((await shopper(publicPath)).status,200);
         });
         await t.test("inventory movements and legacy carts block permanent deletion",async()=>{
