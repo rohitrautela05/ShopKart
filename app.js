@@ -7,7 +7,6 @@ const mongoose = require("mongoose");
 const ejsMate = require('ejs-mate');
 const methodOverride = require("method-override")
 const session = require("express-session")
-const flash = require("connect-flash")
 const MongoStore = require("connect-mongo")
 const isProduction = process.env.NODE_ENV === "production";
 const dbUrl = process.env.MONGODB_ATLAS_URI || (isProduction ? undefined : "mongodb://127.0.0.1:27017/shopkart");
@@ -73,7 +72,7 @@ app.locals.connected = require("./services/database").connect(dbUrl).then(client
     sessionHandler = session({ ...sessionOptions, store });
 });
 app.use((req,res,next) => sessionHandler(req,res,next));
-app.use(flash());
+app.use(require("./middleware/messages"));
 
 // Flash & View Locals Middleware (Configured before CSRF and routes)
 app.use(async (req, res, next) => {
@@ -93,8 +92,6 @@ app.use(async (req, res, next) => {
     res.locals.pagePath = req.path;
     res.locals.googleEnabled = require("./controllers/google").enabled();
     res.locals.currUser = req.session ? req.session.user : null;
-    res.locals.error = (req.flash && typeof req.flash === "function") ? req.flash("error") : [];
-    res.locals.success = (req.flash && typeof req.flash === "function") ? req.flash("success") : [];
     res.locals.cartItems = 0;
     res.locals.wishlistItems = 0;
     const { comparisonLimit } = require("./utility/recommendations");

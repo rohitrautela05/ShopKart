@@ -12,6 +12,16 @@ test("HTTP errors, forms, authentication and privileges",async t=>{
         const api={accept:"application/json"};
         const account="/api/user/profile";
         const login="/api/auth/login";
+        await t.test("background reads and redirects leave one-time feedback for the next page",async()=>{
+            await shopper("/api/cart/"+item.id,{quantity:"0"});
+            const pending=await shopper("/api/notifications/unread-count",undefined,api);
+            assert.equal(pending.status,200);
+            assert.doesNotMatch(pending.html,/positive whole quantity/);
+            assert.equal((await shopper("/api/products/categories/Travel")).status,302);
+            const flash=/Choose a positive whole quantity/;
+            assert.match((await shopper("/api/cart")).html,flash);
+            assert.doesNotMatch((await shopper("/api/cart")).html,flash);
+        });
         await t.test("sessions, form tokens and private responses",async()=>{
             const initial=await fetch(origin+login,{redirect:"manual"});
             assert.match(initial.headers.get("set-cookie"),/shopkart\.sid=.*HttpOnly.*SameSite=Lax/);

@@ -116,3 +116,9 @@ Continue in the same ShopKart workspace and chat. Read this log, the attached ta
 
 - GitHub confirmed a clean install, CSS build and successful tests at `2416a66435f09681099e6b74fb502a698cea3ce6`. Added `npm run preview`, scripts/preview.js and tests/preview.integration.js, and extended the isolated tests/store.js setup. A locally supplied temporary password stays hidden. The preview binds to a random loopback port with synthetic parties, products, orders, stock and coupon WEEKEND. Google is disabled, upload responses are simulated, and no configured store URI is used.
 - Ran `node --test tests/preview.integration.js` (1/1). Confirmed rejection of a short password, no password echo, all three dashboard logins and successful shutdown. Reviewed desktop storefront, admin and seller captures plus phone filters, coupons, archive and inbox. Next: setup and architecture guides, final release verification.
+
+## 2026-12-30 13:50 UTC · one-time feedback and complete regression
+
+- Remote checks passed for `e5ef76372d250c4bb4e336b3eb4f9bb279410374`. Replaced the deprecated connect-flash dependency with middleware/messages.js and updated app.js, package.json, package-lock.json and tests/security.integration.js. Continue reading the existing session message format. Background JSON requests and redirects no longer consume success and error messages before an actual page renders.
+- Targeted security, auth, buyer and preview suites passed (18/18). Ran `npm run build:css`, `npm test` (15/15), `npm run test:integration` (65/65, zero skipped) and `npm run test:browser` (1/1, 306 layouts, 186 local links, 131 form targets, 112 accessibility scans with zero violations). Real app startup was exercised with a separate temporary database. No live store or provider touched.
+- Remaining: finalize the documentation and screenshot gallery, verify branch state and GitHub checks.
