@@ -10,7 +10,7 @@ const Wishlist = require("../models/Wishlist");
 const Notification = require("../models/Notification");
 const Coupon = require("../models/Coupon");
 
-async function store(t) {
+async function store(t, {password=randomUUID(),preview=false}={}) {
     const { url } = await require("./replica")(t);
     assert.match(url, /^mongodb:\/\/127\.0\.0\.1:\d+\/shopkart_test\?replicaSet=shoptest$/);
     await mongoose.disconnect();
@@ -30,7 +30,7 @@ async function store(t) {
                 if (media.reject) callback(new Error("Mock upload unavailable"));
                 else {
                     media.uploads.push(name);
-                    callback(null,{public_id:name,secure_url:"https://example.test/"+name+".jpg"});
+                    callback(null,{public_id:name,secure_url:preview ? "/placeholder.svg" : "https://example.test/"+name+".jpg"});
                 }
                 next();
             }
@@ -39,7 +39,7 @@ async function store(t) {
     t.mock.method(uploader,"destroy",async name=>{media.removed.push(name);return {result:"ok"};});
     const { server, stop } = await require("../server").start(0, "127.0.0.1");
     const origin = "http://127.0.0.1:" + server.address().port;
-    const password = randomUUID();
+    if (preview) t.after(stop);
     const profile = (username, name) => ({ username, name, email: username + "@example.test", password });
     const address = { name:"Mira Kapoor", address:"14 Garden Street", city:"New Delhi", state:"Delhi", zip_code:110001 };
     const [buyer, seller, admin, other] = await Promise.all([

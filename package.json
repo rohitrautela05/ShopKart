@@ -8,9 +8,10 @@
   "main": "app.js",
   "scripts": {
     "start": "node server.js",
+    "preview": "node scripts/preview.js",
     "build:css": "tailwindcss -i public/css/style.css -o public/css/store.min.css --minify",
     "test": "node --test tests/shop.test.js",
-    "test:integration": "node --test --test-concurrency=3 tests/checkout.integration.js tests/auth.integration.js tests/listings.integration.js tests/buyer.integration.js tests/seller.integration.js tests/coupons.integration.js tests/notifications.integration.js tests/security.integration.js",
+    "test:integration": "node --test --test-concurrency=3 tests/checkout.integration.js tests/auth.integration.js tests/listings.integration.js tests/buyer.integration.js tests/seller.integration.js tests/coupons.integration.js tests/notifications.integration.js tests/security.integration.js tests/preview.integration.js",
     "test:browser": "node --test tests/browser.js",
     "db:check": "node test.js"
   },
