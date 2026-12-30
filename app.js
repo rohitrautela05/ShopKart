@@ -194,16 +194,15 @@ app.use("/api/cart/", cartRoutes);
 app.use("/api/notifications", notificationRoutes);
 app.get("/notifications", (req, res) => res.redirect("/api/notifications"));
 
-// --- NEW SUPPORT ROUTE (Placed BEFORE 404 handler) ---
-app.get("/api/support", (req, res) => {
-    res.render("support", { 
-        currUser: req.session.user 
+app.get("/api/support",(req,res)=>{
+    const email=process.env.SUPPORT_EMAIL?.trim() || "";
+    const phone=process.env.SUPPORT_PHONE?.trim() || "";
+    res.render("support",{
+        currUser:req.session.user,
+        email:/^[\w.+-]+@[\w.-]+\.[a-z]{2,}$/i.test(email)?email:null,
+        phone:/^\+?\d{7,15}$/.test(phone)?phone:null
     });
 });
-// -----------------------------------------------------
-
-
-
 
 app.use((req,res)=>problem(req,res,404));
 app.use(handleError);

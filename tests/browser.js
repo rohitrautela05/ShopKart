@@ -7,7 +7,7 @@ const { store, populate } = require("./store");
 const widths = [320, 375, 430, 768, 1024, 1440];
 const output = "test-results";
 const checks = process.env.SHOPKART_PAGES?.split(",").filter(Boolean);
-const capture = new Set(["store","detail","login","cart","checkout","orders","profile","inventory","seller","admin","admin-products","inbox"]);
+const capture = new Set(["store","detail","login","cart","checkout","orders","profile","inventory","seller","admin","admin-products","inbox","missing","support","report","performance","shipments","admin-seller","admin-order","receipt","compare","wishlist"]);
 
 test("responsive storefront and account workspaces", {timeout: 300000}, async t => {
     const db = await store(t);
@@ -18,13 +18,13 @@ test("responsive storefront and account workspaces", {timeout: 300000}, async t 
         const pages = {
             guest: {
                 store:"products", login:"auth/login", register:"auth/register", categories:"products/categories",
-                results:"products?q=canvas", detail:"products/"+item.id, support:"support", empty:"products?q=noResultsXYZ"
+                results:"products?q=canvas", detail:"products/"+item.id, support:"support", missing:"not-found", empty:"products?q=noResultsXYZ"
             },
             buyer: {
                 catalog:"products", product:"products/"+item.id, compare:"products/compare", recent:"products/recent",
                 cart:"cart", checkout:"payment", receipt:"payment/confirmation/"+order.id, wishlist:"wishlist",
                 profile:"user/profile", edit:"user/profile/edit", password:"user/profile/change-password",
-                orders:"user/orders", addresses:"addresses", inbox:"notifications"
+                orders:"user/orders", addresses:"addresses", "address-edit":"addresses/"+buyer.addresses[0]._id+"/edit", inbox:"notifications"
             },
             seller: {
                 seller:"seller/dashboard", "seller-inbox":"notifications", inventory:"seller/products", create:"seller/products/add",
@@ -46,12 +46,13 @@ test("responsive storefront and account workspaces", {timeout: 300000}, async t 
             chromiumSandbox:true, headless:true
         });
         const failures = [], issues = [];
-        let count = 0;
+        let count = 0, links = 0, forms = 0;
         for (const [role, routes] of Object.entries(pages)) {
             const selected = Object.entries(routes).filter(([key]) => !checks || checks.includes(key));
             if (!selected.length) continue;
             const page = await browser.newPage({baseURL:origin, reducedMotion:"reduce"});
-            page.setDefaultTimeout(5000);
+            page.setDefaultTimeout(8000);
+            const audit=require("./renderedRoutes")(page,role,origin,failures);
             await page.route("**/*", route => {
                 const url = new URL(route.request().url());
                 return url.origin === origin ? route.continue() : route.abort();
@@ -73,11 +74,12 @@ test("responsive storefront and account workspaces", {timeout: 300000}, async t 
             }
             for (const [key, path] of selected) {
                 const response = await page.goto("/api/"+path);
-                if (response.status() !== 200 || new URL(page.url()).pathname !== "/api/"+path.split("?")[0]) {
+                if (response.status() !== (key==="missing"?404:200) || new URL(page.url()).pathname !== "/api/"+path.split("?")[0]) {
                     failures.push(key+" unexpected response: "+response.status()+" "+new URL(page.url()).pathname);
                     continue;
                 }
                 await page.evaluate(() => document.fonts.ready);
+                await audit.collect(key);
                 if (key==="shipments") {
                     assert.ok((await page.textContent(".order-card:last-of-type .mini-list")).includes(item.title));
                 }
@@ -98,7 +100,7 @@ test("responsive storefront and account workspaces", {timeout: 300000}, async t 
                             !e.labels?.length && !e.title && !e.querySelector("img[alt]") && !e.getAttribute("aria-labelledby")
                         ).map(e=>e.id || e.name || e.localName);
                         const missingTokens = [...document.forms].filter(form=>form.method==="post" &&
-                            (!form.elements._csrf || new URL(form.action).searchParams.has("_csrf"))).map(form=>new URL(form.action).pathname);
+                            (!form.elements._csrf || new URL(form.getAttribute("action") || location.href,location.href).searchParams.has("_csrf"))).map(form=>new URL(form.getAttribute("action") || location.href,location.href).pathname);
                         const duplicateIds = [...document.querySelectorAll("[id]")].filter(e=>e.id && e!==document.getElementById(e.id)).map(e=>e.id);
                         return {overflow, outside, unlabeled, duplicateIds, missingTokens};
                     });
@@ -150,6 +152,18 @@ test("responsive storefront and account workspaces", {timeout: 300000}, async t 
             }
             if (role === "buyer" && (!checks || checks.includes("checkout"))) {
                 await page.setViewportSize({width:375,height:812});
+                // Exercise the declined preset before the successful purchase.
+                await page.goto("/api/payment");
+                const beforeCount=await require("../models/Order").countDocuments();
+                await page.check('[value=Card]');
+                await page.selectOption('[name=demoCard]',"declined");
+                await page.click("#place-order");
+                await page.getByText("Payment didn’t go through").waitFor();
+                assert.equal(await require("../models/Order").countDocuments(),beforeCount);
+                await audit.collect("declined");
+                await page.screenshot({path:output+"/declined-375.png"});
+                await page.click('a[href="/api/payment"].control');
+                await page.locator("#checkoutForm").waitFor();
                 await page.goto("/api/products/"+item.id);
                 await page.click(".photo-choices button:nth-child(2)");
                 assert.equal(await page.getAttribute("#main-photo","src"),item.image[1].url);
@@ -227,10 +241,13 @@ test("responsive storefront and account workspaces", {timeout: 300000}, async t 
                 await page.keyboard.press("Escape");
                 assert.equal(await page.evaluate(()=>document.activeElement.id),"open-nav");
             }
+            const results=await audit.verify();
+            links+=results.links;
+            forms+=results.forms;
             await page.close();
         }
-        fs.writeFileSync(output+"/layout.json", JSON.stringify({count,failures,issues},null,2));
-        console.log(count+" layouts, "+issues.length+" with control labels or duplicate IDs to inspect.");
+        fs.writeFileSync(output+"/layout.json", JSON.stringify({count,links,forms,failures,issues},null,2));
+        console.log(count+" layouts, "+links+" local links, "+forms+" form targets, "+issues.length+" with control labels or duplicate IDs to inspect.");
         assert.ok(count>0);
         assert.equal(failures.length,0,failures.join("\n"));
         assert.equal(issues.length,0,JSON.stringify(issues.slice(0,2)));

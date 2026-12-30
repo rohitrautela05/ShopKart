@@ -18,7 +18,7 @@ async function store(t) {
     Object.assign(process.env, {
         NODE_ENV: "test", MONGODB_ATLAS_URI: url, SESSION_SECRET: randomUUID(),
         GOOGLE_CLIENT_ID: "", GOOGLE_CLIENT_SECRET: "", GOOGLE_REDIRECT_URI: "",
-        DELIVERY_DAYS: "110001:3", REQUIRE_SELLER_APPROVAL: "false"
+        DELIVERY_DAYS: "110001:3", REQUIRE_SELLER_APPROVAL: "false", SUPPORT_EMAIL:"", SUPPORT_PHONE:""
     });
     const media = {uploads:[],removed:[]};
     const uploader = require("cloudinary").v2.uploader;
